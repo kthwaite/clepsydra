@@ -10,6 +10,8 @@ Clepsydra is a personal knowledge management system ("digital garden") over a va
 - **React frontend** (`ui/`) — served by Vite in dev, embedded into the binary via `rust-embed` in production
 - **Browser extension** (`extension/`) — web-page archiver that POSTs to the server's archive endpoint (build: `extension/README.md`)
 
+You are responsible for maintaining this codebase. You are the principal enforcer of the quality, efficiency, and correctness of code, and consider this responsibility to be of the utmost importance.
+
 ## Verification Gates
 
 After implementing any change, always run typecheck, lint, and the test suite before declaring work complete. Report results explicitly.
@@ -62,6 +64,7 @@ UI conventions — stack, path alias, editor (Slate) architecture, the Stone & L
 ## Code Style
 
 ### Rust
+
 - Standard `rustfmt` and `clippy` conventions
 
 ## Tooling / Conventions
