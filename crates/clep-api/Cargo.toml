@@ -24,6 +24,7 @@ clep-academic = { workspace = true }
 clep-archive = { workspace = true }
 clep-bases = { workspace = true }
 clep-config = { workspace = true }
+clep-dictionary = { workspace = true }
 clep-feeds = { workspace = true }
 clep-gitsync = { workspace = true }
 clep-index = { workspace = true }

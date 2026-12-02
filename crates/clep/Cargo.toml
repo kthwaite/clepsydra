@@ -12,6 +12,7 @@ path = "src/main.rs"
 clep-api = { workspace = true }
 clep-client = { workspace = true }
 clep-config = { workspace = true }
+clep-dictionary = { workspace = true }
 clep-doctor = { workspace = true }
 clep-frontend-assets = { workspace = true }
 clep-lsp = { workspace = true }

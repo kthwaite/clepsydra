@@ -50,6 +50,7 @@ fn setup_server_with_seed(seed: impl FnOnce(&std::path::Path)) -> (TestServer, T
     let (change_tx, _) = broadcast::channel(64);
     let state = Arc::new(AppState {
         external_previews: Default::default(),
+        dictionary: Arc::new(clep_dictionary::DictionaryRuntime::uninstalled()),
         started_at: std::time::Instant::now(),
         features: clep_api::FeatureFlags::default(),
         clock: Arc::new(clep_api::api::SystemClock),

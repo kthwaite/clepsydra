@@ -1,4 +1,5 @@
 mod config_command;
+mod dictionary_command;
 mod macos_url_handler;
 mod new_note_command;
 mod sync_command;
@@ -120,6 +121,34 @@ enum PreviewCommands {
 }
 
 #[derive(Debug, Subcommand)]
+enum DictionaryCommands {
+    #[command(
+        about = "Download or index the local Webster's 1913 StarDict dictionary",
+        long_about = "Install the local Webster's 1913 SQLite dictionary store from --path (a local StarDict directory or archive) or the configured download URL."
+    )]
+    Install {
+        #[arg(
+            long,
+            value_name = "PATH",
+            help = "Local StarDict directory or archive (.tar.gz/.tgz/.zip)"
+        )]
+        path: Option<PathBuf>,
+        #[arg(long, help = "Rebuild even if the dictionary is already installed")]
+        force: bool,
+    },
+    #[command(about = "Look up a headword or inflected form in Webster's 1913")]
+    Lookup {
+        #[arg(value_name = "WORD", help = "Word to look up")]
+        word: String,
+    },
+    #[command(about = "Show the Webster's 1913 Word of the Day")]
+    Wotd {
+        #[arg(long, value_name = "YYYY-MM-DD", help = "Optional calendar date")]
+        date: Option<String>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
 enum Commands {
     #[command(
         about = "Initialize a new vault directory",
@@ -188,6 +217,11 @@ enum Commands {
     Previews {
         #[command(subcommand)]
         command: PreviewCommands,
+    },
+    #[command(about = "Manage and query the local Webster's 1913 dictionary")]
+    Dictionary {
+        #[command(subcommand)]
+        command: DictionaryCommands,
     },
     #[command(
         about = "Show environment/config diagnostics",
@@ -408,6 +442,23 @@ async fn run_cli(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
                 installation.root().display()
             );
             Ok(0)
+        }
+        Commands::Dictionary { command } => {
+            let cwd = std::env::current_dir()?;
+            let settings = dictionary_command::load_dictionary_settings(&cwd)?;
+            let mut stdout = anstream::AutoStream::auto(std::io::stdout().lock());
+            match command {
+                DictionaryCommands::Install { path, force } => {
+                    dictionary_command::run_install(&settings, path.as_deref(), force, &mut stdout)
+                        .await
+                }
+                DictionaryCommands::Lookup { word } => {
+                    dictionary_command::run_lookup(&settings, &word, &mut stdout)
+                }
+                DictionaryCommands::Wotd { date } => {
+                    dictionary_command::run_wotd(&settings, date.as_deref(), &mut stdout)
+                }
+            }
         }
         Commands::Todo {
             words,
@@ -1641,5 +1692,44 @@ mod cli_tests {
         ]);
         assert_eq!(author_name.as_deref(), Some("Kit"));
         assert_eq!(author_email.as_deref(), Some("kit@example.com"));
+    }
+
+    #[test]
+    fn dictionary_subcommands_parse_correctly() {
+        assert!(Cli::try_parse_from(["clep", "dictionary"]).is_err());
+        assert!(matches!(
+            Cli::try_parse_from([
+                "clep",
+                "dictionary",
+                "install",
+                "--path",
+                "/tmp/web1913",
+                "--force"
+            ])
+            .unwrap()
+            .command,
+            Commands::Dictionary {
+                command: DictionaryCommands::Install {
+                    path: Some(_),
+                    force: true,
+                }
+            }
+        ));
+        assert!(matches!(
+            Cli::try_parse_from(["clep", "dictionary", "lookup", "halcyon"])
+                .unwrap()
+                .command,
+            Commands::Dictionary {
+                command: DictionaryCommands::Lookup { word }
+            } if word == "halcyon"
+        ));
+        assert!(matches!(
+            Cli::try_parse_from(["clep", "dictionary", "wotd", "--date", "2026-12-01"])
+                .unwrap()
+                .command,
+            Commands::Dictionary {
+                command: DictionaryCommands::Wotd { date: Some(date) }
+            } if date == "2026-12-01"
+        ));
     }
 }

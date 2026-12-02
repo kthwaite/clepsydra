@@ -43,6 +43,10 @@ See [Configuration](/docs/configuration).
 | `clep config` | nested `show`, `path`, or `create` command |
 | `clep previews` | nested `install` command |
 | `clep previews install` | provision native screenshot support; requires Node.js and npm |
+| `clep dictionary` | nested `install`, `lookup`, or `wotd` command |
+| `clep dictionary install` | optional `--path <PATH>`, `--force` |
+| `clep dictionary lookup` | `<WORD>` |
+| `clep dictionary wotd` | optional `--date YYYY-MM-DD` |
 | `clep env` | no options; placeholder |
 | `clep doctor` | `--json`, `--strict`, `--full` |
 | `clep serve` | `--tls`, `--port <PORT>` |
@@ -206,6 +210,46 @@ and restart `clep serve` afterward. Rerun setup after a worker/browser update or
 if a Node upgrade removes the recorded executable. See
 [External link previews](/docs/configuration#external-link-previews) for cache,
 upgrade, and native-isolation limitations.
+
+## `clep dictionary`
+
+```text
+clep dictionary <COMMAND>
+```
+
+Manages and queries the local Webster's 1913 SQLite dictionary index. Respects
+`[dictionary]` settings from application config when present and honors
+`NO_COLOR` in terminal output.
+
+## `clep dictionary install`
+
+```text
+clep dictionary install [--path <PATH>] [--force]
+```
+
+Downloads or indexes the local Webster's 1913 dictionary into `[dictionary].db_path`
+(defaulting to the local application data directory). When `--path` is supplied,
+indexes from that StarDict directory or `.tar.gz`/`.tgz`/`.zip` archive instead
+of downloading. Skips work when already installed unless `--force` is passed.
+
+## `clep dictionary lookup`
+
+```text
+clep dictionary lookup <WORD>
+```
+
+Looks up a headword, alias, or inflected word form in the local Webster's 1913
+dictionary index. Prints formatted senses, etymology, and literary quotations,
+or suggested close matches with exit code `1` when no entry matches.
+
+## `clep dictionary wotd`
+
+```text
+clep dictionary wotd [--date <YYYY-MM-DD>]
+```
+
+Displays the deterministic Webster's 1913 Word of the Day for `--date` (or
+today's local date when omitted).
 
 ## `clep env`
 

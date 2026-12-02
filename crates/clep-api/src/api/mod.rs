@@ -15,6 +15,7 @@ pub mod board;
 pub mod calendar;
 pub mod conversations;
 pub mod deeplink;
+pub mod dictionary;
 pub mod encryption;
 pub mod error;
 pub mod events;
@@ -110,6 +111,8 @@ pub struct AppState {
     pub feed_runtime: Option<Arc<crate::feeds::runtime::FeedRuntime>>,
     /// Opt-in, disposable external-link preview cache, separate from the vault.
     pub external_previews: Arc<crate::external_previews::PreviewRuntime>,
+    /// Local Webster's 1913 dictionary runtime (uninstalled until explicitly installed).
+    pub dictionary: Arc<clep_dictionary::DictionaryRuntime>,
     /// Serializes archive ingest to prevent concurrent race conditions
     /// (duplicate URL check, path collision, file write/index atomicity).
     pub archive_ingest_lock: tokio::sync::Mutex<()>,

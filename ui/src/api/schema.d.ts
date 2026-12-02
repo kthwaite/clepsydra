@@ -4,6 +4,118 @@
  */
 
 export interface paths {
+    "/api/dictionary/browse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dictionary_browse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dictionary/entries/{word}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dictionary_get_entry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dictionary/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dictionary_install"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dictionary/random": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dictionary_random"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dictionary/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dictionary_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dictionary/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dictionary_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dictionary/wotd": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dictionary_wotd"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/features": {
         parameters: {
             query?: never;
@@ -2644,6 +2756,12 @@ export interface components {
             title: string;
             updated_at: string;
         };
+        BrowseResponse: {
+            items: components["schemas"]["DictionaryEntrySummaryDto"][];
+            letter: string;
+            letters: components["schemas"]["LetterCountDto"][];
+            next_cursor?: string | null;
+        };
         BulkAssignRequest: {
             /** @description Clear the project on every path (see `AssignRequest::clear_project`). */
             clear_project?: boolean;
@@ -3049,6 +3167,43 @@ export interface components {
         DeleteSavedQuire: {
             expected_revision: string;
         };
+        DictionaryEntryDto: {
+            headword: string;
+            homographs: components["schemas"]["ParsedHomographDto"][];
+            /** Format: int64 */
+            id: number;
+            lead_definition: string;
+            normalized: string;
+            part_of_speech?: string | null;
+            pronunciation?: string | null;
+            raw_text: string;
+            sort_key: string;
+        };
+        DictionaryEntrySummaryDto: {
+            headword: string;
+            /** Format: int64 */
+            id: number;
+            lead_definition: string;
+            normalized: string;
+            part_of_speech?: string | null;
+            snippet?: string | null;
+            sort_key: string;
+        };
+        /** @enum {string} */
+        DictionaryInstallStateDto: "not_installed" | "installing" | "ready" | "error";
+        DictionaryStatusResponse: {
+            bookname?: string | null;
+            error?: string | null;
+            needs_rebuild: boolean;
+            phase?: string | null;
+            /** Format: int32 */
+            progress_pct?: number | null;
+            state: components["schemas"]["DictionaryInstallStateDto"];
+            /** Format: int64 */
+            word_count?: number | null;
+            /** Format: int64 */
+            wotd_pool_size?: number | null;
+        };
         EmptyRubbishItemOutcome: {
             item: components["schemas"]["RubbishPurgeResponse"];
             /** @enum {string} */
@@ -3303,6 +3458,9 @@ export interface components {
             dry_run?: boolean;
             since?: string | null;
         };
+        InstallDictionaryRequest: {
+            force?: boolean | null;
+        };
         /** @description Duplicate journal pages for one date, folded into one page (D22). */
         JournalMergeDto: {
             date: string;
@@ -3329,6 +3487,11 @@ export interface components {
          * @enum {string}
          */
         Kind: "NOTE" | "PROJECT" | "JOURNAL" | "TODO" | "QUOTE" | "BOOK" | "CAPTURE" | "CODE" | "ADR" | "PERSON" | "TASK" | "CYCLE" | "RECIPE" | "MEETING" | "ARCHIVE" | "AI_CONVERSATION" | "AI_JOURNAL";
+        LetterCountDto: {
+            /** Format: int64 */
+            count: number;
+            letter: string;
+        };
         LocationResponse: {
             /** @description Optional human-readable label (e.g. `"London"`). */
             label?: string | null;
@@ -3343,6 +3506,11 @@ export interface components {
              */
             longitude?: number | null;
         };
+        LookupResponse: {
+            entry: components["schemas"]["DictionaryEntryDto"];
+            matched_via: components["schemas"]["MatchKindDto"];
+            related: string[];
+        };
         ManifestMutationResponse: {
             manifest_revision: string;
         };
@@ -3356,6 +3524,8 @@ export interface components {
             /** Format: int64 */
             marked: number;
         };
+        /** @enum {string} */
+        MatchKindDto: "exact" | "alias" | "lemma";
         McpCallRecord: {
             call_id: string;
             /** Format: int64 */
@@ -3657,6 +3827,31 @@ export interface components {
             /** Format: int32 */
             total: number;
         };
+        ParsedHomographDto: {
+            cross_references: string[];
+            etymology?: string | null;
+            headword: string;
+            part_of_speech?: string | null;
+            pronunciation?: string | null;
+            senses: components["schemas"]["ParsedSenseDto"][];
+            synonym_note?: string | null;
+            synonyms: string[];
+        };
+        ParsedQuoteDto: {
+            author?: string | null;
+            text: string;
+        };
+        ParsedSenseDto: {
+            definition: string;
+            labels: string[];
+            number?: string | null;
+            quotes: components["schemas"]["ParsedQuoteDto"][];
+            sub_senses: components["schemas"]["ParsedSubSenseDto"][];
+        };
+        ParsedSubSenseDto: {
+            definition: string;
+            label: string;
+        };
         /** @description PATCH /board/cycles/{id} request body. All fields optional. */
         PatchCycleRequest: {
             /**
@@ -3888,6 +4083,10 @@ export interface components {
             project?: string | null;
             title?: string | null;
         };
+        RandomWordResponse: {
+            band: components["schemas"]["WotdBandDto"];
+            entry: components["schemas"]["DictionaryEntryDto"];
+        };
         /**
          * @description Reading progress status for an academic work.
          * @enum {string}
@@ -4063,6 +4262,14 @@ export interface components {
             label: string;
             page_id?: string | null;
             path: string;
+        };
+        /** @enum {string} */
+        SearchModeDto: "headword" | "fulltext";
+        SearchResponse: {
+            items: components["schemas"]["DictionaryEntrySummaryDto"][];
+            mode: components["schemas"]["SearchModeDto"];
+            /** Format: int64 */
+            total: number;
         };
         SearchResultEntry: {
             page_id: string;
@@ -4479,6 +4686,13 @@ export interface components {
             landing?: string | null;
             pdf?: string | null;
         };
+        /** @enum {string} */
+        WotdBandDto: "familiar" | "mid_tail" | "rare_gem";
+        WotdResponse: {
+            band: components["schemas"]["WotdBandDto"];
+            date: string;
+            entry: components["schemas"]["DictionaryEntryDto"];
+        };
     };
     responses: never;
     parameters: never;
@@ -4488,6 +4702,262 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    dictionary_browse: {
+        parameters: {
+            query?: {
+                /** @description Bucket letter (`A`–`Z` or `#`). Defaults to `A`. */
+                letter?: string;
+                /** @description Cursor from previous response's `next_cursor`. */
+                after?: string;
+                /** @description Maximum number of items (1..=100, defaults to 50). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cursor-paginated alphabetical browse listing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowseResponse"];
+                };
+            };
+            /** @description Dictionary is not installed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    dictionary_get_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Headword, alias, or inflected word to look up */
+                word: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resolved dictionary entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupResponse"];
+                };
+            };
+            /** @description No matching entry; detail carries suggestions */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Dictionary is not installed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    dictionary_install: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallDictionaryRequest"];
+            };
+        };
+        responses: {
+            /** @description Dictionary is already installed and ready */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DictionaryStatusResponse"];
+                };
+            };
+            /** @description Dictionary installation started or already in progress */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DictionaryStatusResponse"];
+                };
+            };
+            /** @description Cross-site request rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Dictionary installation could not start */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    dictionary_random: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Random curated entry from the WOTD pool */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RandomWordResponse"];
+                };
+            };
+            /** @description Dictionary is not installed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    dictionary_search: {
+        parameters: {
+            query?: {
+                /** @description Query text (headword prefix/exact or FTS5 fulltext query). */
+                q?: string;
+                /** @description Search mode (`headword` or `fulltext`). Defaults to `headword`. */
+                mode?: components["schemas"]["SearchModeDto"];
+                /** @description Maximum number of results (1..=100, defaults to 30). */
+                limit?: number;
+                /** @description Offset pagination cursor (defaults to 0). */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ranked dictionary search results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResponse"];
+                };
+            };
+            /** @description Dictionary is not installed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    dictionary_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dictionary installation status and metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DictionaryStatusResponse"];
+                };
+            };
+        };
+    };
+    dictionary_wotd: {
+        parameters: {
+            query?: {
+                /** @description Optional calendar date formatted as `YYYY-MM-DD`; defaults to today in UTC. */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deterministic Word of the Day for the requested or current date */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WotdResponse"];
+                };
+            };
+            /** @description Invalid date query parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Dictionary is not installed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     get_features: {
         parameters: {
             query?: never;

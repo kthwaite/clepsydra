@@ -451,4 +451,13 @@ mod tests {
         assert!(!output.contains("<script"));
         assert!(!output.contains("http://") && !output.contains("https://"));
     }
+
+    #[test]
+    fn strips_dict_links_to_plain_text_without_dict_href() {
+        let output = html("See [winter sun](dict:apricity) in December.");
+        assert!(output.contains("winter sun"));
+        assert!(!output.contains("dict:"));
+        assert!(!output.contains("apricity"));
+        assert!(!output.contains("<a "));
+    }
 }
