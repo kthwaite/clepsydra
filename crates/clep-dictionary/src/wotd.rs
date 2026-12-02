@@ -28,35 +28,30 @@ const CADENCE: [WotdBand; 10] = [
     WotdBand::RareGem,
 ];
 
-/// Exact-token matches for short historical racial/ethnic slurs where substring/prefix
-/// matching would collide with unrelated words (e.g. `spic` vs `perspicacious`).
+/// Exact-token matches for historical racial/ethnic slurs where substring/prefix
+/// matching would collide with unrelated words (e.g. `spic` vs `perspicacious`,
+/// `injun` vs `injunction`, `nigga` vs `niggard`, `beaner` vs `beanery`).
 const SLUR_EXACT_WORDS: &[&str] = &[
-    "chink", "chinks", "coon", "coons", "dago", "dagos", "dagoes", "darkey", "darkeys", "darkie",
-    "darkies", "darky", "gook", "gooks", "hebe", "hebes", "honkey", "honkeys", "honkie", "honkies",
-    "honky", "kike", "kikes", "kraut", "krauts", "mick", "micks", "paki", "pakis", "spic", "spics",
-    "spick", "spicks", "squaw", "squaws", "whitey", "whiteys", "wog", "wogs", "wop", "wops", "yid",
-    "yids",
+    "beaner", "beaners", "chinaman", "chinamen", "chink", "chinks", "coon", "coons", "dago",
+    "dagos", "dagoes", "darkey", "darkeys", "darkie", "darkies", "darky", "gook", "gooks", "hebe",
+    "hebes", "honkey", "honkeys", "honkie", "honkies", "honky", "injun", "injuns", "kaffir",
+    "kaffirs", "kafir", "kafirs", "kike", "kikes", "kraut", "krauts", "mick", "micks", "nigga",
+    "niggas", "niggaz", "paki", "pakis", "spic", "spics", "spick", "spicks", "squaw", "squaws",
+    "whitey", "whiteys", "wog", "wogs", "wop", "wops", "yid", "yids",
 ];
 
 /// Unambiguous stem prefixes for 1913-era racial/ethnic slurs and their inflections.
 const SLUR_PREFIX_STEMS: &[&str] = &[
-    "beaner",
     "blackamoor",
     "bohunk",
     "cameljockey",
-    "chinaman",
-    "chinamen",
     "coolie",
     "golliwog",
-    "injun",
     "jigaboo",
     "jiggaboo",
-    "kaffir",
-    "kafir",
     "mulatto",
     "negress",
     "negro",
-    "nigga",
     "nigger",
     "octoroon",
     "piccaninny",
@@ -498,7 +493,7 @@ mod tests {
         assert!(freq.len() >= 45_000);
         assert!(!freq.is_empty());
         // Top glue words have rank < 400
-        assert!(freq.rank("the").unwrap() < 50);
+        assert_eq!(freq.rank("the"), Some(1));
         // Familiar poetic words fall around rank 400..=3000 or mid-tail
         assert!(freq.rank("shadow").unwrap() >= 400);
         assert!(freq.rank("shadow").unwrap() <= 10_000);
@@ -555,6 +550,20 @@ mod tests {
         assert!(slur_short_stem.substantive_prose_len >= 120);
         assert!(!is_eligible(&slur_short_stem));
 
+        let slur_injun = make_entry(
+            "Injun",
+            "Injun, n. 1. A historical derogatory epithet with substantial prose attached here so that only the denylist should block it from WOTD surfacing.\n[1913 Webster]",
+        );
+        assert!(slur_injun.substantive_prose_len >= 120);
+        assert!(!is_eligible(&slur_injun));
+
+        let slur_nigga = make_entry(
+            "Nigga",
+            "Nigga, n. 1. A historical derogatory epithet with substantial prose attached here so that only the denylist should block it from WOTD surfacing.\n[1913 Webster]",
+        );
+        assert!(slur_nigga.substantive_prose_len >= 120);
+        assert!(!is_eligible(&slur_nigga));
+
         let innocent_perspicacious = make_entry(
             "Perspicacious",
             "Perspicacious, a. Etym: [L. perspicax.] 1. Quick-sighted; of acute discernment; keen in understanding subtle distinctions, clear insights, and hidden relations across complex thoughts.\n[1913 Webster]",
@@ -568,6 +577,34 @@ mod tests {
         );
         assert!(innocent_squawk.substantive_prose_len >= 120);
         assert!(is_eligible(&innocent_squawk));
+
+        let innocent_injunction = make_entry(
+            "Injunction",
+            "Injunction, n. Etym: [L. injunctio.] 1. The act of enjoining; a solemn command or authoritative precept; in law, a judicial writ requiring a party to refrain from a particular act.\n[1913 Webster]",
+        );
+        assert!(innocent_injunction.substantive_prose_len >= 120);
+        assert!(is_eligible(&innocent_injunction));
+
+        let innocent_niggard = make_entry(
+            "Niggard",
+            "Niggard, n. 1. A person meanly close and covetous; one who is stingy and reluctant to spend or share even out of abundant stores; a parsimonious miser.\n[1913 Webster]",
+        );
+        assert!(innocent_niggard.substantive_prose_len >= 120);
+        assert!(is_eligible(&innocent_niggard));
+
+        let innocent_niggardly = make_entry(
+            "Niggardly",
+            "Niggardly, a. 1. Meanly covetous or avaricious in dealing with others; sordidly parsimonious and sparing in small sums, gifts, or common courtesies.\n[1913 Webster]",
+        );
+        assert!(innocent_niggardly.substantive_prose_len >= 120);
+        assert!(is_eligible(&innocent_niggardly));
+
+        let innocent_beanery = make_entry(
+            "Beanery",
+            "Beanery, n. 1. A plain and inexpensive eating house or lunchroom where baked beans and simple fare are served briskly to passing travelers.\n[1913 Webster]",
+        );
+        assert!(innocent_beanery.substantive_prose_len >= 120);
+        assert!(is_eligible(&innocent_beanery));
 
         let rich = make_entry(
             "Apricity",
