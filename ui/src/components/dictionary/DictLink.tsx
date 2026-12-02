@@ -42,6 +42,8 @@ export interface DictLinkProps {
   children: ReactNode;
 }
 
+type PendingAction = { kind: "edit" } | { kind: "modal"; word: string } | null;
+
 const GHOST_ACTION = cn(
   "inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-[12.5px] text-ink-2 transition-colors hover:bg-sink hover:text-ink",
   FOCUS_RING_NATIVE,
@@ -231,7 +233,7 @@ export function DictLink({
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [focusInsideFloating, setFocusInsideFloating] = useState(false);
-  const [pendingEdit, setPendingEdit] = useState(false);
+  const [pendingAction, setPendingAction] = useState<PendingAction>(null);
   const suppressRestoredFocus = useRef(false);
   const suppressPointerFocus = useRef(false);
   const restoreFocusRaf = useRef<number | null>(null);
@@ -302,18 +304,34 @@ export function DictLink({
   }, [context]);
 
   useEffect(() => {
-    if (!pendingEdit) return;
-    if (focusInsideFloating) {
+    if (pendingAction) {
+      if (focusInsideFloating) {
+        setFocusInsideFloating(false);
+        return;
+      }
+      if (open) {
+        closePopover();
+        return;
+      }
+      setPendingAction(null);
+      if (pendingAction.kind === "edit") {
+        onEditSource?.();
+      } else {
+        openDictionary({ word: pendingAction.word });
+      }
+      return;
+    }
+    if (!open && focusInsideFloating) {
       setFocusInsideFloating(false);
-      return;
     }
-    if (open) {
-      closePopover();
-      return;
-    }
-    setPendingEdit(false);
-    onEditSource?.();
-  }, [pendingEdit, focusInsideFloating, open, closePopover, onEditSource]);
+  }, [
+    pendingAction,
+    focusInsideFloating,
+    open,
+    closePopover,
+    onEditSource,
+    openDictionary,
+  ]);
 
   const markPointerInteraction = useCallback(() => {
     suppressPointerFocus.current = true;
@@ -347,10 +365,14 @@ export function DictLink({
 
   const openModal = useCallback(
     (targetWord: string) => {
+      if (open && focusInsideFloating) {
+        setPendingAction({ kind: "modal", word: targetWord });
+        return;
+      }
       closePopover();
       openDictionary({ word: targetWord });
     },
-    [closePopover, openDictionary],
+    [closePopover, focusInsideFloating, open, openDictionary],
   );
 
   const handleClick = useCallback(
@@ -368,7 +390,7 @@ export function DictLink({
 
   const handleEdit = useCallback((event: ReactMouseEvent) => {
     event.preventDefault();
-    setPendingEdit(true);
+    setPendingAction({ kind: "edit" });
   }, []);
 
   const handleFloatingFocusCapture = useCallback(() => {

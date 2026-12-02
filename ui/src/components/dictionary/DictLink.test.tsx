@@ -256,4 +256,47 @@ describe("DictLink", () => {
     await user.click(await screen.findByRole("button", { name: "halcyon" }));
     expect(openDictionarySpy).toHaveBeenCalledWith({ word: "halcyon" });
   });
+
+  it("does not return focus to the link when tabbing into the peek card to open DictionaryModal or across subsequent hover cycles", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(fetchClient, "GET").mockResolvedValue({
+      data: halcyonLookup,
+      response: new Response(null, { status: 200 }),
+    });
+
+    render(
+      <DictLink word="halcyon" url="dict:halcyon">
+        halcyon
+      </DictLink>,
+      { wrapper: createWrapper() },
+    );
+
+    const link = screen.getByRole("link", { name: "halcyon" });
+    await user.tab();
+    expect(link).toHaveFocus();
+    await screen.findByRole("dialog");
+
+    const openBtn = await screen.findByRole("button", {
+      name: "Open in Dictionary",
+    });
+    await user.tab();
+    expect(openBtn).toHaveFocus();
+
+    await user.keyboard("{Enter}");
+    expect(openDictionarySpy).toHaveBeenCalledWith({ word: "halcyon" });
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    await Promise.resolve();
+    expect(link).not.toHaveFocus();
+
+    await user.hover(link);
+    await screen.findByRole("dialog");
+    await user.unhover(link);
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    await Promise.resolve();
+    expect(link).not.toHaveFocus();
+  });
 });
