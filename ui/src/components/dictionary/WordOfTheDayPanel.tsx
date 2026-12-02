@@ -160,8 +160,12 @@ function useDictionarySurfaceState(date: string): SurfaceState {
     return online ? { kind: "loading" } : { kind: "hidden" };
   }
 
-  if (wotdQuery.isError || !wotdQuery.data) {
-    if (!online || wotdQuery.error instanceof DictionaryNotInstalledError) {
+  if (wotdQuery.error instanceof DictionaryNotInstalledError) {
+    return { kind: "hidden" };
+  }
+
+  if (!wotdQuery.data) {
+    if (!online) {
       return { kind: "hidden" };
     }
     return {
@@ -481,7 +485,7 @@ function InstallBanner({
               aria-label="Dictionary installation progress"
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-valuenow={progressPct ?? 0}
+              aria-valuenow={progressPct ?? undefined}
               className="h-1.5 w-full overflow-hidden rounded-full bg-ground"
             >
               <div

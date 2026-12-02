@@ -48,6 +48,8 @@ type Command = {
   /** Stable identity (command id, page path, tag or dictionary entry). Never shown. */
   id: string;
   title: string;
+  /** Render the title in display serif (used for note titles and matched dictionary headwords). */
+  serifTitle?: boolean;
   /** Right-hand meta: shortcut chord, short page code, tag count or part of speech. */
   hint?: string;
   /** Optional line beneath the title (a page's search snippet or lead definition). */
@@ -406,6 +408,7 @@ function CommandPaletteContent() {
       kind: "dict",
       id: `dict.${entry.id}`,
       title: entry.headword,
+      serifTitle: true,
       hint: entry.part_of_speech ?? undefined,
       sub: entry.lead_definition,
       action: () => openDictionary({ word: entry.headword }),
@@ -608,7 +611,7 @@ function CommandPaletteContent() {
                   <span
                     className={cn(
                       "min-w-0 truncate text-ink",
-                      c.kind === "note" || c.kind === "dict"
+                      c.kind === "note" || c.serifTitle
                         ? "font-serif text-[20px] leading-tight"
                         : "text-[15.5px]",
                     )}
@@ -622,7 +625,7 @@ function CommandPaletteContent() {
                     </span>
                   )}
                 </span>
-                {(c.kind === "note" || c.kind === "dict") && c.sub && (
+                {(c.kind === "note" || c.serifTitle) && c.sub && (
                   <span className="mt-0.5 w-full truncate text-[13.5px] text-mute">
                     {c.sub}
                   </span>

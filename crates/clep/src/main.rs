@@ -446,16 +446,18 @@ async fn run_cli(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
         Commands::Dictionary { command } => {
             let cwd = std::env::current_dir()?;
             let settings = dictionary_command::load_dictionary_settings(&cwd)?;
-            let mut stdout = anstream::AutoStream::auto(std::io::stdout().lock());
             match command {
                 DictionaryCommands::Install { path, force } => {
+                    let mut stdout = anstream::AutoStream::auto(std::io::stdout());
                     dictionary_command::run_install(&settings, path.as_deref(), force, &mut stdout)
                         .await
                 }
                 DictionaryCommands::Lookup { word } => {
+                    let mut stdout = anstream::AutoStream::auto(std::io::stdout().lock());
                     dictionary_command::run_lookup(&settings, &word, &mut stdout)
                 }
                 DictionaryCommands::Wotd { date } => {
+                    let mut stdout = anstream::AutoStream::auto(std::io::stdout().lock());
                     dictionary_command::run_wotd(&settings, date.as_deref(), &mut stdout)
                 }
             }

@@ -1080,7 +1080,7 @@ fn collect_prefix_headwords(
         _ => return Ok(()),
     };
     let mut stmt = conn.prepare_cached(sql)?;
-    let rows = stmt.query_map(params![prefix, upper, limit as i64], |row| {
+    let rows = stmt.query_map(params![prefix, upper, clamp_sqlite_i64(limit)], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
     })?;
     for row in rows {
@@ -1088,6 +1088,10 @@ fn collect_prefix_headwords(
         on_row(hw, norm);
     }
     Ok(())
+}
+
+fn clamp_sqlite_i64(value: usize) -> i64 {
+    value.min(i64::MAX as usize) as i64
 }
 
 fn search_headword(
@@ -1100,8 +1104,62 @@ fn search_headword(
     let sk = make_sort_key(query);
     let norm_upper = prefix_upper_bound(&norm);
     let sk_upper = prefix_upper_bound(&sk);
-    let fts_hw_query = fts_headword_query(query);
+    let safe_limit = clamp_sqlite_i64(limit);
+    let safe_offset = clamp_sqlite_i64(offset);
 
+    let prefix_where = "
+        e.normalized = ?1
+        OR (?2 IS NOT NULL AND e.normalized >= ?1 AND e.normalized < ?2)
+        OR (?3 != '' AND ?4 IS NOT NULL AND e.sort_key >= ?3 AND e.sort_key < ?4)
+    ";
+    let prefix_count_sql = format!("SELECT COUNT(*) FROM entries e WHERE {prefix_where}");
+    let prefix_total: u64 = conn.query_row(
+        &prefix_count_sql,
+        params![norm, norm_upper, sk, sk_upper],
+        |row| row.get::<_, i64>(0).map(|n| n.max(0) as u64),
+    )?;
+
+    let needed = (offset as u128).saturating_add(limit as u128);
+    let needs_fallback =
+        norm.chars().count() >= 3 && (prefix_total == 0 || u128::from(prefix_total) < needed);
+
+    if !needs_fallback {
+        if prefix_total == 0 || limit == 0 || (offset as u128) >= u128::from(prefix_total) {
+            return Ok(SearchResult {
+                items: Vec::new(),
+                total: prefix_total,
+                mode: SearchMode::Headword,
+            });
+        }
+
+        let prefix_select_sql = format!(
+            "SELECT {SUMMARY_SELECT_COLS}
+             FROM entries e
+             WHERE {prefix_where}
+             ORDER BY
+                 CASE
+                     WHEN e.normalized = ?1 THEN 0
+                     WHEN (?3 != '' AND e.sort_key = ?3) THEN 1
+                     ELSE 2
+                 END ASC,
+                 e.sort_key ASC,
+                 e.id ASC
+             LIMIT ?5 OFFSET ?6"
+        );
+        let mut stmt = conn.prepare(&prefix_select_sql)?;
+        let rows = stmt.query_map(
+            params![norm, norm_upper, sk, sk_upper, safe_limit, safe_offset],
+            |row| summary_from_row(row, false),
+        )?;
+        let items = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+        return Ok(SearchResult {
+            items,
+            total: prefix_total,
+            mode: SearchMode::Headword,
+        });
+    }
+
+    let fts_hw_query = fts_headword_query(query);
     let where_clause = "
         e.normalized = ?1
         OR (?2 IS NOT NULL AND e.normalized >= ?1 AND e.normalized < ?2)
@@ -1118,7 +1176,7 @@ fn search_headword(
         |row| row.get::<_, i64>(0).map(|n| n.max(0) as u64),
     )?;
 
-    if total == 0 || limit == 0 {
+    if total == 0 || limit == 0 || (offset as u128) >= u128::from(total) {
         return Ok(SearchResult {
             items: Vec::new(),
             total,
@@ -1151,8 +1209,8 @@ fn search_headword(
             sk,
             sk_upper,
             fts_hw_query,
-            limit as i64,
-            offset as i64
+            safe_limit,
+            safe_offset
         ],
         |row| summary_from_row(row, false),
     )?;
@@ -1186,7 +1244,7 @@ fn search_fulltext(
         |row| row.get::<_, i64>(0).map(|n| n.max(0) as u64),
     )?;
 
-    if total == 0 || limit == 0 {
+    if total == 0 || limit == 0 || (offset as u128) >= u128::from(total) {
         return Ok(SearchResult {
             items: Vec::new(),
             total,
@@ -1212,9 +1270,10 @@ fn search_fulltext(
     );
 
     let mut stmt = conn.prepare(&sql)?;
-    let rows = stmt.query_map(params![fts_query, limit as i64, offset as i64], |row| {
-        summary_from_row(row, true)
-    })?;
+    let rows = stmt.query_map(
+        params![fts_query, clamp_sqlite_i64(limit), clamp_sqlite_i64(offset)],
+        |row| summary_from_row(row, true),
+    )?;
     let items = rows.collect::<rusqlite::Result<Vec<_>>>()?;
 
     Ok(SearchResult {
@@ -1288,7 +1347,7 @@ fn browse_bucket(
     }
 
     let p_limit = bind_values.len() + 1;
-    let fetch_limit = limit.saturating_add(1) as i64;
+    let fetch_limit = (limit.min((i64::MAX - 1) as usize) + 1) as i64;
     bind_values.push(Value::Integer(fetch_limit));
 
     let sql = format!(
@@ -2087,5 +2146,88 @@ mod tests {
         let corrupt_path = tmp.path().join("corrupt.db");
         std::fs::write(&corrupt_path, b"not a sqlite file").unwrap();
         assert!(verify_temp_store(&corrupt_path, 0).is_err());
+    }
+
+    #[test]
+    fn search_and_browse_clamp_huge_limit_and_offset() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db_path = tmp.path().join("websters1913.db");
+        build_store_atomic(&sample_stardict_data(), &db_path, "test", DEFAULT_WOTD_SEED).unwrap();
+        let OpenStoreOutcome::Ready(store) = DictionaryStore::open(&db_path).unwrap() else {
+            panic!("expected Ready");
+        };
+
+        let huge_offset_hw = store
+            .search("a", SearchMode::Headword, 10, usize::MAX)
+            .unwrap();
+        assert!(
+            huge_offset_hw.items.is_empty(),
+            "usize::MAX offset must return empty items instead of page 0, got {:?}",
+            huge_offset_hw.items
+        );
+
+        let huge_offset_ft = store
+            .search("kingfisher", SearchMode::Fulltext, 10, usize::MAX)
+            .unwrap();
+        assert!(
+            huge_offset_ft.items.is_empty(),
+            "usize::MAX fulltext offset must return empty items"
+        );
+
+        let huge_limit_hw = store
+            .search("a", SearchMode::Headword, usize::MAX, 0)
+            .unwrap();
+        assert_eq!(huge_limit_hw.items.len(), 2);
+
+        let huge_limit_browse = store.browse("A", None, usize::MAX).unwrap();
+        assert_eq!(huge_limit_browse.items.len(), 2);
+        assert!(huge_limit_browse.next_cursor.is_none());
+    }
+
+    #[test]
+    fn search_headword_skips_substring_scan_for_short_or_satisfied_queries_and_ranks_fallback() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db_path = tmp.path().join("websters1913.db");
+        let mut data = sample_stardict_data();
+        data.records.push(RawStarDictRecord {
+            headword: "Halcy".into(),
+            text: "Halcy, n. 1. Short synthetic prefix test word.\n[1913 Webster]".into(),
+            is_html: false,
+        });
+        data.records.push(RawStarDictRecord {
+            headword: "Exhale".into(),
+            text: "Exhale, v. t. 1. To breathe out; to emit.\n[1913 Webster]".into(),
+            is_html: false,
+        });
+        data.meta.wordcount = data.records.len();
+
+        build_store_atomic(&data, &db_path, "test", DEFAULT_WOTD_SEED).unwrap();
+        let OpenStoreOutcome::Ready(store) = DictionaryStore::open(&db_path).unwrap() else {
+            panic!("expected Ready");
+        };
+
+        // Short (< 3 chars) query uses indexed prefix matches only (no full-table instr scan).
+        let short = store.search("al", SearchMode::Headword, 10, 0).unwrap();
+        let short_words: Vec<&str> = short.items.iter().map(|i| i.headword.as_str()).collect();
+        assert_eq!(short_words, vec!["Alabaster"]);
+        assert_eq!(short.total, 1);
+
+        // >= 3 chars satisfied by prefix matches skips substring fallback.
+        let satisfied = store.search("hal", SearchMode::Headword, 1, 0).unwrap();
+        assert_eq!(satisfied.items.len(), 1);
+        assert_eq!(satisfied.items[0].headword, "Halcy");
+        assert_eq!(satisfied.total, 2);
+
+        // >= 3 chars when prefix matches do not fill offset + limit falls back to substring
+        // while preserving exact > prefix > substring ranking.
+        let fallback = store.search("hal", SearchMode::Headword, 10, 0).unwrap();
+        let fallback_words: Vec<&str> =
+            fallback.items.iter().map(|i| i.headword.as_str()).collect();
+        assert_eq!(fallback_words, vec!["Halcy", "Halcyon", "Exhale"]);
+        assert_eq!(fallback.total, 3);
+
+        let exact_first = store.search("halcy", SearchMode::Headword, 10, 0).unwrap();
+        assert_eq!(exact_first.items[0].headword, "Halcy");
+        assert_eq!(exact_first.items[1].headword, "Halcyon");
     }
 }

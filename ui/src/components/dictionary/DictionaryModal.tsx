@@ -104,10 +104,12 @@ function InstallPanel({
   onInstall: () => void;
 }) {
   const isInstalling = status.state === "installing" || isPending;
-  const errorText =
-    (status.state === "error" ? status.error : null) ??
-    installError?.message ??
-    null;
+  const errorText = isInstalling
+    ? null
+    : (installError?.message ??
+      (status.state === "error"
+        ? status.error?.trim() || "Could not install Webster's 1913."
+        : null));
   const progressPct =
     typeof status.progress_pct === "number"
       ? Math.max(0, Math.min(100, status.progress_pct))
@@ -141,7 +143,14 @@ function InstallPanel({
                 <span className="text-mute">{progressPct}%</span>
               ) : null}
             </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-ground">
+            <div
+              role="progressbar"
+              aria-label="Dictionary install progress"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progressPct ?? undefined}
+              className="h-1.5 w-full overflow-hidden rounded-full bg-ground"
+            >
               <div
                 className="h-full rounded-full bg-accent transition-all"
                 style={{ width: `${progressPct ?? 25}%` }}
@@ -230,12 +239,26 @@ function DictionaryModalContent({
   const detailRef = useRef<HTMLDivElement | null>(null);
   const lastDialogRef = useRef<DictionaryDialogRequest>(dictionaryDialog);
   const randomRequestIdRef = useRef(0);
+  const randomAbortRef = useRef<AbortController | null>(null);
+
+  const cancelRandomRequest = useCallback(() => {
+    randomRequestIdRef.current += 1;
+    randomAbortRef.current?.abort();
+    randomAbortRef.current = null;
+  }, []);
+
+  useEffect(
+    () => () => {
+      cancelRandomRequest();
+    },
+    [cancelRandomRequest],
+  );
 
   // Sync external openDictionary({ word, query }) calls if modal stays mounted.
   useEffect(() => {
     if (lastDialogRef.current === dictionaryDialog) return;
     lastDialogRef.current = dictionaryDialog;
-    randomRequestIdRef.current += 1;
+    cancelRandomRequest();
     setRandomState({ pending: false, error: null });
     setHistory([]);
     setActiveIndex(0);
@@ -248,7 +271,7 @@ function DictionaryModalContent({
       setMobilePane("list");
     }
     setQuery(dictionaryDialog.query ?? "");
-  }, [dictionaryDialog]);
+  }, [cancelRandomRequest, dictionaryDialog]);
 
   // Autofocus search input when opened without a preselected word on desktop.
   useEffect(() => {
@@ -369,34 +392,39 @@ function DictionaryModalContent({
     (word: string) => {
       const normalized = word.trim();
       if (!normalized) return;
-      randomRequestIdRef.current += 1;
+      cancelRandomRequest();
       setRandomState({ pending: false, error: null });
       setHistory([]);
       setActiveTarget({ kind: "word", word: normalized, label: normalized });
       if (mobile) setMobilePane("detail");
     },
-    [mobile],
+    [cancelRandomRequest, mobile],
   );
 
   const navigateFromEntry = useCallback(
     (nextWord: string) => {
       const target = nextWord.trim();
       if (!target) return;
-      randomRequestIdRef.current += 1;
+      cancelRandomRequest();
       setRandomState({ pending: false, error: null });
 
       let previousToPush: HistoryEntry | null = null;
       if (activeTarget.kind === "word") {
-        const label =
-          entryQuery.data?.entry.headword ??
-          activeTarget.label ??
-          activeTarget.word;
-        if (label.toLowerCase() !== target.toLowerCase()) {
-          previousToPush = {
-            kind: "word",
-            word: activeTarget.word,
-            label,
-          };
+        if (
+          !(entryQuery.error instanceof LookupNotFoundError) &&
+          !entryQuery.isError
+        ) {
+          const label =
+            entryQuery.data?.entry.headword ??
+            activeTarget.label ??
+            activeTarget.word;
+          if (label.toLowerCase() !== target.toLowerCase()) {
+            previousToPush = {
+              kind: "word",
+              word: activeTarget.word,
+              label,
+            };
+          }
         }
       } else if (activeTarget.kind === "wotd") {
         const label = wotdQuery.data?.entry.headword ?? "Word of the Day";
@@ -423,7 +451,10 @@ function DictionaryModalContent({
     },
     [
       activeTarget,
+      cancelRandomRequest,
       entryQuery.data?.entry.headword,
+      entryQuery.error,
+      entryQuery.isError,
       wotdQuery.data?.entry.headword,
       mobile,
     ],
@@ -431,13 +462,15 @@ function DictionaryModalContent({
 
   const handleBackHistory = useCallback(() => {
     if (history.length === 0) return;
+    cancelRandomRequest();
+    setRandomState({ pending: false, error: null });
     const target = history[history.length - 1];
     setHistory((prev) => prev.slice(0, -1));
     setActiveTarget(target);
-  }, [history]);
+  }, [cancelRandomRequest, history]);
 
   const handleToday = useCallback(() => {
-    randomRequestIdRef.current += 1;
+    cancelRandomRequest();
     setRandomState({ pending: false, error: null });
     setHistory([]);
     setActiveTarget({
@@ -446,16 +479,22 @@ function DictionaryModalContent({
       label: "Word of the Day",
     });
     if (mobile) setMobilePane("detail");
-  }, [mobile]);
+  }, [cancelRandomRequest, mobile]);
 
   const handleRandom = useCallback(async () => {
-    const reqId = ++randomRequestIdRef.current;
+    cancelRandomRequest();
+    const reqId = randomRequestIdRef.current;
+    const controller = new AbortController();
+    randomAbortRef.current = controller;
     setRandomState({ pending: true, error: null });
     setHistory([]);
     if (mobile) setMobilePane("detail");
     try {
-      const result = await fetchRandomWord();
-      if (randomRequestIdRef.current !== reqId) return;
+      const result = await fetchRandomWord(controller.signal);
+      if (randomRequestIdRef.current !== reqId || controller.signal.aborted) {
+        return;
+      }
+      randomAbortRef.current = null;
       setRandomState({ pending: false, error: null });
       setActiveTarget({
         kind: "inline",
@@ -464,7 +503,10 @@ function DictionaryModalContent({
         badge: "Random entry",
       });
     } catch (error) {
-      if (randomRequestIdRef.current !== reqId) return;
+      if (randomRequestIdRef.current !== reqId || controller.signal.aborted) {
+        return;
+      }
+      randomAbortRef.current = null;
       setRandomState({
         pending: false,
         error:
@@ -474,7 +516,7 @@ function DictionaryModalContent({
       });
       setActiveTarget({ kind: "none" });
     }
-  }, [mobile]);
+  }, [cancelRandomRequest, mobile]);
 
   const handleSelectLetter = useCallback((letter: string) => {
     setBrowseLetter(letter);

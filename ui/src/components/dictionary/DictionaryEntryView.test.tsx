@@ -174,6 +174,38 @@ describe("DictionaryEntryView", () => {
     ).toBeVisible();
   });
 
+  it("does not throw or mark Copied when navigator.clipboard is unavailable", async () => {
+    const originalClipboard = navigator.clipboard;
+    Object.defineProperty(navigator, "clipboard", {
+      value: undefined,
+      configurable: true,
+    });
+
+    try {
+      render(
+        <DictionaryEntryView entry={richHalcyonEntry} onSelectWord={vi.fn()} />,
+      );
+
+      expect(navigator.clipboard).toBeUndefined();
+      const copyBtn = screen.getByRole("button", { name: "Copy dict: link" });
+      await act(async () => {
+        fireEvent.click(copyBtn);
+      });
+
+      expect(
+        screen.queryByRole("button", { name: "Copied" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Copy dict: link" }),
+      ).toBeVisible();
+    } finally {
+      Object.defineProperty(navigator, "clipboard", {
+        value: originalClipboard,
+        configurable: true,
+      });
+    }
+  });
+
   it("renders cleaned raw_text cleanly when homographs has empty senses", () => {
     const stubEntry: DictionaryEntry = {
       id: 99,

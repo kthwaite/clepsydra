@@ -691,6 +691,72 @@ describe("DictionaryModal", () => {
     expect(
       await screen.findByRole("heading", { name: "Halcyon" }),
     ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: /Back/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not push the misspelled 404 word onto Back history when navigating via a suggestion", async () => {
+    const user = userEvent.setup();
+    const halcyonWithBrokenRef: DictionaryEntry = {
+      ...halcyonEntry,
+      homographs: [
+        {
+          ...halcyonEntry.homographs[0],
+          cross_references: ["kingfihser"],
+        },
+      ],
+    };
+    mockGetEndpoints({
+      entry: (word) => {
+        if (word.toLowerCase() === "kingfihser") {
+          return {
+            ok: false,
+            status: 404,
+            word: "kingfihser",
+            suggestions: ["Kingfisher"],
+          };
+        }
+        return {
+          ok: true,
+          data: {
+            entry:
+              word.toLowerCase() === "kingfisher"
+                ? kingfisherEntry
+                : halcyonWithBrokenRef,
+            matched_via: "exact",
+            related: [],
+          },
+        };
+      },
+    });
+
+    useUiStore.setState({ dictionaryDialog: { word: "Halcyon" } });
+    render(<DictionaryModal />, { wrapper: makeClientWrapper() });
+
+    expect(
+      await screen.findByRole("heading", { name: "Halcyon" }),
+    ).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "kingfihser" }));
+    expect(
+      await screen.findByRole("heading", { name: /No entry for “kingfihser”/ }),
+    ).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Kingfisher" }));
+    expect(
+      await screen.findByRole("heading", { name: "Kingfisher" }),
+    ).toBeVisible();
+
+    expect(
+      screen.queryByRole("button", { name: /Back to kingfihser/i }),
+    ).not.toBeInTheDocument();
+    const backBtn = screen.getByRole("button", { name: /Back to Halcyon/i });
+    expect(backBtn).toBeVisible();
+    await user.click(backBtn);
+    expect(
+      await screen.findByRole("heading", { name: "Halcyon" }),
+    ).toBeVisible();
   });
 
   it("shows list pane on mobile until a word is selected, then switches to detail pane with Back to list", async () => {
@@ -769,7 +835,33 @@ describe("DictionaryModal", () => {
       await screen.findByText("Indexing dictionary entries…"),
     ).toBeVisible();
     expect(screen.getByText("75%")).toBeVisible();
+    const determinateBar = screen.getByRole("progressbar", {
+      name: "Dictionary install progress",
+    });
+    expect(determinateBar).toHaveAttribute("aria-valuemin", "0");
+    expect(determinateBar).toHaveAttribute("aria-valuemax", "100");
+    expect(determinateBar).toHaveAttribute("aria-valuenow", "75");
     view.unmount();
+
+    mockGetEndpoints({
+      status: {
+        state: "installing",
+        needs_rebuild: false,
+        phase: "downloading",
+        progress_pct: null,
+      },
+    });
+    const indeterminateView = render(<DictionaryModal />, {
+      wrapper: makeClientWrapper(),
+    });
+    expect(
+      await screen.findByText("Downloading Webster's 1913 archive…"),
+    ).toBeVisible();
+    const indeterminateBar = screen.getByRole("progressbar", {
+      name: "Dictionary install progress",
+    });
+    expect(indeterminateBar).not.toHaveAttribute("aria-valuenow");
+    indeterminateView.unmount();
 
     mockGetEndpoints({
       status: {
@@ -788,12 +880,35 @@ describe("DictionaryModal", () => {
       response: new Response(null, { status: 202 }),
     });
 
-    render(<DictionaryModal />, { wrapper: makeClientWrapper() });
+    const errView = render(<DictionaryModal />, {
+      wrapper: makeClientWrapper(),
+    });
     expect(await screen.findByText("Archive checksum mismatch.")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Retry install" }));
     expect(post).toHaveBeenCalledWith("/api/dictionary/install", {
       body: { force: false },
     });
+    errView.unmount();
+
+    // Fresh mutation failure takes precedence over stale status.error.
+    mockGetEndpoints({
+      status: {
+        state: "error",
+        needs_rebuild: false,
+        error: "Stale previous install error.",
+      },
+    });
+    vi.spyOn(fetchClient, "POST").mockResolvedValueOnce({
+      error: { status: 500, error: "Fresh install POST failure." },
+      response: new Response(null, { status: 500 }),
+    });
+    render(<DictionaryModal />, { wrapper: makeClientWrapper() });
+    await user.click(
+      await screen.findByRole("button", { name: "Retry install" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Fresh install POST failure.",
+    );
   });
 
   it("prefills query from dictionaryDialog and closes on Close button", async () => {
@@ -1049,5 +1164,70 @@ describe("DictionaryModal", () => {
     } finally {
       Element.prototype.scrollIntoView = originalScrollIntoView;
     }
+  });
+
+  it("aborts in-flight Random requests on navigation and modal unmount", async () => {
+    const user = userEvent.setup();
+    const signals: Array<AbortSignal | undefined> = [];
+
+    vi.spyOn(fetchClient, "GET").mockImplementation(async (path, opts) => {
+      if (path === "/api/dictionary/status") {
+        return {
+          data: readyStatus,
+          response: new Response(null, { status: 200 }),
+        };
+      }
+      if (path === "/api/dictionary/browse") {
+        return {
+          data: {
+            letter: "A",
+            letters: lettersFixture,
+            items: [],
+            next_cursor: null,
+          },
+          response: new Response(null, { status: 200 }),
+        };
+      }
+      if (path === "/api/dictionary/wotd") {
+        return {
+          data: {
+            date: localDateKey(new Date()),
+            band: "rare_gem" as const,
+            entry: apricityEntry,
+          },
+          response: new Response(null, { status: 200 }),
+        };
+      }
+      if (path === "/api/dictionary/random") {
+        const signal = (opts as { signal?: AbortSignal } | undefined)?.signal;
+        signals.push(signal);
+        return await new Promise<never>(() => {});
+      }
+      throw new Error(`Unexpected GET path: ${String(path)}`);
+    });
+
+    useUiStore.setState({ dictionaryDialog: {} });
+    const view = render(<DictionaryModal />, { wrapper: makeClientWrapper() });
+
+    await user.click(await screen.findByRole("button", { name: "Random" }));
+    expect(signals).toHaveLength(1);
+    expect(signals[0]).toBeInstanceOf(AbortSignal);
+    expect(signals[0]?.aborted).toBe(false);
+
+    // Navigating to Today aborts the pending random request.
+    await user.click(screen.getByRole("button", { name: "Today" }));
+    expect(signals[0]?.aborted).toBe(true);
+    expect(
+      await screen.findByRole("heading", { name: "Apricity" }),
+    ).toBeVisible();
+
+    // Unmounting aborts a newly started random request.
+    await user.click(screen.getByRole("button", { name: "Random" }));
+    expect(signals).toHaveLength(2);
+    expect(signals[1]).toBeInstanceOf(AbortSignal);
+    expect(signals[1]?.aborted).toBe(false);
+
+    view.unmount();
+    expect(signals[1]?.aborted).toBe(true);
   });
 });

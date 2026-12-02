@@ -979,9 +979,13 @@ describe("CommandPalette dictionary integration", () => {
     const input = screen.getByRole("textbox", { name: "Command query" });
 
     fireEvent.change(input, { target: { value: "dict:apricity" } });
-    expect(
-      screen.getByRole("button", { name: /Look up “apricity” in Dictionary/ }),
-    ).toBeInTheDocument();
+    const fallbackBtn = screen.getByRole("button", {
+      name: /Look up “apricity” in Dictionary/,
+    });
+    expect(fallbackBtn).toBeInTheDocument();
+    const fallbackTitle = screen.getByText("Look up “apricity” in Dictionary");
+    expect(fallbackTitle).toHaveClass("text-[15.5px]");
+    expect(fallbackTitle).not.toHaveClass("font-serif", "text-[20px]");
 
     await user.click(input);
     await user.keyboard("{Enter}");
@@ -1050,6 +1054,9 @@ describe("CommandPalette dictionary integration", () => {
       name: /Install Webster's 1913 dictionary…/,
     });
     expect(installRow).toBeInTheDocument();
+    const installTitle = screen.getByText("Install Webster's 1913 dictionary…");
+    expect(installTitle).toHaveClass("text-[15.5px]");
+    expect(installTitle).not.toHaveClass("font-serif", "text-[20px]");
     await user.click(installRow);
 
     expect(useUiStore.getState().dictionaryDialog).toEqual({});
@@ -1074,6 +1081,11 @@ describe("CommandPalette dictionary integration", () => {
       name: /Installing Webster's 1913 dictionary…/,
     });
     expect(row).toBeInTheDocument();
+    const installingTitle = screen.getByText(
+      "Installing Webster's 1913 dictionary…",
+    );
+    expect(installingTitle).toHaveClass("text-[15.5px]");
+    expect(installingTitle).not.toHaveClass("font-serif", "text-[20px]");
     await user.click(row);
 
     expect(useUiStore.getState().dictionaryDialog).toEqual({});
@@ -1085,7 +1097,13 @@ describe("CommandPalette dictionary integration", () => {
     render(<CommandPalette />);
     const input = screen.getByRole("textbox", { name: "Command query" });
 
-    await user.type(input, "dict:{Enter}");
+    await user.type(input, "dict:");
+    const browseTitle = screen.getByText(
+      "Type a word to look up in Webster's 1913 (or press Enter to browse)",
+    );
+    expect(browseTitle).toHaveClass("text-[15.5px]");
+    expect(browseTitle).not.toHaveClass("font-serif", "text-[20px]");
+    await user.keyboard("{Enter}");
 
     expect(useUiStore.getState().dictionaryDialog).toEqual({});
     expect(useUiStore.getState().isSearchOpen).toBe(false);

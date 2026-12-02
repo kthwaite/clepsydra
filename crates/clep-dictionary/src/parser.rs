@@ -731,11 +731,25 @@ fn strip_header_annotations(seg: &str) -> String {
     collapse_whitespace(&out)
 }
 
+fn strip_leading_or(seg: &str) -> &str {
+    let trimmed = seg.trim_start();
+    if trimmed
+        .as_bytes()
+        .get(..3)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(b"or "))
+    {
+        trimmed[3..].trim_start()
+    } else {
+        trimmed
+    }
+}
+
 fn extract_header_variants(token: &str) -> Vec<String> {
     let mut variants = Vec::new();
     for seg in split_header_segments(token) {
         let cleaned = strip_header_annotations(seg);
-        for part in cleaned.split(" or ") {
+        let without_leading_or = strip_leading_or(&cleaned);
+        for part in without_leading_or.split(" or ") {
             let trimmed = part.trim();
             if !trimmed.is_empty() {
                 push_unique(&mut variants, trimmed.to_string());
@@ -1260,9 +1274,8 @@ fn extract_sense_quotes(text: &str) -> (Vec<ParsedQuote>, String) {
 
         let matched_attr = if trimmed_start.starts_with("--") {
             let dash_after = l_start + (line.len() - trimmed_start.len()) + 2;
-            parse_complete_line_author(&remaining, &line_spans, idx, dash_after).and_then(
-                |(author, end_line)| (idx > 0).then_some((idx - 1, end_line, author, None)),
-            )
+            parse_complete_line_author(&remaining, &line_spans, idx, dash_after)
+                .and_then(|(author, end_line)| (idx > 1).then(|| (idx - 1, end_line, author, None)))
         } else if let Some((prefix_end, dash_rel)) = find_right_aligned_attr_dash(line) {
             let dash_after = l_start + dash_rel + 2;
             let prefix = &line[..prefix_end];
@@ -2542,5 +2555,54 @@ Twilight \\Twi\"light\\, n. [OE. [=a][=e][=i][=o][=u][imac] [deg] [thorn] [ae] [
         assert_eq!(merged[0].0.homographs.len(), 1);
         assert_eq!(merged[1].0.headword, "Wine");
         assert_eq!(merged[1].1, vec![2]);
+    }
+
+    #[test]
+    fn extract_sense_quotes_handles_leading_attribution_without_panic_or_swallowing_definition() {
+        let (quotes_line0, kept_line0) = extract_sense_quotes("--Author.\nBody definition line.");
+        assert!(quotes_line0.is_empty());
+        assert!(kept_line0.contains("Body definition line."));
+
+        let (quotes_line1, kept_line1) =
+            extract_sense_quotes("Opening definition line.\n   --Author.");
+        assert!(
+            quotes_line1.is_empty(),
+            "standalone --Author. on line 1 must not swallow opening definition line 0"
+        );
+        assert!(kept_line1.contains("Opening definition line."));
+
+        let rec = RawStarDictRecord {
+            headword: "Edge".into(),
+            text: "Edge, n.\n   1. --Editorial note.\n   Actual sense text.\n   [1913 Webster]"
+                .into(),
+            is_html: false,
+        };
+        let merged = parse_and_merge_records(&[rec]);
+        assert_eq!(merged.len(), 1);
+    }
+
+    #[test]
+    fn retains_comma_or_variant_headword_from_stardict_idx() {
+        let variants = extract_header_variants("Grey, or Gray \\Gray\\, Or Greye");
+        assert!(variants.contains(&"Grey".to_string()));
+        assert!(variants.contains(&"Gray".to_string()));
+        assert!(variants.contains(&"Greye".to_string()));
+
+        let recs = vec![
+            RawStarDictRecord {
+                headword: "Grey".into(),
+                text: "Grey, or Gray \\Gray\\, a. Of a color intermediate between black and white.\n[1913 Webster]".into(),
+                is_html: false,
+            },
+            RawStarDictRecord {
+                headword: "Gray".into(),
+                text: "Grey, or Gray \\Gray\\, a. Of a color intermediate between black and white.\n[1913 Webster]".into(),
+                is_html: false,
+            },
+        ];
+        let merged = parse_and_merge_records(&recs);
+        assert_eq!(merged.len(), 2);
+        assert_eq!(merged[0].0.headword, "Grey");
+        assert_eq!(merged[1].0.headword, "Gray");
     }
 }

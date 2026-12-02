@@ -314,11 +314,12 @@ export function DictionaryEntryView({
   );
 
   const handleCopyLink = useCallback(async () => {
+    if (!navigator.clipboard?.writeText) return;
     // Use normalized lowercase headword for portable dict: links while preserving the entry display label.
     const target = entry.normalized.trim() || entry.headword.toLowerCase();
     const markdown = `[${entry.headword}](${formatDictUrl(target)})`;
     try {
-      await navigator.clipboard?.writeText(markdown);
+      await navigator.clipboard.writeText(markdown);
       setCopiedForKey(entryKey);
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);

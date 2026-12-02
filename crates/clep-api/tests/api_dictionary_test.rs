@@ -104,6 +104,9 @@ async fn dictionary_endpoints_serve_wotd_lookup_search_and_browse_when_installed
     let bad_date = server.get("/api/dictionary/wotd?date=not-a-date").await;
     bad_date.assert_status_bad_request();
 
+    let signed_year = server.get("/api/dictionary/wotd?date=%2B202-01-01").await;
+    signed_year.assert_status_bad_request();
+
     let random = server.get("/api/dictionary/random").await;
     random.assert_status_ok();
     random.assert_header("cache-control", "no-store");
@@ -140,6 +143,18 @@ async fn dictionary_endpoints_serve_wotd_lookup_search_and_browse_when_installed
     browse.assert_status_ok();
     let browse_json: serde_json::Value = browse.json();
     assert_eq!(browse_json["items"][0]["headword"], "Apricity");
+}
+
+async fn wait_for_ready_status(server: &TestServer, context: &str) {
+    for _ in 0..100 {
+        let status: serde_json::Value = server.get("/api/dictionary/status").await.json();
+        if status["state"] == "ready" {
+            assert_eq!(status["word_count"], 2);
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("dictionary install did not settle to ready ({context})");
 }
 
 #[tokio::test]
@@ -183,17 +198,7 @@ async fn dictionary_install_endpoint_checks_cross_site_and_returns_202_then_200(
     let accepted_json: serde_json::Value = accepted.json();
     assert_eq!(accepted_json["state"], "installing");
 
-    let mut ready = false;
-    for _ in 0..100 {
-        let status: serde_json::Value = server.get("/api/dictionary/status").await.json();
-        if status["state"] == "ready" {
-            ready = true;
-            assert_eq!(status["word_count"], 2);
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
-    assert!(ready, "dictionary install did not settle to ready");
+    wait_for_ready_status(&server, "initial install").await;
 
     let already_ready = server
         .post("/api/dictionary/install")
@@ -208,4 +213,6 @@ async fn dictionary_install_endpoint_checks_cross_site_and_returns_202_then_200(
         .json(&serde_json::json!({ "force": true }))
         .await;
     forced.assert_status(StatusCode::ACCEPTED);
+
+    wait_for_ready_status(&server, "forced install before tempdir drop").await;
 }

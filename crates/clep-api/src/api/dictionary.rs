@@ -433,9 +433,14 @@ fn dictionary_error(err: DictionaryError) -> ApiError {
 
 fn parse_iso_date(raw: &str) -> Result<NaiveDate, ApiError> {
     let trimmed = raw.trim();
-    if trimmed.len() == 10
-        && trimmed.as_bytes()[4] == b'-'
-        && trimmed.as_bytes()[7] == b'-'
+    let bytes = trimmed.as_bytes();
+    if bytes.len() == 10
+        && bytes[4] == b'-'
+        && bytes[7] == b'-'
+        && bytes
+            .iter()
+            .enumerate()
+            .all(|(idx, b)| idx == 4 || idx == 7 || b.is_ascii_digit())
         && let Ok(date) = NaiveDate::parse_from_str(trimmed, "%Y-%m-%d")
     {
         return Ok(date);
@@ -653,4 +658,21 @@ pub async fn browse(
     })
     .await?;
     Ok(Json(result.into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_iso_date;
+    use chrono::NaiveDate;
+
+    #[test]
+    fn parse_iso_date_requires_ascii_digits_only() {
+        assert_eq!(
+            parse_iso_date("2026-12-01").unwrap(),
+            NaiveDate::from_ymd_opt(2026, 12, 1).unwrap()
+        );
+        assert!(parse_iso_date("+202-01-01").is_err());
+        assert!(parse_iso_date("2026-+1-01").is_err());
+        assert!(parse_iso_date("not-a-date").is_err());
+    }
 }

@@ -1,11 +1,12 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type {
-  DictionaryEntry,
-  DictionaryStatus,
-  RandomWordResponse,
-  WotdResponse,
+import {
+  type DictionaryEntry,
+  DictionaryNotInstalledError,
+  type DictionaryStatus,
+  type RandomWordResponse,
+  type WotdResponse,
 } from "#/api/dictionary";
 import { useUiStore } from "#/store/ui";
 
@@ -452,12 +453,32 @@ describe("WordOfTheDayPanel", () => {
         state: "installing",
         needs_rebuild: false,
         phase: "downloading",
+        progress_pct: null,
+      },
+    };
+    rerender(<WordOfTheDayPanel date="2026-08-09" />);
+    const indeterminateBar = screen.getByRole("progressbar", {
+      name: "Dictionary installation progress",
+    });
+    expect(indeterminateBar).not.toHaveAttribute("aria-valuenow");
+
+    mocks.status = {
+      ...mocks.status,
+      data: {
+        state: "installing",
+        needs_rebuild: false,
+        phase: "downloading",
         progress_pct: 32,
       },
     };
     rerender(<WordOfTheDayPanel date="2026-08-09" />);
     expect(screen.getByText("Downloading…")).toBeVisible();
     expect(screen.getByText("32%")).toBeVisible();
+    expect(
+      screen.getByRole("progressbar", {
+        name: "Dictionary installation progress",
+      }),
+    ).toHaveAttribute("aria-valuenow", "32");
 
     mocks.status = {
       ...mocks.status,
@@ -511,6 +532,35 @@ describe("WordOfTheDayPanel", () => {
       isError: false,
       error: null,
       refetch: vi.fn(),
+    };
+    rerender(<WordOfTheDayPanel date="2026-08-09" />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("preserves cached WOTD entry on transient background refetch errors, but hides on DictionaryNotInstalledError", () => {
+    mocks.wotd = {
+      data: {
+        date: "2026-08-09",
+        band: "mid_tail",
+        entry: halcyonRichEntry,
+      },
+      isPending: false,
+      isError: true,
+      error: new Error("Transient gateway timeout"),
+      refetch: vi.fn(),
+    };
+
+    const { container, rerender } = render(
+      <WordOfTheDayPanel date="2026-08-09" />,
+    );
+    expect(screen.getByRole("button", { name: "Halcyon" })).toBeVisible();
+    expect(
+      screen.queryByText("Transient gateway timeout"),
+    ).not.toBeInTheDocument();
+
+    mocks.wotd = {
+      ...mocks.wotd,
+      error: new DictionaryNotInstalledError("not installed"),
     };
     rerender(<WordOfTheDayPanel date="2026-08-09" />);
     expect(container).toBeEmptyDOMElement();

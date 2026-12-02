@@ -53,9 +53,14 @@ fn parse_cli_date(raw: Option<&str>) -> Result<NaiveDate, Box<dyn std::error::Er
         return Ok(Local::now().date_naive());
     };
     let trimmed = raw.trim();
-    if trimmed.len() == 10
-        && trimmed.as_bytes()[4] == b'-'
-        && trimmed.as_bytes()[7] == b'-'
+    let bytes = trimmed.as_bytes();
+    if bytes.len() == 10
+        && bytes[4] == b'-'
+        && bytes[7] == b'-'
+        && bytes
+            .iter()
+            .enumerate()
+            .all(|(idx, b)| idx == 4 || idx == 7 || b.is_ascii_digit())
         && let Ok(date) = NaiveDate::parse_from_str(trimmed, "%Y-%m-%d")
     {
         return Ok(date);
@@ -431,6 +436,7 @@ mod tests {
 
         let mut err_out = Vec::new();
         assert!(run_wotd(&settings, Some("not-a-date"), &mut err_out).is_err());
+        assert!(run_wotd(&settings, Some("+202-01-01"), &mut err_out).is_err());
     }
 
     #[test]

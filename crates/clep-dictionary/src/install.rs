@@ -37,22 +37,32 @@ fn verify_sha256_hex(actual_hex: &str, expected_hex: &str) -> Result<(), Diction
     }
 }
 
-/// Determines the temporary archive filename extension from a URL path, defaulting to `.tgz`.
-pub fn archive_extension_for_url(url: &str) -> &'static str {
+fn detect_archive_extension(url: &str) -> Option<&'static str> {
     let path_only = reqwest::Url::parse(url)
         .map(|parsed| parsed.path().to_string())
         .unwrap_or_else(|_| url.split(['?', '#']).next().unwrap_or_default().to_string());
     let file_name = path_only.rsplit('/').next().unwrap_or_default();
     let lower = file_name.to_ascii_lowercase();
     if lower.ends_with(".tar.gz") {
-        ".tar.gz"
+        Some(".tar.gz")
     } else if lower.ends_with(".tgz") {
-        ".tgz"
+        Some(".tgz")
     } else if lower.ends_with(".zip") {
-        ".zip"
+        Some(".zip")
     } else {
-        ".tgz"
+        None
     }
+}
+
+/// Determines the temporary archive filename extension from a URL path, defaulting to `.tgz`.
+pub fn archive_extension_for_url(url: &str) -> &'static str {
+    detect_archive_extension(url).unwrap_or(".tgz")
+}
+
+fn resolve_archive_extension(response_url: &str, original_url: &str) -> &'static str {
+    detect_archive_extension(response_url)
+        .or_else(|| detect_archive_extension(original_url))
+        .unwrap_or(".tgz")
 }
 
 fn index_source_sync(
@@ -223,7 +233,6 @@ async fn download_archive_to_temp(
     on_progress: &(dyn Fn(&str, u8) + Send + Sync),
 ) -> Result<TempPath, DictionaryError> {
     let parent_dir = ensure_parent_dir(db_path)?;
-    let ext = archive_extension_for_url(url);
 
     let client = reqwest::Client::builder()
         .connect_timeout(CONNECT_TIMEOUT)
@@ -246,6 +255,7 @@ async fn download_archive_to_temp(
         )));
     }
 
+    let ext = resolve_archive_extension(response.url().as_str(), url);
     let content_length = response.content_length();
     let named_tmp = tempfile::Builder::new()
         .prefix("clep-dict-download-")
@@ -467,6 +477,27 @@ mod tests {
             archive_extension_for_url("https://example.com/download"),
             ".tgz"
         );
+        assert_eq!(
+            resolve_archive_extension(
+                "https://cdn.example.com/dict/web1913.zip?dl=1",
+                "https://example.com/latest"
+            ),
+            ".zip"
+        );
+        assert_eq!(
+            resolve_archive_extension(
+                "https://cdn.example.com/dict/web1913.tar.gz",
+                "https://example.com/latest"
+            ),
+            ".tar.gz"
+        );
+        assert_eq!(
+            resolve_archive_extension(
+                "https://cdn.example.com/blob?id=1",
+                "https://example.com/dict/web1913.zip"
+            ),
+            ".zip"
+        );
     }
 
     #[test]
@@ -574,6 +605,41 @@ mod tests {
         .unwrap();
         assert_eq!(meta.word_count, 2);
         assert_eq!(meta.wotd_seed, 42);
+    }
+
+    #[tokio::test]
+    async fn install_from_url_follows_redirect_and_uses_redirected_zip_extension() {
+        let server = MockServer::start().await;
+        let zip_bytes = build_stardict_zip_bytes();
+
+        Mock::given(method("GET"))
+            .and(path("/latest"))
+            .respond_with(
+                ResponseTemplate::new(302)
+                    .insert_header("location", format!("{}/files/dict.zip", server.uri())),
+            )
+            .mount(&server)
+            .await;
+
+        Mock::given(method("GET"))
+            .and(path("/files/dict.zip"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(zip_bytes))
+            .mount(&server)
+            .await;
+
+        let tmp = tempfile::tempdir().unwrap();
+        let db_path = tmp.path().join("web1913.db");
+        let meta = install_from_url_with_checksum(
+            &format!("{}/latest", server.uri()),
+            None,
+            &db_path,
+            7,
+            |_, _| {},
+        )
+        .await
+        .unwrap();
+        assert_eq!(meta.word_count, 2);
+        assert_eq!(meta.wotd_seed, 7);
     }
 
     #[test]
