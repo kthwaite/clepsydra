@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { operations } from "./schema";
+import type { components, operations } from "./schema";
 
 export type BaseEvaluationQueryKey = readonly [
   "post",
@@ -51,6 +51,21 @@ export const queryKeys = {
 
   location: {
     current: ["location"] as const,
+  },
+
+  dictionary: {
+    all: ["dictionary"] as const,
+    status: ["dictionary", "status"] as const,
+    wotd: (date: string) => ["dictionary", "wotd", date] as const,
+    entry: (word: string) => ["dictionary", "entry", word] as const,
+    search: (
+      q: string,
+      mode: components["schemas"]["SearchModeDto"] = "headword",
+      limit = 30,
+      offset = 0,
+    ) => ["dictionary", "search", q, mode, limit, offset] as const,
+    browse: (letter: string, after: string | null = null, limit = 50) =>
+      ["dictionary", "browse", letter, after, limit] as const,
   },
 
   encryption: { pathPrefix: "/api/vault/encryption" },

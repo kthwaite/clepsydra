@@ -9,6 +9,7 @@ import {
 import { HistoryEditor } from "slate-history";
 import { expandPrefixedLink } from "#/editor/prefixedExternalLinks";
 import type { CustomElement } from "#/editor/types";
+import { expandDictPrefixedLink } from "#/lib/dictionaryLinks";
 import { selectTextAfterInline } from "./inlineTransforms";
 
 const QUOTED_CANDIDATE =
@@ -74,7 +75,9 @@ function replaceCandidate(
   candidate: PrefixedLinkCandidate,
   completeAction: () => void,
 ): boolean {
-  const expanded = expandPrefixedLink(candidate.prefix, candidate.value);
+  const expanded =
+    expandPrefixedLink(candidate.prefix, candidate.value) ??
+    expandDictPrefixedLink(candidate.prefix, candidate.value);
   if (!expanded) return false;
 
   HistoryEditor.withNewBatch(editor as HistoryEditor, () => {
