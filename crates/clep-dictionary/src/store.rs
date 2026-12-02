@@ -227,10 +227,43 @@ pub fn build_store_atomic(
         &metadata,
     )?;
 
+    verify_temp_store(&tmp_path, metadata.word_count)?;
+
     std::fs::rename(&tmp_path, dest_path)?;
     guard.armed = false;
 
     Ok(metadata)
+}
+
+fn verify_temp_store(tmp_path: &Path, expected_word_count: u64) -> Result<(), DictionaryError> {
+    let store = match DictionaryStore::open(tmp_path)? {
+        OpenStoreOutcome::Ready(store) => store,
+        other => {
+            return Err(DictionaryError::InvalidStarDict(format!(
+                "temporary SQLite store failed open verification: {other:?}"
+            )));
+        }
+    };
+
+    if store.metadata().word_count != expected_word_count {
+        return Err(DictionaryError::InvalidStarDict(format!(
+            "temporary SQLite store word_count mismatch: expected {expected_word_count}, got {}",
+            store.metadata().word_count
+        )));
+    }
+
+    let quick_check: String = {
+        let conn = store.conn.lock();
+        conn.query_row("PRAGMA quick_check", [], |row| row.get(0))?
+    };
+    if !quick_check.eq_ignore_ascii_case("ok") {
+        return Err(DictionaryError::InvalidStarDict(format!(
+            "temporary SQLite store failed quick_check: {quick_check}"
+        )));
+    }
+
+    drop(store);
+    Ok(())
 }
 
 fn make_temp_db_path(dest_path: &Path) -> Result<PathBuf, DictionaryError> {
@@ -438,6 +471,13 @@ fn write_store_sqlite(
 
     tx.commit()?;
     conn.pragma_update(None, "journal_mode", "DELETE")?;
+    conn.pragma_update(None, "synchronous", "FULL")?;
+    let quick_check: String = conn.query_row("PRAGMA quick_check", [], |row| row.get(0))?;
+    if !quick_check.eq_ignore_ascii_case("ok") {
+        return Err(DictionaryError::InvalidStarDict(format!(
+            "temporary SQLite store failed quick_check before close: {quick_check}"
+        )));
+    }
     conn.close()
         .map_err(|(_, err)| DictionaryError::Sqlite(err))
 }
@@ -1271,7 +1311,9 @@ fn browse_bucket(
         let next_item = rows.pop();
         let last_item = rows.last();
         match (last_item, next_item) {
-            (Some(last), Some(next)) if next.sort_key == last.sort_key => {
+            (Some(last), Some(next))
+                if next.sort_key == last.sort_key || last.sort_key.is_empty() =>
+            {
                 Some(format!("{}|{}", last.sort_key, last.id))
             }
             (Some(last), _) => Some(last.sort_key.clone()),
@@ -1963,5 +2005,87 @@ mod tests {
             panic!("expected Ready after atomic rebuild");
         };
         assert_eq!(store.metadata().source, "rebuilt");
+    }
+
+    #[test]
+    fn browse_hash_bucket_with_empty_sort_key_advances_without_looping() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db_path = tmp.path().join("websters1913.db");
+        let records = vec![
+            RawStarDictRecord {
+                headword: "---".into(),
+                text: "---, n. 1. First punctuation-only entry.\n[1913 Webster]".into(),
+                is_html: false,
+            },
+            RawStarDictRecord {
+                headword: "...".into(),
+                text: "..., n. 1. Second punctuation-only entry.\n[1913 Webster]".into(),
+                is_html: false,
+            },
+            RawStarDictRecord {
+                headword: "1913".into(),
+                text: "1913, n. 1. Dictionary year.\n[1913 Webster]".into(),
+                is_html: false,
+            },
+        ];
+        let data = RawStarDictData {
+            meta: StarDictMeta {
+                bookname: "Test".into(),
+                wordcount: records.len(),
+                idxoffsetbits: 32,
+                sametypesequence: Some("m".into()),
+            },
+            records,
+            synonyms: Vec::new(),
+        };
+
+        build_store_atomic(&data, &db_path, "test", DEFAULT_WOTD_SEED).unwrap();
+        let OpenStoreOutcome::Ready(store) = DictionaryStore::open(&db_path).unwrap() else {
+            panic!("expected Ready");
+        };
+
+        let p1 = store.browse("#", None, 1).unwrap();
+        assert_eq!(p1.items.len(), 1);
+        assert_eq!(p1.items[0].headword, "---");
+        let c1 = p1.next_cursor.as_deref().expect("p1 cursor");
+        assert!(!c1.is_empty());
+
+        let p2 = store.browse("#", Some(c1), 1).unwrap();
+        assert_eq!(p2.items.len(), 1);
+        assert_eq!(p2.items[0].headword, "...");
+        let c2 = p2.next_cursor.as_deref().expect("p2 cursor");
+        assert!(!c2.is_empty());
+
+        let p3 = store.browse("#", Some(c2), 1).unwrap();
+        assert_eq!(p3.items.len(), 1);
+        assert_eq!(p3.items[0].headword, "1913");
+        assert!(p3.next_cursor.is_none());
+    }
+
+    #[test]
+    fn verify_temp_store_checks_integrity_and_rejects_corrupt_or_mismatched_db() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db_path = tmp.path().join("verified.db");
+        let meta = build_store_atomic(&sample_stardict_data(), &db_path, "test", DEFAULT_WOTD_SEED)
+            .unwrap();
+        verify_temp_store(&db_path, meta.word_count).unwrap();
+
+        let err_count = verify_temp_store(&db_path, meta.word_count + 1).unwrap_err();
+        assert!(
+            err_count.to_string().contains("word_count mismatch"),
+            "unexpected error: {err_count}"
+        );
+
+        let empty_path = tmp.path().join("empty.db");
+        std::fs::write(&empty_path, b"").unwrap();
+        let err_empty = verify_temp_store(&empty_path, 0).unwrap_err();
+        assert!(
+            err_empty.to_string().contains("NeedsRebuild"),
+            "unexpected error: {err_empty}"
+        );
+
+        let corrupt_path = tmp.path().join("corrupt.db");
+        std::fs::write(&corrupt_path, b"not a sqlite file").unwrap();
+        assert!(verify_temp_store(&corrupt_path, 0).is_err());
     }
 }
