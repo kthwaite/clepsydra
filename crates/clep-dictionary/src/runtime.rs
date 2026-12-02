@@ -170,23 +170,23 @@ impl DictionaryRuntime {
             return status.clone();
         };
 
-        let Ok(handle) = tokio::runtime::Handle::try_current() else {
-            let mut status = self.status.write();
-            *status = DictionaryStatus::error(
-                "no active async runtime available for background dictionary install",
-            );
-            return status.clone();
-        };
-
-        let initial = {
+        let (handle, initial) = {
             let mut status = self.status.write();
             match status.state {
                 DictionaryInstallState::Installing => return status.clone(),
                 DictionaryInstallState::Ready if !force => return status.clone(),
-                _ => {
-                    *status = DictionaryStatus::installing("starting", 0, status.needs_rebuild);
-                    status.clone()
-                }
+                _ => match tokio::runtime::Handle::try_current() {
+                    Ok(handle) => {
+                        *status = DictionaryStatus::installing("starting", 0, status.needs_rebuild);
+                        (handle, status.clone())
+                    }
+                    Err(_) => {
+                        *status = DictionaryStatus::error(
+                            "no active async runtime available for background dictionary install",
+                        );
+                        return status.clone();
+                    }
+                },
             }
         };
 
@@ -521,5 +521,79 @@ mod tests {
         let json = serde_json::to_value(&status).unwrap();
         assert_eq!(json["state"], "not_installed");
         assert_eq!(json["needs_rebuild"], true);
+    }
+
+    #[tokio::test]
+    async fn start_install_without_tokio_runtime_preserves_installing_and_ready_states() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src_dir = tmp.path().join("local-stardict");
+        write_stardict_fixture_dir(&src_dir);
+        let db_path = tmp.path().join("web1913.db");
+
+        let settings = DictionarySettings {
+            db_path: Some(db_path),
+            source_path: Some(src_dir),
+            source_url: None,
+            wotd_seed: Some(31),
+        };
+        let runtime = Arc::new(DictionaryRuntime::open(&settings));
+
+        // Hold install_lock so the spawned install remains deterministically in `Installing`.
+        let held_lock = runtime.install_lock.lock().await;
+        let started = runtime.start_install(false);
+        assert_eq!(started.state, DictionaryInstallState::Installing);
+
+        // A plain OS thread has no Tokio runtime; calling start_install(false) must short-circuit
+        // without clobbering the active Installing state into Error.
+        let rt_for_thread = Arc::clone(&runtime);
+        let from_sync_during_install =
+            std::thread::spawn(move || rt_for_thread.start_install(false))
+                .join()
+                .unwrap();
+        assert_eq!(
+            from_sync_during_install.state,
+            DictionaryInstallState::Installing
+        );
+        assert_eq!(runtime.status().state, DictionaryInstallState::Installing);
+
+        drop(held_lock);
+        let settled = poll_until_settled(&runtime).await;
+        assert_eq!(settled.state, DictionaryInstallState::Ready);
+
+        // Calling start_install(false) from a non-Tokio thread while Ready must remain a Ready no-op.
+        let rt_for_thread = Arc::clone(&runtime);
+        let from_sync_when_ready = std::thread::spawn(move || rt_for_thread.start_install(false))
+            .join()
+            .unwrap();
+        assert_eq!(from_sync_when_ready.state, DictionaryInstallState::Ready);
+        assert_eq!(from_sync_when_ready.word_count, Some(2));
+        assert_eq!(runtime.status().state, DictionaryInstallState::Ready);
+        assert!(runtime.store().is_ok());
+    }
+
+    #[test]
+    fn start_install_without_tokio_runtime_errors_when_not_installed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src_dir = tmp.path().join("local-stardict");
+        write_stardict_fixture_dir(&src_dir);
+
+        let settings = DictionarySettings {
+            db_path: Some(tmp.path().join("web1913.db")),
+            source_path: Some(src_dir),
+            source_url: None,
+            wotd_seed: None,
+        };
+        let runtime = Arc::new(DictionaryRuntime::open(&settings));
+        assert_eq!(runtime.status().state, DictionaryInstallState::NotInstalled);
+
+        let status = runtime.start_install(false);
+        assert_eq!(status.state, DictionaryInstallState::Error);
+        assert!(
+            status
+                .error
+                .as_deref()
+                .unwrap_or_default()
+                .contains("no active async runtime")
+        );
     }
 }
