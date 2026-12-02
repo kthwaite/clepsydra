@@ -714,6 +714,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "clep-dictionary"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "clep-config",
+ "flate2",
+ "parking_lot",
+ "regex",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tar",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "unicode-normalization",
+ "wiremock",
+ "zip 8.6.0",
+]
+
+[[package]]
 name = "clep-doctor"
 version = "0.0.0"
 dependencies = [

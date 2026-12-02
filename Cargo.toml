@@ -14,6 +14,7 @@ clep-archive = { path = "crates/clep-archive" }
 clep-bases = { path = "crates/clep-bases" }
 clep-config = { path = "crates/clep-config" }
 clep-client = { path = "crates/clep-client" }
+clep-dictionary = { path = "crates/clep-dictionary" }
 clep-doctor = { path = "crates/clep-doctor" }
 clep-feeds = { path = "crates/clep-feeds" }
 clep-frontend-assets = { path = "crates/clep-frontend-assets" }
@@ -41,6 +42,7 @@ dom_smoothie = "0.18"
 ego-tree = "0.11"
 encoding_rs = "0.8"
 feed-rs = "2"
+flate2 = "1.1"
 fs4 = "1.1"
 gethostname = "1"
 glob = "0.3"
