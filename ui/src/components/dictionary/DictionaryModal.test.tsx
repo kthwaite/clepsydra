@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,7 +25,7 @@ import { useUiStore } from "#/store/ui";
 
 function makeClientWrapper() {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    defaultOptions: { queries: { retry: false, retryDelay: 0, gcTime: 0 } },
   });
   return ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -170,6 +176,11 @@ type RouteMockHandlers = {
     after?: string;
     limit?: number;
   }) => BrowseResponse;
+  browseError?: (query: {
+    letter?: string;
+    after?: string;
+    limit?: number;
+  }) => string | null;
   search?: (query: {
     q?: string;
     mode?: string;
@@ -199,14 +210,25 @@ function mockGetEndpoints(handlers: RouteMockHandlers) {
     if (path === "/api/dictionary/browse") {
       const q = (opts as { params?: { query?: Record<string, unknown> } })
         ?.params?.query;
+      const browseQueryParams = {
+        letter: typeof q?.letter === "string" ? q.letter : "A",
+        after: typeof q?.after === "string" ? q.after : undefined,
+        limit: typeof q?.limit === "number" ? q.limit : 50,
+      };
+      const errMsg = handlers.browseError?.(browseQueryParams);
+      if (errMsg) {
+        return {
+          error: {
+            status: 500,
+            error: errMsg,
+          },
+          response: new Response(null, { status: 500 }),
+        };
+      }
       const data = handlers.browse
-        ? handlers.browse({
-            letter: typeof q?.letter === "string" ? q.letter : "A",
-            after: typeof q?.after === "string" ? q.after : undefined,
-            limit: typeof q?.limit === "number" ? q.limit : 50,
-          })
+        ? handlers.browse(browseQueryParams)
         : {
-            letter: typeof q?.letter === "string" ? q.letter : "A",
+            letter: browseQueryParams.letter,
             letters: lettersFixture,
             items: [
               {
@@ -817,5 +839,215 @@ describe("DictionaryModal", () => {
 
     await user.click(screen.getByRole("button", { name: "Close" }));
     expect(useUiStore.getState().dictionaryDialog).toBeNull();
+  });
+
+  it("hides stale search results and opens the typed query when pressing Enter inside the 150ms debounce window", async () => {
+    const user = userEvent.setup();
+    const get = mockGetEndpoints({
+      search: ({ q }) => ({
+        mode: "headword",
+        total: 1,
+        items:
+          q === "hal"
+            ? [
+                {
+                  id: 1,
+                  headword: "Halcyon",
+                  normalized: "halcyon",
+                  sort_key: "halcyon",
+                  part_of_speech: "a.",
+                  lead_definition: "Calm; peaceful.",
+                  snippet: null,
+                },
+              ]
+            : [
+                {
+                  id: 4,
+                  headword: "Zephyr",
+                  normalized: "zephyr",
+                  sort_key: "zephyr",
+                  part_of_speech: "n.",
+                  lead_definition: "The west wind.",
+                  snippet: null,
+                },
+              ],
+      }),
+      entry: (word) => ({
+        ok: true,
+        data: {
+          entry: word.toLowerCase() === "zephyr" ? zephyrEntry : halcyonEntry,
+          matched_via: "exact",
+          related: [],
+        },
+      }),
+    });
+
+    useUiStore.setState({ dictionaryDialog: {} });
+    render(<DictionaryModal />, { wrapper: makeClientWrapper() });
+
+    const searchInput = await screen.findByPlaceholderText(
+      /Search 1913 Webster's/i,
+    );
+    await user.type(searchInput, "hal");
+    expect(
+      await screen.findByRole("button", { name: /Halcyon/ }),
+    ).toBeVisible();
+
+    fireEvent.change(searchInput, { target: { value: "zephyr" } });
+
+    expect(screen.getByText("Searching…")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: /Halcyon/ }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.keyDown(searchInput, { key: "Enter" });
+
+    await waitFor(() =>
+      expect(get).toHaveBeenCalledWith(
+        "/api/dictionary/entries/{word}",
+        expect.objectContaining({
+          params: { path: { word: "zephyr" } },
+        }),
+      ),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Zephyr" }),
+    ).toBeVisible();
+  });
+
+  it("shows inline error and Retry button when Load more browse pagination fails", async () => {
+    const user = userEvent.setup();
+    let failPageTwo = true;
+    mockGetEndpoints({
+      browseError: ({ letter, after }) =>
+        letter === "H" && after === "halcyon" && failPageTwo
+          ? "Could not load next browse page."
+          : null,
+      browse: ({ letter, after }) => {
+        if (letter === "H" && after === "halcyon") {
+          return {
+            letter: "H",
+            letters: lettersFixture,
+            items: [
+              {
+                id: 12,
+                headword: "Harmony",
+                normalized: "harmony",
+                sort_key: "harmony",
+                part_of_speech: "n.",
+                lead_definition: "Concord in sound or feeling.",
+                snippet: null,
+              },
+            ],
+            next_cursor: null,
+          };
+        }
+        return {
+          letter: letter ?? "A",
+          letters: lettersFixture,
+          items: [
+            {
+              id: 11,
+              headword: letter === "H" ? "Halcyon" : "Abacus",
+              normalized: letter === "H" ? "halcyon" : "abacus",
+              sort_key: letter === "H" ? "halcyon" : "abacus",
+              part_of_speech: "a.",
+              lead_definition: "Calm; peaceful.",
+              snippet: null,
+            },
+          ],
+          next_cursor: letter === "H" ? "halcyon" : null,
+        };
+      },
+    });
+
+    useUiStore.setState({ dictionaryDialog: {} });
+    render(<DictionaryModal />, { wrapper: makeClientWrapper() });
+
+    await user.click(await screen.findByRole("button", { name: "H" }));
+    expect(
+      await screen.findByRole("button", { name: /Halcyon/ }),
+    ).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not load next browse page.");
+    expect(screen.getByRole("button", { name: /Halcyon/ })).toBeVisible();
+
+    failPageTwo = false;
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(
+      await screen.findByRole("button", { name: /Harmony/ }),
+    ).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("resets right-pane scroll on cross-reference navigation and resets left-pane scroll on A–Z letter switches", async () => {
+    const user = userEvent.setup();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    const scrollIntoViewSpy = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoViewSpy;
+
+    try {
+      const fiftyItems = (prefix: string, baseId: number) =>
+        Array.from({ length: 50 }, (_, idx) => ({
+          id: baseId + idx,
+          headword: `${prefix}${String(idx + 1).padStart(2, "0")}`,
+          normalized: `${prefix.toLowerCase()}${idx + 1}`,
+          sort_key: `${prefix.toLowerCase()}${String(idx + 1).padStart(2, "0")}`,
+          part_of_speech: "n.",
+          lead_definition: `Definition ${idx + 1}`,
+          snippet: null,
+        }));
+
+      mockGetEndpoints({
+        browse: ({ letter }) => ({
+          letter: letter ?? "A",
+          letters: lettersFixture,
+          items:
+            letter === "H"
+              ? fiftyItems("Hword", 200)
+              : fiftyItems("Aword", 100),
+          next_cursor: null,
+        }),
+      });
+
+      useUiStore.setState({ dictionaryDialog: { word: "Halcyon" } });
+      render(<DictionaryModal />, { wrapper: makeClientWrapper() });
+
+      const halcyonHeading = await screen.findByRole("heading", {
+        name: "Halcyon",
+      });
+      const detailPane = halcyonHeading.closest(".overflow-y-auto");
+      expect(detailPane).not.toBeNull();
+      if (!detailPane) throw new Error("Missing detail pane");
+      detailPane.scrollTop = 320;
+      expect(detailPane.scrollTop).toBe(320);
+
+      await user.click(screen.getByRole("button", { name: "Kingfisher" }));
+      expect(
+        await screen.findByRole("heading", { name: "Kingfisher" }),
+      ).toBeVisible();
+      expect(detailPane.scrollTop).toBe(0);
+
+      const firstARow = await screen.findByRole("button", { name: /Aword01/ });
+      const listPane = firstARow.closest(".cl-noscroll");
+      expect(listPane).not.toBeNull();
+      if (!listPane) throw new Error("Missing list pane");
+      listPane.scrollTop = 280;
+      expect(listPane.scrollTop).toBe(280);
+      scrollIntoViewSpy.mockClear();
+
+      await user.click(screen.getByRole("button", { name: "H" }));
+      expect(
+        await screen.findByRole("button", { name: /Hword01/ }),
+      ).toBeVisible();
+      expect(listPane.scrollTop).toBe(0);
+      expect(scrollIntoViewSpy).toHaveBeenCalled();
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
   });
 });

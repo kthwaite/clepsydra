@@ -227,6 +227,7 @@ function DictionaryModalContent({
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const detailRef = useRef<HTMLDivElement | null>(null);
   const lastDialogRef = useRef<DictionaryDialogRequest>(dictionaryDialog);
   const randomRequestIdRef = useRef(0);
 
@@ -304,10 +305,17 @@ function DictionaryModalContent({
     return merged;
   }, [priorBrowse, browseLetter, browseQuery.data, browseCursor]);
 
-  const searchItems = searchQuery.data?.items ?? [];
+  const searchIsCurrent = effectiveQuery === trimmedQuery;
+  const searchItems = searchIsCurrent ? (searchQuery.data?.items ?? []) : [];
   const visibleItems = isSearching ? searchItems : browseItems;
+  const browsePageError =
+    !isSearching &&
+    browseCursor !== null &&
+    browseQuery.isError &&
+    !browseQuery.isFetching;
   const hasMoreBrowse =
     !isSearching &&
+    !browsePageError &&
     (Boolean(browseQuery.data?.next_cursor) ||
       (browseQuery.isFetching && browseCursor !== null));
 
@@ -319,13 +327,26 @@ function DictionaryModalContent({
     return map;
   }, [browseQuery.data?.letters]);
 
-  const activeRowKey = `${isSearching}:${visibleItems.length}:${activeIndex}`;
+  const activeRowKey = `${isSearching}:${browseLetter}:${visibleItems.length}:${activeIndex}`;
   useEffect(() => {
     if (!activeRowKey) return;
     listRef.current
       ?.querySelector<HTMLElement>("[data-active]")
       ?.scrollIntoView?.({ block: "nearest" });
   }, [activeRowKey]);
+
+  const detailScrollKey = useMemo(() => {
+    if (activeTarget.kind === "word") return `word:${activeTarget.word}`;
+    if (activeTarget.kind === "wotd") return `wotd:${activeTarget.date}`;
+    if (activeTarget.kind === "inline")
+      return `inline:${activeTarget.entry.id}`;
+    return "none";
+  }, [activeTarget]);
+
+  useEffect(() => {
+    if (!detailScrollKey || !detailRef.current) return;
+    detailRef.current.scrollTop = 0;
+  }, [detailScrollKey]);
 
   const currentResolvedHeadword = useMemo(() => {
     if (activeTarget.kind === "word") {
@@ -460,6 +481,9 @@ function DictionaryModalContent({
     setBrowseCursor(null);
     setPriorBrowse({ letter, items: [] });
     setActiveIndex(0);
+    if (listRef.current) {
+      listRef.current.scrollTop = 0;
+    }
   }, []);
 
   const handleLoadMoreBrowse = useCallback(() => {
@@ -539,7 +563,7 @@ function DictionaryModalContent({
         className="cl-noscroll min-h-0 flex-1 space-y-1 overflow-y-auto px-2.5 py-2.5"
       >
         {isSearching ? (
-          searchQuery.isPending || effectiveQuery !== trimmedQuery ? (
+          searchQuery.isPending || !searchIsCurrent ? (
             <p
               role="status"
               className="px-2 py-6 text-center text-[13px] text-mute"
@@ -628,7 +652,25 @@ function DictionaryModalContent({
           );
         })}
 
-        {hasMoreBrowse ? (
+        {browsePageError ? (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 rounded-xl bg-sink px-3 py-2 text-[12.5px] text-hot"
+          >
+            <span className="min-w-0 truncate">
+              {browseQuery.error instanceof Error
+                ? browseQuery.error.message
+                : "Could not load more entries."}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onPress={() => void browseQuery.refetch()}
+            >
+              Retry
+            </Button>
+          </div>
+        ) : hasMoreBrowse ? (
           <div className="pt-2 pb-1">
             <Button
               variant="secondary"
@@ -819,6 +861,7 @@ function DictionaryModalContent({
 
     return (
       <div
+        ref={detailRef}
         className={cn(
           "min-h-0 flex-1 overflow-y-auto bg-raise px-5 py-5 md:px-7 md:py-6",
           mobile && "flex-1",
@@ -870,6 +913,9 @@ function DictionaryModalContent({
                 onChange={(event) => {
                   setQuery(event.target.value);
                   setActiveIndex(0);
+                  if (listRef.current) {
+                    listRef.current.scrollTop = 0;
+                  }
                   if (mobile) setMobilePane("list");
                 }}
                 placeholder="Search 1913 Webster's…"
