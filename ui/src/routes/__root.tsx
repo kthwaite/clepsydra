@@ -57,6 +57,11 @@ const ShortcutHelpModal = lazy(() =>
     default: module.ShortcutHelpModal,
   })),
 );
+const DictionaryModal = lazy(() =>
+  import("#/components/dictionary/DictionaryModal").then((module) => ({
+    default: module.DictionaryModal,
+  })),
+);
 const BootSequence = lazy(() =>
   import("#/components/codex/BootSequence").then((module) => ({
     default: module.BootSequence,
@@ -74,7 +79,9 @@ export function GlobalOverlays() {
   const shortcutHelpOpen = useUiStore((state) => state.isShortcutHelpOpen);
   const booting = useUiStore((state) => state.isBooting);
   const savedQuireDialog = useUiStore((state) => state.savedQuireDialog);
+  const dictionaryDialog = useUiStore((state) => state.dictionaryDialog);
   const closeSavedQuires = useUiStore((state) => state.closeSavedQuires);
+  const closeDictionary = useUiStore((state) => state.closeDictionary);
   const closeSettings = useUiStore((state) => state.closeSettings);
   const closeInscribe = useUiStore((state) => state.closeInscribe);
   const closeCaptureAside = useUiStore((state) => state.closeCaptureAside);
@@ -126,6 +133,11 @@ export function GlobalOverlays() {
       {shortcutHelpOpen && (
         <OverlayBoundary onDismiss={closeShortcutHelp} label="Shortcut help">
           <ShortcutHelpModal />
+        </OverlayBoundary>
+      )}
+      {dictionaryDialog && (
+        <OverlayBoundary onDismiss={closeDictionary} label="Dictionary">
+          <DictionaryModal />
         </OverlayBoundary>
       )}
       {hasPreviews && <LinkPreviewLayer />}
