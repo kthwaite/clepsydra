@@ -81,38 +81,45 @@ static FOOTER_INLINE_RE: LazyLock<Regex> = LazyLock::new(|| {
 });
 static MULTI_BLANK_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\n{3,}").expect("valid blank line regex"));
+static DICT_ESCAPE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\[([^\[\]\n]{1,8})\]").expect("valid dict.org escape regex"));
+static DICT_CLOSE_QUOTE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(\S)''").expect("valid dict.org close quote regex"));
+static CROSS_REF_BRACE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\{([^{}\n]{1,80})\}").expect("valid cross-ref brace regex"));
 
 static HEADER_POS_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"^(?P<token>[^,\n]{1,80}?),\s*(?P<pos>(?:p\.\s*pr\.\s*&\s*vb\.\s*n\.|imp\.\s*&\s*p\.\s*p\.|v\.\s*t\.\s*&\s*i\.|v\.\s*i\.\s*&\s*t\.|v\.\s*t\.\s*&\s*p\.\s*p\.|p\.\s*p\.\s*&\s*a\.|n\.\s*&\s*v\.|n\.\s*&\s*a\.|a\.\s*&\s*n\.|a\.\s*&\s*adv\.|adv\.\s*&\s*prep\.|prep\.\s*&\s*adv\.|conj\.\s*&\s*adv\.|pron\.\s*&\s*a\.|a\.\s*&\s*pron\.|n\.\s*prop\.|prop\.\s*n\.|v\.\s*impers\.|v\.\s*aux\.|v\.\s*t\.|v\.\s*i\.|v\.\s*n\.|n\.\s*pl\.|n\.\s*sing\.|p\.\s*pr\.|vb\.\s*n\.|p\.\s*p\.|p\.\s*a\.|interj\.|prep\.|conj\.|pron\.|adv\.|imp\.|sing\.|superl\.|comp\.|pref\.|suf\.|pl\.|n\.|a\.|v\.))(?P<tail>$|\s.*|;.*|\[.*|\(.*)",
+        r"^(?P<token>[^\n]{1,180}?),\s*(?P<pos>(?:p\.\s*pr\.\s*&\s*vb\.\s*n\.|imp\.\s*&\s*p\.\s*p\.|v\.\s*t\.\s*&\s*i\.|v\.\s*i\.\s*&\s*t\.|v\.\s*t\.\s*&\s*p\.\s*p\.|p\.\s*p\.\s*&\s*a\.|n\.\s*&\s*v\.|n\.\s*&\s*a\.|a\.\s*&\s*n\.|a\.\s*&\s*adv\.|adv\.\s*&\s*prep\.|prep\.\s*&\s*adv\.|conj\.\s*&\s*adv\.|pron\.\s*&\s*a\.|a\.\s*&\s*pron\.|n\.\s*prop\.|prop\.\s*n\.|v\.\s*impers\.|v\.\s*aux\.|v\.\s*t\.|v\.\s*i\.|v\.\s*n\.|n\.\s*pl\.|n\.\s*sing\.|p\.\s*pr\.|vb\.\s*n\.|p\.\s*p\.|p\.\s*a\.|interj\.|prep\.|conj\.|pron\.|adv\.|imp\.|sing\.|superl\.|comp\.|pref\.|suf\.|pl\.|n\.|a\.|v\.))(?P<tail>$|\s.*|;.*|,.*|\[.*|\(.*)",
     )
     .expect("valid header POS regex")
 });
+static HEADER_BACKSLASH_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^([A-Za-z][^\\\n]{0,60}?)\s+\\([^\\\n]+)\\")
+        .expect("valid backslash pronunciation regex")
+});
 
 static SYN_START_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)(?:^|\n)\s*Syn\.\s*(?:--|:|-)?\s+").expect("valid Syn block regex")
+    Regex::new(r"(?m)(?:^|\n)\s*Syn(?:[.:]\s*(?:--|:|-)?\s*|\.\s+)").expect("valid Syn block regex")
 });
-static SYN_INLINE_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?:\.\s+|\n\s*)Syn\.\s*--\s*").expect("valid inline Syn regex"));
+static SYN_INLINE_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?:\.\s+|\n\s*)Syn(?:\.\s*--|:)\s*").expect("valid inline Syn regex")
+});
 
 static NUMBERED_SENSE_LINE_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(\d{1,2})\.\s+(.*)$").expect("valid sense line regex"));
 static LABEL_PREFIX_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\(([^()\n]{1,35})\)\s*").expect("valid label prefix regex"));
 
-static QUOTED_ATTR_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#""([^"]{2,})"\s*--\s*([A-Z][^\n";]{0,55})"#)
-        .expect("valid quoted attribution regex")
-});
-static STANDALONE_ATTR_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^\s*--\s*([A-Z][^\n]{0,60})\s*$").expect("valid standalone attribution regex")
-});
-
 static CROSS_REF_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"(?:See\s+Note\s+under|See(?:\s+also)?|Cf\.|Same\s+as|Alt\.\s+of|Var\.\s+of|Obs\.\s+form\s+of|(?:imp\.\s*&\s*)?p\.\s*p\.\s+of|p\.\s*pr\.\s*&\s*vb\.\s*n\.\s+of|pl\.\s+of)\s+([A-Z][A-Za-z'\-]+(?:\s+[A-Za-z'\-]+){0,3}?)(?:[.;,\)\]\n]|$|\s+(?:and|or|under|in)\b)",
+        r"(?:See\s+Note\s+under|See(?:\s+also)?|Cf\.|Same\s+as|Alt\.\s+of|Var\.\s+of|Obs\.\s+form\s+of|(?:imp\.\s*&\s*)?p\.\s*p\.\s+of|p\.\s*pr\.\s*&\s*vb\.\s*n\.\s+of|pl\.\s+of)\s+(?:\{([^{}]{2,60})\}|([A-Z][A-Za-z'\-]+(?:\s+[A-Za-z'\-]+){0,3}?)(?:[.;,\)\]\n]|$|\s+(?:and|or|under|in)\b))",
     )
     .expect("valid cross-ref regex")
+});
+static CHAINED_BRACE_REF_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+)\{([^{}]{2,60})\}")
+        .expect("valid chained brace ref regex")
 });
 
 static STUB_CLAUSE_RE: LazyLock<Regex> = LazyLock::new(|| {
@@ -220,10 +227,16 @@ pub fn parse_and_merge_records(
 
     for (idx, rec) in records.iter().enumerate() {
         let normalized = normalize_headword(&rec.headword);
-        let parsed = parse_single_record(rec);
+        let Some(parsed) = parse_single_record(rec) else {
+            continue;
+        };
         let rec_headword = rec.headword.trim();
         let display_headword = if rec_headword.is_empty() {
-            parsed.homograph.headword.clone()
+            parsed
+                .homographs
+                .first()
+                .map(|h| h.headword.clone())
+                .unwrap_or_default()
         } else {
             rec_headword.to_string()
         };
@@ -231,12 +244,12 @@ pub fn parse_and_merge_records(
         if let Some(&group_idx) = by_norm.get(&normalized) {
             let group = &mut groups[group_idx];
             group.indices.push(idx);
-            if group.headword_is_stub && !parsed.is_stub && !display_headword.is_empty() {
+            if group.headword_is_stub && !parsed.all_stubs && !display_headword.is_empty() {
                 group.headword = display_headword;
                 group.headword_is_stub = false;
             }
-            group.homographs.push(parsed.homograph);
-            group.homograph_stubs.push(parsed.is_stub);
+            group.homographs.extend(parsed.homographs);
+            group.homograph_stubs.extend(parsed.homograph_stubs);
             if !parsed.raw_text.is_empty() {
                 group.raw_texts.push(parsed.raw_text);
             }
@@ -249,10 +262,10 @@ pub fn parse_and_merge_records(
             }
             groups.push(PendingGroup {
                 headword: display_headword,
-                headword_is_stub: parsed.is_stub,
+                headword_is_stub: parsed.all_stubs,
                 normalized,
-                homographs: vec![parsed.homograph],
-                homograph_stubs: vec![parsed.is_stub],
+                homographs: parsed.homographs,
+                homograph_stubs: parsed.homograph_stubs,
                 raw_texts,
                 indices: vec![idx],
             });
@@ -275,18 +288,20 @@ pub fn parse_and_merge_records(
 }
 
 struct SingleParsedRecord {
-    homograph: ParsedHomograph,
+    homographs: Vec<ParsedHomograph>,
+    homograph_stubs: Vec<bool>,
     raw_text: String,
-    is_stub: bool,
+    all_stubs: bool,
 }
 
-fn parse_single_record(record: &RawStarDictRecord) -> SingleParsedRecord {
-    let raw_text = clean_record_text(&record.text, record.is_html);
+fn parse_single_record(record: &RawStarDictRecord) -> Option<SingleParsedRecord> {
+    let cleaned_pre_braces = clean_record_text(&record.text, record.is_html);
+    let raw_text = strip_cross_ref_braces(&cleaned_pre_braces);
     let headword = record.headword.trim().to_string();
 
-    if raw_text.trim().is_empty() {
-        return SingleParsedRecord {
-            homograph: ParsedHomograph {
+    if cleaned_pre_braces.trim().is_empty() {
+        return Some(SingleParsedRecord {
+            homographs: vec![ParsedHomograph {
                 headword,
                 pronunciation: None,
                 part_of_speech: None,
@@ -295,16 +310,49 @@ fn parse_single_record(record: &RawStarDictRecord) -> SingleParsedRecord {
                 synonyms: Vec::new(),
                 synonym_note: None,
                 cross_references: Vec::new(),
-            },
+            }],
+            homograph_stubs: vec![true],
             raw_text,
-            is_stub: true,
-        };
+            all_stubs: true,
+        });
     }
 
-    let after_echo = strip_leading_headword_echo(&raw_text, &headword);
-    let (pronunciation, part_of_speech, after_pos) = extract_pron_and_pos(after_echo, &headword);
-    let after_inflection = skip_header_inflection_note(after_pos);
-    let (etymology, body_start) = extract_etymology(after_inflection);
+    let chunks = split_homograph_chunks(&cleaned_pre_braces, &headword);
+
+    // Detect mismatched `.idx` subterm pointer records (e.g., `.idx` `"light"` pointing to `"Wine \Wine\, n. ..."`).
+    if let Some(first_chunk) = chunks.first() {
+        let first_after_echo = strip_leading_headword_echo(first_chunk, &headword);
+        let first_header = parse_header_info(first_after_echo, &headword);
+        if !first_header.variants.is_empty()
+            && !variants_match_headword(&first_header.variants, &headword)
+        {
+            return None;
+        }
+    }
+
+    let mut homographs = Vec::with_capacity(chunks.len());
+    let mut homograph_stubs = Vec::with_capacity(chunks.len());
+    for chunk in chunks {
+        let (homograph, is_stub) = parse_single_homograph(&chunk, &headword);
+        homographs.push(homograph);
+        homograph_stubs.push(is_stub);
+    }
+
+    let all_stubs = homograph_stubs.iter().all(|&s| s);
+    Some(SingleParsedRecord {
+        homographs,
+        homograph_stubs,
+        raw_text,
+        all_stubs,
+    })
+}
+
+fn parse_single_homograph(chunk: &str, headword: &str) -> (ParsedHomograph, bool) {
+    let after_echo = strip_leading_headword_echo(chunk, headword);
+    let header = parse_header_info(after_echo, headword);
+    let after_inflection = skip_header_inflection_note(header.after_pos);
+    let (etymology_raw, body_start) = extract_etymology(after_inflection);
+    let etymology = etymology_raw.map(|e| strip_cross_ref_braces(&e));
 
     let (senses_section, syn_section) = split_syn_section(body_start);
     let (synonyms, synonym_note, syn_cross_refs) =
@@ -318,11 +366,11 @@ fn parse_single_record(record: &RawStarDictRecord) -> SingleParsedRecord {
     for cr in syn_cross_refs {
         push_unique(&mut cross_references, cr);
     }
-    if cross_references.is_empty() && !after_pos.is_empty() {
+    if cross_references.is_empty() && !header.after_pos.is_empty() {
         // Handle inflection stubs like `Walked, imp. & p. p. of Walk.` where POS swallowed `imp. & p. p.`
-        let reconstructed = match part_of_speech.as_deref() {
-            Some(pos) => format!("{pos} {}", after_pos.trim_start()),
-            None => after_pos.to_string(),
+        let reconstructed = match header.part_of_speech.as_deref() {
+            Some(pos) => format!("{pos} {}", header.after_pos.trim_start()),
+            None => header.after_pos.to_string(),
         };
         for cr in extract_cross_references(&reconstructed) {
             push_unique(&mut cross_references, cr);
@@ -330,27 +378,76 @@ fn parse_single_record(record: &RawStarDictRecord) -> SingleParsedRecord {
     }
 
     let is_stub = detect_homograph_stub(
-        part_of_speech.as_deref(),
-        after_pos,
+        header.part_of_speech.as_deref(),
+        header.after_pos,
         &senses,
         &synonyms,
         synonym_note.as_deref(),
     );
 
-    SingleParsedRecord {
-        homograph: ParsedHomograph {
-            headword,
-            pronunciation,
-            part_of_speech,
+    (
+        ParsedHomograph {
+            headword: headword.to_string(),
+            pronunciation: header.pronunciation,
+            part_of_speech: header.part_of_speech,
             etymology,
             senses,
             synonyms,
             synonym_note,
             cross_references,
         },
-        raw_text,
         is_stub,
+    )
+}
+
+fn split_homograph_chunks(text: &str, headword: &str) -> Vec<String> {
+    let mut line_offsets = Vec::new();
+    let mut offset = 0usize;
+    for segment in text.split_inclusive('\n') {
+        let line = segment.strip_suffix('\n').unwrap_or(segment);
+        line_offsets.push((offset, line));
+        offset += segment.len();
     }
+    if line_offsets.is_empty() {
+        return vec![text.to_string()];
+    }
+
+    let mut split_points = vec![0usize];
+    for i in 1..line_offsets.len() {
+        let (byte_pos, line) = line_offsets[i];
+        let prev_blank = line_offsets[i - 1].1.trim().is_empty();
+        if !prev_blank || line.trim().is_empty() || line.starts_with(char::is_whitespace) {
+            continue;
+        }
+        if NUMBERED_SENSE_LINE_RE.is_match(line)
+            || SYN_START_RE.is_match(line)
+            || line.starts_with('"')
+            || line.starts_with('“')
+            || line.starts_with("--")
+        {
+            continue;
+        }
+        let header = parse_header_info(line, headword);
+        if header.part_of_speech.is_some()
+            && (line.contains('\\') || variants_match_headword(&header.variants, headword))
+        {
+            split_points.push(byte_pos);
+        }
+    }
+
+    let mut chunks = Vec::with_capacity(split_points.len());
+    for idx in 0..split_points.len() {
+        let start = split_points[idx];
+        let end = split_points.get(idx + 1).copied().unwrap_or(text.len());
+        let slice = text[start..end].trim_matches('\n').trim_end();
+        if !slice.is_empty() {
+            chunks.push(slice.to_string());
+        }
+    }
+    if chunks.is_empty() {
+        chunks.push(text.to_string());
+    }
+    chunks
 }
 
 fn clean_record_text(text: &str, is_html: bool) -> String {
@@ -360,8 +457,103 @@ fn clean_record_text(text: &str, is_html: bool) -> String {
     }
     s = FOOTER_LINE_RE.replace_all(&s, "").into_owned();
     s = FOOTER_INLINE_RE.replace_all(&s, "").into_owned();
+    s = decode_dict_org_escapes(&s);
     s = MULTI_BLANK_RE.replace_all(&s, "\n\n").into_owned();
     s.trim_matches('\n').trim_end().to_string()
+}
+
+fn decode_dict_org_escapes(text: &str) -> String {
+    let unescaped = DICT_ESCAPE_RE.replace_all(text, |caps: &regex::Captures<'_>| {
+        let code = &caps[1];
+        match code {
+            "\"a" => "ä".to_string(),
+            "\"A" => "Ä".to_string(),
+            "\"e" => "ë".to_string(),
+            "\"E" => "Ë".to_string(),
+            "\"i" => "ï".to_string(),
+            "\"I" => "Ï".to_string(),
+            "\"o" => "ö".to_string(),
+            "\"O" => "Ö".to_string(),
+            "\"u" => "ü".to_string(),
+            "\"U" => "Ü".to_string(),
+            "'a" => "á".to_string(),
+            "'A" => "Á".to_string(),
+            "'e" => "é".to_string(),
+            "'E" => "É".to_string(),
+            "'i" => "í".to_string(),
+            "'I" => "Í".to_string(),
+            "'o" => "ó".to_string(),
+            "'O" => "Ó".to_string(),
+            "'u" => "ú".to_string(),
+            "'U" => "Ú".to_string(),
+            "`a" => "à".to_string(),
+            "`A" => "À".to_string(),
+            "`e" => "è".to_string(),
+            "`E" => "È".to_string(),
+            "`i" => "ì".to_string(),
+            "`I" => "Ì".to_string(),
+            "`o" => "ò".to_string(),
+            "`O" => "Ò".to_string(),
+            "`u" => "ù".to_string(),
+            "`U" => "Ù".to_string(),
+            "^a" => "â".to_string(),
+            "^e" => "ê".to_string(),
+            "^i" => "î".to_string(),
+            "^o" => "ô".to_string(),
+            "^u" => "û".to_string(),
+            "~n" => "ñ".to_string(),
+            "~N" => "Ñ".to_string(),
+            "~a" => "ã".to_string(),
+            "~o" => "õ".to_string(),
+            ",c" => "ç".to_string(),
+            ",C" => "Ç".to_string(),
+            "=a" | "amac" => "ā".to_string(),
+            "=A" | "Amac" => "Ā".to_string(),
+            "=e" | "emac" => "ē".to_string(),
+            "=E" | "Emac" => "Ē".to_string(),
+            "=i" | "imac" => "ī".to_string(),
+            "=I" | "Imac" => "Ī".to_string(),
+            "=o" | "omac" => "ō".to_string(),
+            "=O" | "Omac" => "Ō".to_string(),
+            "=u" | "umac" => "ū".to_string(),
+            "=U" | "Umac" => "Ū".to_string(),
+            "deg" => "°".to_string(),
+            "thorn" => "þ".to_string(),
+            "Thorn" => "Þ".to_string(),
+            "eth" => "ð".to_string(),
+            "Eth" => "Ð".to_string(),
+            "ae" => "æ".to_string(),
+            "AE" => "Æ".to_string(),
+            "oe" => "œ".to_string(),
+            "OE" => "Œ".to_string(),
+            "sect" => "§".to_string(),
+            "para" => "¶".to_string(),
+            "half" | "frac12" => "½".to_string(),
+            "frac14" => "¼".to_string(),
+            "frac34" => "¾".to_string(),
+            "times" => "×".to_string(),
+            "divide" => "÷".to_string(),
+            "plusmn" => "±".to_string(),
+            "lsquo" => "‘".to_string(),
+            "rsquo" => "’".to_string(),
+            "ldquo" => "“".to_string(),
+            "rdquo" => "”".to_string(),
+            _ => caps[0].to_string(),
+        }
+    });
+
+    if unescaped.contains("``") {
+        let with_open = unescaped.replace("``", "“");
+        DICT_CLOSE_QUOTE_RE
+            .replace_all(&with_open, "$1”")
+            .into_owned()
+    } else {
+        unescaped.into_owned()
+    }
+}
+
+fn strip_cross_ref_braces(text: &str) -> String {
+    CROSS_REF_BRACE_RE.replace_all(text, "$1").into_owned()
 }
 
 fn strip_html_to_text(html: &str) -> String {
@@ -419,66 +611,202 @@ fn strip_pronunciation_marks(s: &str) -> String {
         .collect()
 }
 
-fn extract_pron_and_pos<'a>(
-    text: &'a str,
-    headword: &str,
-) -> (Option<String>, Option<String>, &'a str) {
+struct HeaderInfo<'a> {
+    pronunciation: Option<String>,
+    part_of_speech: Option<String>,
+    variants: Vec<String>,
+    after_pos: &'a str,
+}
+
+fn parse_header_info<'a>(text: &'a str, headword: &str) -> HeaderInfo<'a> {
     let leading_ws_len = text.len() - text.trim_start().len();
     let trimmed = &text[leading_ws_len..];
     let first_line_end = trimmed.find('\n').unwrap_or(trimmed.len());
     let first_line = &trimmed[..first_line_end];
 
-    let Some(caps) = HEADER_POS_RE.captures(first_line) else {
-        return (None, None, trimmed);
-    };
-    let token = caps.name("token").map_or("", |m| m.as_str()).trim();
-    // Guard against matching a comma inside an ordinary definition sentence.
-    if token.split_whitespace().count() > 4 {
-        return (None, None, trimmed);
+    if let Some(caps) = HEADER_POS_RE.captures(first_line) {
+        let token = caps.name("token").map_or("", |m| m.as_str()).trim();
+        if is_valid_header_token(token) {
+            let pos = caps
+                .name("pos")
+                .map(|m| collapse_whitespace(m.as_str()))
+                .filter(|s| !s.is_empty());
+            let tail_start = caps.name("tail").map_or(first_line_end, |m| m.start());
+            let after_pos = &trimmed[tail_start..];
+            let pronunciation = extract_pronunciation(token, headword);
+            let variants = extract_header_variants(token);
+            return HeaderInfo {
+                pronunciation,
+                part_of_speech: pos,
+                variants,
+                after_pos,
+            };
+        }
     }
 
-    let pos = caps
-        .name("pos")
-        .map(|m| collapse_whitespace(m.as_str()))
-        .filter(|s| !s.is_empty());
-    let tail_start = caps.name("tail").map_or(first_line_end, |m| m.start());
-    let after_pos = &trimmed[tail_start..];
+    // Fallback: detect `Word \Pron\` header line even when POS is missing or on the next line.
+    if let Some(caps) = HEADER_BACKSLASH_RE.captures(first_line) {
+        let word_part = caps[1].trim();
+        if word_part.split_whitespace().count() <= 4 {
+            let pron = caps[2].trim();
+            let pronunciation = (!pron.is_empty()).then(|| pron.to_string());
+            let variants = extract_header_variants(word_part);
+            let after_pos = &trimmed[caps.get(0).map_or(first_line_end, |m| m.end())..];
+            return HeaderInfo {
+                pronunciation,
+                part_of_speech: None,
+                variants,
+                after_pos,
+            };
+        }
+    }
+
+    HeaderInfo {
+        pronunciation: None,
+        part_of_speech: None,
+        variants: Vec::new(),
+        after_pos: trimmed,
+    }
+}
+
+fn is_valid_header_token(token: &str) -> bool {
+    if token.is_empty() {
+        return false;
+    }
+    let segments = split_header_segments(token);
+    !segments.is_empty()
+        && segments.len() <= 5
+        && segments.iter().all(|seg| {
+            seg.contains('\\') || strip_header_annotations(seg).split_whitespace().count() <= 4
+        })
+}
+
+fn split_header_segments(token: &str) -> Vec<&str> {
+    let mut segments = Vec::new();
+    let mut in_backslash = false;
+    let mut paren_depth = 0usize;
+    let mut start = 0usize;
+
+    for (idx, ch) in token.char_indices() {
+        match ch {
+            '\\' => in_backslash = !in_backslash,
+            '(' if !in_backslash => paren_depth += 1,
+            ')' if !in_backslash => paren_depth = paren_depth.saturating_sub(1),
+            ',' | ';' if !in_backslash && paren_depth == 0 => {
+                let seg = token[start..idx].trim();
+                if !seg.is_empty() {
+                    segments.push(seg);
+                }
+                start = idx + ch.len_utf8();
+            }
+            _ => {}
+        }
+    }
+    let tail = token[start..].trim();
+    if !tail.is_empty() {
+        segments.push(tail);
+    }
+    segments
+}
+
+fn strip_header_annotations(seg: &str) -> String {
+    let mut out = String::with_capacity(seg.len());
+    let mut in_backslash = false;
+    let mut paren_depth = 0usize;
+    let mut bracket_depth = 0usize;
+
+    for ch in seg.chars() {
+        match ch {
+            '\\' if paren_depth == 0 && bracket_depth == 0 => in_backslash = !in_backslash,
+            _ if in_backslash => {}
+            '(' => paren_depth += 1,
+            ')' => paren_depth = paren_depth.saturating_sub(1),
+            '[' => bracket_depth += 1,
+            ']' => bracket_depth = bracket_depth.saturating_sub(1),
+            _ if paren_depth > 0 || bracket_depth > 0 => {}
+            '"' | '*' | '`' => {}
+            _ => out.push(ch),
+        }
+    }
+    collapse_whitespace(&out)
+}
+
+fn extract_header_variants(token: &str) -> Vec<String> {
+    let mut variants = Vec::new();
+    for seg in split_header_segments(token) {
+        let cleaned = strip_header_annotations(seg);
+        for part in cleaned.split(" or ") {
+            let trimmed = part.trim();
+            if !trimmed.is_empty() {
+                push_unique(&mut variants, trimmed.to_string());
+            }
+        }
+    }
+    variants
+}
+
+fn variants_match_headword(variants: &[String], headword: &str) -> bool {
+    if variants.is_empty() || headword.trim().is_empty() {
+        return true;
+    }
+    let idx_norm = normalize_headword(headword);
+    let idx_fold = fold_alias(headword);
+    let idx_compact: String = idx_fold.chars().filter(|c| !c.is_whitespace()).collect();
+
+    variants.iter().any(|v| {
+        let v_norm = normalize_headword(v);
+        if v_norm == idx_norm {
+            return true;
+        }
+        let v_fold = fold_alias(v);
+        if v_fold.is_empty() {
+            return false;
+        }
+        let v_compact: String = v_fold.chars().filter(|c| !c.is_whitespace()).collect();
+        v_fold == idx_fold || v_compact == idx_compact
+    })
+}
+
+fn extract_pronunciation(token: &str, headword: &str) -> Option<String> {
+    if let Some(first_bs) = token.find('\\') {
+        let rest = &token[first_bs + 1..];
+        if let Some(second_bs) = rest.find('\\') {
+            let inner = rest[..second_bs].trim();
+            if !inner.is_empty() {
+                return Some(inner.to_string());
+            }
+        }
+    }
 
     let has_pron_markers = token.contains('"')
         || token.contains('*')
         || token.contains('`')
         || (token.contains('\'') && !token.eq_ignore_ascii_case(headword.trim()));
 
-    let pronunciation = if has_pron_markers && !token.is_empty() {
-        Some(token.to_string())
-    } else {
-        None
-    };
-
-    (pronunciation, pos, after_pos)
+    (has_pron_markers && !token.is_empty()).then(|| token.to_string())
 }
 
 fn skip_header_inflection_note(text: &str) -> &str {
     let mut cur = text.trim_start();
-    // Optional `; pl. Children.` or `; fem. ...` directly before `Etym:` or `1.`
-    if let Some(after_semi) = cur.strip_prefix(';') {
-        if let Some(etym_pos) = find_case_insensitive(after_semi, "Etym:") {
-            let prefix = &after_semi[..etym_pos];
+    // Optional `; pl. Children.` or `, pl. Children.` directly before `Etym:`, `[...]`, or `1.`
+    if let Some(after_delim) = cur.strip_prefix(';').or_else(|| cur.strip_prefix(',')) {
+        if let Some(etym_pos) = find_case_insensitive(after_delim, "Etym:") {
+            let prefix = &after_delim[..etym_pos];
             if !prefix.contains('\n') || prefix.trim().len() <= 60 {
-                return after_semi[etym_pos..].trim_start();
+                return after_delim[etym_pos..].trim_start();
             }
         }
-        let trimmed_semi = after_semi.trim_start();
-        let lower_semi = trimmed_semi
+        let trimmed_delim = after_delim.trim_start();
+        let lower_delim = trimmed_delim
             .chars()
             .take(12)
             .collect::<String>()
             .to_ascii_lowercase();
         let is_header_inflection = ["pl.", "fem.", "sing.", "comp.", "superl.", "obs."]
             .iter()
-            .any(|p| lower_semi.starts_with(p));
-        if is_header_inflection && let Some(nl_pos) = trimmed_semi.find('\n') {
-            let after_nl = trimmed_semi[nl_pos + 1..].trim_start();
+            .any(|p| lower_delim.starts_with(p));
+        if is_header_inflection && let Some(nl_pos) = trimmed_delim.find('\n') {
+            let after_nl = trimmed_delim[nl_pos + 1..].trim_start();
             if !after_nl.is_empty() {
                 cur = after_nl;
             }
@@ -526,32 +854,58 @@ fn extract_etymology(text: &str) -> (Option<String>, &str) {
         .take(6)
         .collect::<String>()
         .to_ascii_lowercase();
-    if !lower_prefix.starts_with("etym:") {
-        return (None, trimmed);
+    if lower_prefix.starts_with("etym:") {
+        let after_colon = trimmed["etym:".len()..].trim_start();
+        if after_colon.starts_with('[')
+            && let Some((inner, rest)) = consume_balanced_brackets(after_colon)
+        {
+            let cleaned = collapse_whitespace(inner);
+            let etym = (!cleaned.is_empty()).then_some(cleaned);
+            return (etym, rest.trim_start());
+        }
+
+        // Fallback when brackets are omitted or unbalanced.
+        let end = after_colon
+            .find("\n\n")
+            .or_else(|| after_colon.find('\n'))
+            .unwrap_or(after_colon.len());
+        let cleaned = collapse_whitespace(
+            after_colon[..end]
+                .trim()
+                .trim_start_matches('[')
+                .trim_end_matches(']'),
+        );
+        let etym = (!cleaned.is_empty()).then_some(cleaned);
+        return (etym, after_colon[end..].trim_start());
     }
 
-    let after_colon = trimmed["etym:".len()..].trim_start();
-    if after_colon.starts_with('[')
-        && let Some((inner, rest)) = consume_balanced_brackets(after_colon)
+    // dict.org 1913 bare `[L. halcyon, ...]` etymology directly following POS.
+    if trimmed.starts_with('[')
+        && let Some((inner, rest)) = consume_balanced_brackets(trimmed)
     {
         let cleaned = collapse_whitespace(inner);
-        let etym = (!cleaned.is_empty()).then_some(cleaned);
-        return (etym, rest.trim_start());
+        if !cleaned.is_empty() && !is_status_bracket(&cleaned) {
+            return (Some(cleaned), rest.trim_start());
+        }
     }
 
-    // Fallback when brackets are omitted or unbalanced.
-    let end = after_colon
-        .find("\n\n")
-        .or_else(|| after_colon.find('\n'))
-        .unwrap_or(after_colon.len());
-    let cleaned = collapse_whitespace(
-        after_colon[..end]
-            .trim()
-            .trim_start_matches('[')
-            .trim_end_matches(']'),
-    );
-    let etym = (!cleaned.is_empty()).then_some(cleaned);
-    (etym, after_colon[end..].trim_start())
+    (None, trimmed)
+}
+
+fn is_status_bracket(inner: &str) -> bool {
+    matches!(
+        fold_alias(inner).as_str(),
+        "obs"
+            | "r"
+            | "rare"
+            | "colloq"
+            | "low"
+            | "local"
+            | "prov"
+            | "cant"
+            | "slang"
+            | "obsolescent"
+    )
 }
 
 fn consume_balanced_brackets(s: &str) -> Option<(&str, &str)> {
@@ -608,7 +962,8 @@ fn parse_syn_block(syn_body: &str) -> (Vec<String>, Option<String>, Vec<String>)
     let mut synonyms = Vec::new();
     if let Some(list_str) = list_part {
         for raw_item in split_outside_parens(list_str, &[',', ';']) {
-            let item = raw_item.trim().trim_end_matches('.').trim();
+            let cleaned_item = strip_cross_ref_braces(raw_item);
+            let item = cleaned_item.trim().trim_end_matches('.').trim();
             if item.is_empty() {
                 continue;
             }
@@ -623,7 +978,7 @@ fn parse_syn_block(syn_body: &str) -> (Vec<String>, Option<String>, Vec<String>)
     }
 
     let synonym_note = note_part
-        .map(|s| collapse_whitespace(&s))
+        .map(|s| collapse_whitespace(&strip_cross_ref_braces(&s)))
         .filter(|s| !s.is_empty())
         .filter(|s| {
             let lower = s.to_ascii_lowercase();
@@ -797,12 +1152,8 @@ fn split_inline_numbered_senses(start_n: usize, text: &str) -> Vec<RawSenseBlock
 
 fn find_outside_quotes(haystack: &str, needle: &str) -> Option<usize> {
     let mut in_quotes = false;
-    let bytes = haystack.as_bytes();
-    for i in 0..haystack.len() {
-        if !haystack.is_char_boundary(i) {
-            continue;
-        }
-        if bytes[i] == b'"' {
+    for (i, ch) in haystack.char_indices() {
+        if matches!(ch, '"' | '“' | '”') {
             in_quotes = !in_quotes;
         } else if !in_quotes && haystack[i..].starts_with(needle) {
             return Some(i);
@@ -814,7 +1165,11 @@ fn find_outside_quotes(haystack: &str, needle: &str) -> Option<usize> {
 fn parse_single_sense_block(number: Option<String>, raw: &str) -> Option<ParsedSense> {
     let (labels, after_labels) = extract_sense_labels(raw.trim_start());
     let (quotes, without_quotes) = extract_sense_quotes(after_labels);
-    let (definition, sub_senses) = extract_sub_senses(&without_quotes);
+    let (definition_raw, mut sub_senses) = extract_sub_senses(&without_quotes);
+    let definition = strip_cross_ref_braces(&definition_raw);
+    for sub in &mut sub_senses {
+        sub.definition = strip_cross_ref_braces(&sub.definition);
+    }
 
     if definition.is_empty() && sub_senses.is_empty() && quotes.is_empty() {
         return None;
@@ -849,35 +1204,95 @@ fn extract_sense_labels(mut s: &str) -> (Vec<String>, &str) {
 fn extract_sense_quotes(text: &str) -> (Vec<ParsedQuote>, String) {
     let mut quotes = Vec::new();
     let mut remaining = String::with_capacity(text.len());
-    let mut cursor = 0;
+    let mut cursor = 0usize;
+    let mut scan_pos = 0usize;
 
-    // Pass 1: Extract `"..." --Author.` (can span newlines inside quotes).
-    for caps in QUOTED_ATTR_RE.captures_iter(text) {
-        let full = caps.get(0).expect("match 0");
-        let quote_raw = caps.get(1).expect("quote group").as_str();
-        let author_raw = caps.get(2).expect("author group").as_str();
-        let quote_text = collapse_whitespace(quote_raw);
-        let author = clean_author(author_raw);
-        if !quote_text.is_empty() {
-            quotes.push(ParsedQuote {
-                text: quote_text,
-                author,
-            });
-            remaining.push_str(&text[cursor..full.start()]);
-            cursor = full.end();
+    // Pass 1: Extract `"..." --Author.` and `“...” --Author.` without swallowing trailing same-line text.
+    while let Some(rel_open) = text[scan_pos..].find(['"', '“']) {
+        let open_idx = scan_pos + rel_open;
+        let open_ch = text[open_idx..].chars().next().expect("open quote char");
+        let close_ch = if open_ch == '"' { '"' } else { '”' };
+        let inner_start = open_idx + open_ch.len_utf8();
+
+        let Some(rel_close) = text[inner_start..].find(close_ch) else {
+            break;
+        };
+        let close_idx = inner_start + rel_close;
+        if text[inner_start..close_idx].contains("\n\n") {
+            scan_pos = inner_start;
+            continue;
         }
+        let close_end = close_idx + close_ch.len_utf8();
+        let after_close = &text[close_end..];
+        let ws_len = after_close.len() - after_close.trim_start().len();
+
+        if after_close[ws_len..].starts_with("--") {
+            let dash_after = close_end + ws_len + 2;
+            if let Some((author, author_len)) = parse_author_span(&text[dash_after..]) {
+                let quote_text =
+                    collapse_whitespace(&strip_cross_ref_braces(&text[inner_start..close_idx]));
+                if quote_text.chars().count() >= 2 {
+                    quotes.push(ParsedQuote {
+                        text: quote_text,
+                        author: Some(author),
+                    });
+                    remaining.push_str(&text[cursor..open_idx]);
+                    cursor = dash_after + author_len;
+                    scan_pos = cursor;
+                    continue;
+                }
+            }
+        }
+        scan_pos = close_end;
     }
     remaining.push_str(&text[cursor..]);
 
-    // Pass 2: Extract unquoted verse/prose quotes terminated by a standalone `--Author.` line.
-    let lines: Vec<&str> = remaining.lines().collect();
-    let mut keep_line = vec![true; lines.len()];
-    let mut idx = 0;
-    while idx < lines.len() {
-        if let Some(caps) = STANDALONE_ATTR_RE.captures(lines[idx]) {
-            let mut quote_start = idx;
+    // Pass 2: Extract unquoted verse quotes ending with standalone or right-aligned `--Author.`.
+    let line_spans = compute_line_spans(&remaining);
+    let mut keep_line = vec![true; line_spans.len()];
+    let mut line_overrides: Vec<Option<String>> = vec![None; line_spans.len()];
+    let mut idx = 0usize;
+
+    while idx < line_spans.len() {
+        let (l_start, l_end) = line_spans[idx];
+        let line = &remaining[l_start..l_end];
+        let trimmed_start = line.trim_start();
+
+        let matched_attr = if trimmed_start.starts_with("--") {
+            let dash_after = l_start + (line.len() - trimmed_start.len()) + 2;
+            parse_complete_line_author(&remaining, &line_spans, idx, dash_after).and_then(
+                |(author, end_line)| (idx > 0).then_some((idx - 1, end_line, author, None)),
+            )
+        } else if let Some((prefix_end, dash_rel)) = find_right_aligned_attr_dash(line) {
+            let dash_after = l_start + dash_rel + 2;
+            let prefix = &line[..prefix_end];
+            if !prefix.trim().is_empty() && idx > 0 {
+                parse_complete_line_author(&remaining, &line_spans, idx, dash_after).map(
+                    |(author, end_line)| {
+                        (idx, end_line, author, Some(prefix.trim_end().to_string()))
+                    },
+                )
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
+        if let Some((last_quote_line, attr_end_line, author, override_text)) = matched_attr {
+            if let Some(ref text_override) = override_text {
+                line_overrides[last_quote_line] = Some(text_override.clone());
+            }
+
+            let mut quote_start = last_quote_line;
+            let base_indent = leading_spaces(line_at(&remaining, &line_spans, quote_start));
             while quote_start > 0 {
-                let prev = lines[quote_start - 1].trim();
+                let prev_idx = quote_start - 1;
+                if !keep_line[prev_idx] {
+                    break;
+                }
+                let prev_line = line_at(&remaining, &line_spans, prev_idx);
+                let prev = prev_line.trim();
                 if prev.is_empty()
                     || SUB_SENSE_PAREN_LINE_RE.is_match(prev)
                     || SUB_SENSE_DOT_LINE_RE.is_match(prev)
@@ -885,49 +1300,254 @@ fn extract_sense_quotes(text: &str) -> (Vec<ParsedQuote>, String) {
                 {
                     break;
                 }
-                // If line 0 is the sense opening definition or an earlier line is less indented than the quote, stop.
-                if quote_start < idx {
-                    let prev_indent =
-                        lines[quote_start - 1].len() - lines[quote_start - 1].trim_start().len();
-                    let cur_indent =
-                        lines[quote_start].len() - lines[quote_start].trim_start().len();
-                    if quote_start - 1 == 0 || prev_indent < cur_indent {
-                        break;
-                    }
+                if prev_idx == 0 {
+                    break;
+                }
+                let prev_indent = leading_spaces(prev_line);
+                if prev_indent < base_indent {
+                    break;
+                }
+                if prev_indent == base_indent
+                    && (prev.ends_with('.') || prev.ends_with('?') || prev.ends_with('!'))
+                {
+                    break;
                 }
                 quote_start -= 1;
             }
-            if quote_start < idx {
-                let q_text = collapse_whitespace(&lines[quote_start..idx].join(" "));
-                if !q_text.is_empty() {
-                    quotes.push(ParsedQuote {
-                        text: q_text,
-                        author: clean_author(&caps[1]),
-                    });
-                    for flag in &mut keep_line[quote_start..=idx] {
-                        *flag = false;
-                    }
+
+            let quote_parts: Vec<&str> = line_spans[quote_start..=last_quote_line]
+                .iter()
+                .zip(&line_overrides[quote_start..=last_quote_line])
+                .map(|(&(s, e), ov)| ov.as_deref().unwrap_or(&remaining[s..e]))
+                .collect();
+            let q_text = collapse_whitespace(&strip_cross_ref_braces(&quote_parts.join(" ")));
+            if !q_text.is_empty() {
+                quotes.push(ParsedQuote {
+                    text: q_text,
+                    author: Some(author),
+                });
+                for flag in &mut keep_line[quote_start..=attr_end_line] {
+                    *flag = false;
                 }
+                idx = attr_end_line + 1;
+                continue;
             }
         }
+
         idx += 1;
     }
 
-    let kept: Vec<&str> = lines
-        .into_iter()
+    let kept: Vec<&str> = line_spans
+        .iter()
         .zip(keep_line)
-        .filter_map(|(line, keep)| keep.then_some(line))
+        .filter_map(|(&(s, e), keep)| keep.then_some(&remaining[s..e]))
         .collect();
 
     (quotes, kept.join("\n"))
 }
 
-fn clean_author(raw: &str) -> Option<String> {
-    let cleaned = collapse_whitespace(raw)
-        .trim_end_matches('.')
+fn compute_line_spans(s: &str) -> Vec<(usize, usize)> {
+    let mut spans = Vec::new();
+    let mut offset = 0usize;
+    for seg in s.split_inclusive('\n') {
+        let end = offset + seg.strip_suffix('\n').map_or(seg.len(), str::len);
+        spans.push((offset, end));
+        offset += seg.len();
+    }
+    if s.ends_with('\n') || spans.is_empty() && !s.is_empty() {
+        spans.push((s.len(), s.len()));
+    }
+    spans
+}
+
+fn line_at<'a>(s: &'a str, spans: &[(usize, usize)], idx: usize) -> &'a str {
+    let (start, end) = spans[idx];
+    &s[start..end]
+}
+
+fn leading_spaces(line: &str) -> usize {
+    line.len() - line.trim_start().len()
+}
+
+fn find_right_aligned_attr_dash(line: &str) -> Option<(usize, usize)> {
+    let line_indent = leading_spaces(line);
+    let mut pos = 0usize;
+    while let Some(rel) = line[pos..].find("--") {
+        let dash_idx = pos + rel;
+        let ws_before = line[..dash_idx].len() - line[..dash_idx].trim_end().len();
+        let prefix_end = dash_idx - ws_before;
+        if prefix_end > 0
+            && ws_before >= 2
+            && (ws_before >= 3 || line_indent >= 6)
+            && line[dash_idx + 2..]
+                .trim_start()
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_uppercase())
+        {
+            return Some((prefix_end, dash_idx));
+        }
+        pos = dash_idx + 2;
+    }
+    None
+}
+
+fn parse_complete_line_author(
+    text: &str,
+    spans: &[(usize, usize)],
+    start_line: usize,
+    dash_after: usize,
+) -> Option<(String, usize)> {
+    let (author, author_len) = parse_author_span(&text[dash_after..])?;
+    let end_byte = dash_after + author_len;
+    let mut end_line = start_line;
+    while end_line + 1 < spans.len() && end_byte > spans[end_line].1 {
+        end_line += 1;
+    }
+    if end_byte > spans[end_line].1 || !text[end_byte..spans[end_line].1].trim().is_empty() {
+        return None;
+    }
+    Some((author, end_line))
+}
+
+fn parse_author_span(after_dash: &str) -> Option<(String, usize)> {
+    let spans = compute_line_spans(after_dash);
+    if spans.is_empty() {
+        return None;
+    }
+
+    let first_line = &after_dash[spans[0].0..spans[0].1];
+    let lead_ws = first_line.len() - first_line.trim_start_matches([' ', '\t']).len();
+    if !first_line[lead_ws..]
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_uppercase())
+    {
+        return None;
+    }
+
+    let mut tokens: Vec<String> = Vec::new();
+    let mut end_offset = 0usize;
+    let mut incomplete = true;
+
+    for (line_idx, &(l_start, l_end)) in spans.iter().enumerate() {
+        let line = &after_dash[l_start..l_end];
+        if line_idx > 0 {
+            if !incomplete || leading_spaces(line) < 12 {
+                break;
+            }
+            if !line
+                .trim_start()
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_uppercase())
+            {
+                break;
+            }
+        }
+
+        let mut cur = if line_idx == 0 { lead_ws } else { 0 };
+        let bytes = line.as_bytes();
+        let mut hit_terminal = false;
+
+        while cur < line.len() {
+            while cur < line.len() && bytes[cur].is_ascii_whitespace() {
+                cur += 1;
+            }
+            if cur >= line.len() {
+                break;
+            }
+            let tok_start = cur;
+            while cur < line.len() && !bytes[cur].is_ascii_whitespace() {
+                cur += 1;
+            }
+            let raw_tok = &line[tok_start..cur];
+            if raw_tok.starts_with(['"', '“', '”', ';']) {
+                hit_terminal = true;
+                break;
+            }
+            if !tokens.is_empty() && is_non_author_marker(raw_tok) {
+                hit_terminal = true;
+                break;
+            }
+
+            if let Some(semi_pos) = raw_tok.find(';') {
+                let clean = &raw_tok[..semi_pos];
+                if !clean.is_empty() {
+                    tokens.push(clean.to_string());
+                    end_offset = l_start + tok_start + semi_pos;
+                }
+                hit_terminal = true;
+                break;
+            }
+
+            tokens.push(raw_tok.to_string());
+            end_offset = l_start + cur;
+
+            if raw_tok.ends_with('.') && !is_author_continuation_prefix(raw_tok, &line[cur..]) {
+                incomplete = false;
+                hit_terminal = true;
+                break;
+            }
+            incomplete =
+                !raw_tok.ends_with('.') || is_author_continuation_prefix(raw_tok, &line[cur..]);
+            if tokens.len() >= 8 {
+                hit_terminal = true;
+                break;
+            }
+        }
+
+        if hit_terminal {
+            break;
+        }
+    }
+
+    if tokens.is_empty() {
+        return None;
+    }
+
+    let author = tokens
+        .join(" ")
+        .trim_end_matches(['.', ',', ':'])
         .trim()
         .to_string();
-    (!cleaned.is_empty()).then_some(cleaned)
+    (!author.is_empty()).then_some((author, end_offset))
+}
+
+fn is_non_author_marker(tok: &str) -> bool {
+    matches!(
+        tok,
+        "See" | "Cf." | "Same" | "Alt." | "Var." | "Obs." | "Syn." | "Syn:" | "(a)" | "1."
+    )
+}
+
+fn is_author_continuation_prefix(tok: &str, rest_of_line: &str) -> bool {
+    let trimmed = tok.trim_end_matches('.');
+    // Single uppercase initial like `W.`, `G.`, `C.`
+    if trimmed.chars().count() == 1 && trimmed.chars().all(|c| c.is_uppercase()) {
+        return true;
+    }
+    const PREFIXES: &[&str] = &[
+        "St", "Dr", "Mr", "Mrs", "Ms", "Rev", "Prof", "Gen", "Col", "Capt", "Lieut", "Maj", "Hon",
+        "Bp", "Archbp", "Ps", "Matt", "Rom", "Cor", "Gal", "Eph", "Phil", "Thess", "Tim", "Heb",
+        "Jas", "Pet", "Exod", "Ex", "Lev", "Num", "Deut", "Josh", "Judg", "Sam", "Chron", "Neh",
+        "Esth", "Prov", "Eccl", "Isa", "Jer", "Ezek", "Dan", "Hos", "Joel", "Amos", "Mic", "Hab",
+        "Zech", "Mal",
+    ];
+    if PREFIXES.contains(&trimmed) {
+        return true;
+    }
+    // Lowercase Roman numeral before a chapter/verse number (e.g., `Ps. xxiii. 1.`).
+    let is_roman = !trimmed.is_empty()
+        && trimmed
+            .chars()
+            .all(|c| matches!(c, 'i' | 'v' | 'x' | 'l' | 'c' | 'd' | 'm'));
+    is_roman
+        && rest_of_line
+            .trim_start()
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_digit())
 }
 
 fn extract_sub_senses(text: &str) -> (String, Vec<ParsedSubSense>) {
@@ -1044,15 +1664,36 @@ fn extract_cross_references(text: &str) -> Vec<String> {
         "Gael", "Russ", "Ger", "Lat", "Eng",
     ];
     let mut refs = Vec::new();
-    for caps in CROSS_REF_RE.captures_iter(text) {
-        let target = collapse_whitespace(&caps[1]);
-        if target.chars().filter(|c| c.is_alphabetic()).count() < 2 {
-            continue;
+    let mut pos = 0usize;
+
+    while let Some(caps) = CROSS_REF_RE.captures_at(text, pos) {
+        let full = caps.get(0).expect("match 0");
+        let raw_target = caps
+            .get(1)
+            .or_else(|| caps.get(2))
+            .map_or("", |m| m.as_str());
+        let is_braced = caps.get(1).is_some();
+        let target = collapse_whitespace(raw_target);
+        if target.chars().filter(|c| c.is_alphabetic()).count() >= 2
+            && !IGNORED_WORDS.contains(&target.as_str())
+        {
+            push_unique(&mut refs, target);
         }
-        if IGNORED_WORDS.contains(&target.as_str()) {
-            continue;
+
+        let mut next_pos = full.end();
+        if is_braced {
+            while let Some(chain_caps) = CHAINED_BRACE_REF_RE.captures(&text[next_pos..]) {
+                let chain_full = chain_caps.get(0).expect("chain match");
+                let extra = collapse_whitespace(&chain_caps[1]);
+                if extra.chars().filter(|c| c.is_alphabetic()).count() >= 2
+                    && !IGNORED_WORDS.contains(&extra.as_str())
+                {
+                    push_unique(&mut refs, extra);
+                }
+                next_pos += chain_full.end();
+            }
         }
-        push_unique(&mut refs, target);
+        pos = next_pos.max(full.start() + 1);
     }
     refs
 }
@@ -1700,6 +2341,15 @@ Cour\"age, n. Etym: [OE. corage, OF. corage, F. courage,
         let c = &merged[1].0;
         assert_eq!(c.homographs[0].senses.len(), 1);
         assert_eq!(c.homographs[0].senses[0].number.as_deref(), Some("1"));
+        assert_eq!(
+            c.homographs[0].senses[0].quotes[0].author.as_deref(),
+            Some("Wordsworth")
+        );
+        assert!(
+            c.homographs[0].senses[0]
+                .definition
+                .contains("Cf. Gr. word.")
+        );
         assert!(c.homographs[0].cross_references.is_empty());
 
         let ab = &merged[2].0;
@@ -1712,5 +2362,185 @@ Cour\"age, n. Etym: [OE. corage, OF. corage, F. courage,
             br.homographs[0].senses[1].quotes[0].author.as_deref(),
             Some("Sir W. Scott")
         );
+    }
+
+    #[test]
+    fn does_not_absorb_wrapped_definition_lines_into_unquoted_verse_quote() {
+        let raw = RawStarDictRecord {
+            headword: "Fable".into(),
+            text: "\
+Fa\"ble, n.
+   1. A feigned story or tale intended to instruct or amuse
+      written with an eye toward moral truth.
+      And birds of calm sit brooding,
+      Where winds forget their roaring.
+                                          --Milton.
+   [1913 Webster]"
+                .into(),
+            is_html: false,
+        };
+
+        let merged = parse_and_merge_records(&[raw]);
+        assert_eq!(merged.len(), 1);
+        let sense = &merged[0].0.homographs[0].senses[0];
+        assert_eq!(
+            sense.definition,
+            "A feigned story or tale intended to instruct or amuse written with an eye toward moral truth."
+        );
+        assert_eq!(sense.quotes.len(), 1);
+        assert_eq!(sense.quotes[0].author.as_deref(), Some("Milton"));
+        assert_eq!(
+            sense.quotes[0].text,
+            "And birds of calm sit brooding, Where winds forget their roaring."
+        );
+    }
+
+    #[test]
+    fn parses_real_dict_org_crepuscular_halcyon_and_twilight_entries() {
+        let halcyon = RawStarDictRecord {
+            headword: "Halcyon".into(),
+            text: "\
+Halcyon \\Hal\"cy*on\\, n. [L. halcyon, alcyon, Gr. 'alkyw`n,
+   prop. 'alkyw`n (because it was supposed to brood on the sea).]
+   1. (Zo[\"o]l.) A {kingfisher}.
+   2. (Poet.) A fabled bird, identified with the {kingfisher}.
+      ``And birds of calm sit brooding on the charmed wave.'' --Milton.
+
+Halcyon \\Hal\"cy*on\\, a.
+   Calm; quiet; peaceful; undisturbed; happy; as, halcyon days.
+         Amidst our arms as quiet you shall be
+         As halcyon brooding on a winter sea.          --Dryden."
+                .into(),
+            is_html: false,
+        };
+
+        let crepuscular = RawStarDictRecord {
+            headword: "Crepuscular".into(),
+            text: "\
+Crepuscular \\Cre*pus\"cu*lar\\ (-k?-l?r), Crepusculous \\Cre*pus\"cu*lous\\ (-l?s), a. [Cf. F. cr['e]pusculaire.]
+   1. Pertaining to {twilight}; glimmering; imperfectly clear.
+   2. (Zo[\"o]l.) Appearing or flying in the morning or evening twilight.
+      See {Twilight}, and Cf. {Crepusculous}.
+   Syn: Dim; dusky; shadowy."
+                .into(),
+            is_html: false,
+        };
+
+        let twilight = RawStarDictRecord {
+            headword: "Twilight".into(),
+            text: "\
+Twilight \\Twi\"light\\, n. [OE. [=a][=e][=i][=o][=u][imac] [deg] [thorn] [ae] [oe] [\"a][\"u]['a]['o].]
+   1. The faint light perceived before sunrise and after sunset.
+         The starry twilight lingers on the hill.
+                                                  --Sir G.
+                                                  C. Lewis."
+                .into(),
+            is_html: false,
+        };
+
+        let merged = parse_and_merge_records(&[halcyon, crepuscular, twilight]);
+        assert_eq!(merged.len(), 3);
+
+        // Halcyon: single record split into 2 homographs (n. and a.)
+        let h_bundle = &merged[0].0;
+        assert_eq!(h_bundle.homographs.len(), 2);
+        assert_eq!(h_bundle.part_of_speech.as_deref(), Some("n., a."));
+        let h1 = &h_bundle.homographs[0];
+        assert_eq!(h1.pronunciation.as_deref(), Some("Hal\"cy*on"));
+        assert_eq!(h1.part_of_speech.as_deref(), Some("n."));
+        assert!(h1.etymology.as_deref().unwrap().contains("L. halcyon"));
+        assert_eq!(h1.senses[0].labels, vec!["Zoöl."]);
+        assert_eq!(h1.senses[0].definition, "A kingfisher.");
+        assert_eq!(h1.senses[1].quotes.len(), 1);
+        assert_eq!(
+            h1.senses[1].quotes[0].text,
+            "And birds of calm sit brooding on the charmed wave."
+        );
+        assert_eq!(h1.senses[1].quotes[0].author.as_deref(), Some("Milton"));
+        assert!(h_bundle.raw_text.contains("“And birds of calm"));
+
+        let h2 = &h_bundle.homographs[1];
+        assert_eq!(h2.part_of_speech.as_deref(), Some("a."));
+        assert_eq!(h2.senses.len(), 1);
+        assert_eq!(
+            h2.senses[0].definition,
+            "Calm; quiet; peaceful; undisturbed; happy; as, halcyon days."
+        );
+        assert_eq!(h2.senses[0].quotes.len(), 1);
+        assert_eq!(h2.senses[0].quotes[0].author.as_deref(), Some("Dryden"));
+        assert!(
+            h2.senses[0].quotes[0]
+                .text
+                .contains("Amidst our arms as quiet you shall be")
+        );
+
+        // Crepuscular: multi-variant header, bare [Cf. F. crépusculaire.], Syn:, {CrossRef}
+        let c_bundle = &merged[1].0;
+        let c1 = &c_bundle.homographs[0];
+        assert_eq!(c1.pronunciation.as_deref(), Some("Cre*pus\"cu*lar"));
+        assert_eq!(c1.part_of_speech.as_deref(), Some("a."));
+        assert_eq!(c1.etymology.as_deref(), Some("Cf. F. crépusculaire."));
+        assert_eq!(
+            c1.senses[0].definition,
+            "Pertaining to twilight; glimmering; imperfectly clear."
+        );
+        assert_eq!(c1.senses[1].labels, vec!["Zoöl."]);
+        assert_eq!(c1.synonyms, vec!["Dim", "dusky", "shadowy"]);
+        assert!(c1.cross_references.contains(&"Twilight".to_string()));
+        assert!(c1.cross_references.contains(&"Crepusculous".to_string()));
+
+        // Twilight: escapes + wrapped Sir G. C. Lewis attribution
+        let t_bundle = &merged[2].0;
+        let t1 = &t_bundle.homographs[0];
+        assert_eq!(t1.etymology.as_deref(), Some("OE. āēīōūī ° þ æ œ äüáó."));
+        assert_eq!(t1.senses[0].quotes.len(), 1);
+        assert_eq!(
+            t1.senses[0].quotes[0].author.as_deref(),
+            Some("Sir G. C. Lewis")
+        );
+        assert_eq!(
+            t1.senses[0].quotes[0].text,
+            "The starry twilight lingers on the hill."
+        );
+        assert_eq!(
+            t1.senses[0].definition,
+            "The faint light perceived before sunrise and after sunset."
+        );
+    }
+
+    #[test]
+    fn skips_mismatched_idx_subterm_pointer_records() {
+        let recs = vec![
+            RawStarDictRecord {
+                headword: "Light".into(),
+                text: "Light \\Light\\, n.\n   1. The agent by which objects are rendered visible."
+                    .into(),
+                is_html: false,
+            },
+            RawStarDictRecord {
+                headword: "light".into(),
+                text: "Wine \\Wine\\, n.\n   1. Fermented juice of grapes; {light} wine.".into(),
+                is_html: false,
+            },
+            RawStarDictRecord {
+                headword: "Wine".into(),
+                text: "Wine \\Wine\\, n.\n   1. Fermented juice of grapes; {light} wine.".into(),
+                is_html: false,
+            },
+            RawStarDictRecord {
+                headword: "dangling subterm".into(),
+                text: "Wine \\Wine\\, n.\n   1. Fermented juice of grapes; {dangling subterm}."
+                    .into(),
+                is_html: false,
+            },
+        ];
+
+        let merged = parse_and_merge_records(&recs);
+        assert_eq!(merged.len(), 2);
+        assert_eq!(merged[0].0.headword, "Light");
+        assert_eq!(merged[0].1, vec![0]);
+        assert_eq!(merged[0].0.homographs.len(), 1);
+        assert_eq!(merged[1].0.headword, "Wine");
+        assert_eq!(merged[1].1, vec![2]);
     }
 }
