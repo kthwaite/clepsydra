@@ -4,6 +4,7 @@ import { useAgenda } from "#/api/tasks";
 import { greeting } from "#/components/codex/atrium-data";
 import { useAtriumCalendar } from "#/components/codex/atrium-time";
 import { useReadingRows } from "#/components/codex/ReadingContinues";
+import { MobileWordOfTheDay } from "#/components/dictionary/WordOfTheDayPanel";
 import {
   AgendaRow,
   Eyebrow,
@@ -131,6 +132,8 @@ export function MobileToday() {
           ))
         )}
       </section>
+
+      <MobileWordOfTheDay date={today} />
 
       {reading.length > 0 && (
         <section className="flex flex-col gap-3.5">
