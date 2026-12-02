@@ -30,6 +30,7 @@ import { toast } from "sonner";
 import { resolveSchemeUrl } from "#/api/deeplink";
 import { externalPreviewUrl } from "#/api/externalPreviews";
 import { usePreviewTrigger } from "#/components/codex/usePreviewTrigger";
+import { DictLink } from "#/components/dictionary/DictLink";
 import { InlineSourceEditor } from "#/editor/InlineSourceInput";
 import {
   isSessionAt,
@@ -40,6 +41,7 @@ import { isSchemeLink, openSchemeLink } from "#/editor/schemeLinks";
 import type { LinkElement as LinkElementType } from "#/editor/types";
 import { useOpenTab } from "#/hooks/useOpenTab";
 import { cn } from "#/lib/cn";
+import { parseDictUrl } from "#/lib/dictionaryLinks";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 import { classifyLinkResource } from "#/lib/linkResource";
 import { resolveLinkTarget } from "#/lib/resourceUrl";
@@ -87,6 +89,29 @@ export function LinkElement(props: Props) {
 }
 
 function LinkAnchor(props: Props) {
+  const editor = useSlateStatic();
+  const readOnly = useReadOnly();
+  const controller = useInlineSourceEditing();
+  const dictWord = parseDictUrl(props.element.url);
+  if (dictWord) {
+    return (
+      <DictLink
+        word={dictWord}
+        url={props.element.url}
+        editable={!readOnly}
+        slateAttributes={props.attributes}
+        onEditSource={() =>
+          controller.begin(
+            ReactEditor.findPath(editor, props.element),
+            "end",
+            "after",
+          )
+        }
+      >
+        {props.children}
+      </DictLink>
+    );
+  }
   const previewUrl = externalPreviewUrl(props.element.url);
   return previewUrl ? (
     <ExternalLinkAnchor {...props} url={previewUrl} />

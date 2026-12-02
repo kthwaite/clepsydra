@@ -235,6 +235,10 @@ body {
     --link-resource-mask: url("./assets/link-marks/wikilink.svg");
 }
 
+[data-link-resource="dictionary"] {
+    --link-resource-mask: url("./assets/link-marks/dictionary.svg");
+}
+
 [data-link-resource="wikipedia"] {
     --link-resource-mask: url("./assets/link-marks/wikipedia.svg");
 }
