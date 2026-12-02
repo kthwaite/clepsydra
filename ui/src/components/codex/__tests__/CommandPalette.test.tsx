@@ -25,6 +25,8 @@ const {
   searchRefetchMock,
   useSearchMock,
   useTagsMock,
+  useDictionaryStatusMock,
+  useDictionarySearchMock,
   workspaceStateMock,
   layout,
 } = vi.hoisted(() => {
@@ -43,6 +45,31 @@ const {
       refetch: searchRefetchMock,
     })),
     useTagsMock: vi.fn(() => ({ data: [] })),
+    useDictionaryStatusMock: vi.fn(() => ({
+      data: {
+        state: "ready" as "not_installed" | "installing" | "ready" | "error",
+        needs_rebuild: false,
+      },
+    })),
+    useDictionarySearchMock: vi.fn(
+      (_q: string, _mode?: string, _limit?: number, _enabled?: boolean) => ({
+        data: {
+          items: [] as Array<{
+            id: number;
+            headword: string;
+            normalized: string;
+            part_of_speech?: string | null;
+            lead_definition: string;
+            sort_key: string;
+          }>,
+          mode: "headword" as const,
+          total: 0,
+        },
+        isFetching: false,
+        isError: false,
+        error: null as unknown,
+      }),
+    ),
     workspaceStateMock: {
       tabs: [] as Array<{
         id: string;
@@ -80,6 +107,10 @@ vi.mock("#/api/aiJournal", () => ({
 vi.mock("#/api/index", () => ({
   useSearch: useSearchMock,
   useTags: useTagsMock,
+}));
+vi.mock("#/api/dictionary", () => ({
+  useDictionaryStatus: useDictionaryStatusMock,
+  useDictionarySearch: useDictionarySearchMock,
 }));
 vi.mock("#/components/FeatureFlagsProvider", () => ({
   useFeatureFlags: () => featureFlagsState,
@@ -133,13 +164,25 @@ describe("CommandPalette keyboard navigation", () => {
     workspaceStateMock.tabs = [];
     workspaceStateMock.quires = {};
     workspaceStateMock.activeTabId = null;
-    useUiStore.setState({ isSearchOpen: true });
+    useUiStore.setState({ isSearchOpen: true, dictionaryDialog: null });
     useSearchMock.mockReturnValue({
       data: [],
       isFetching: false,
       isError: false,
       error: null,
       refetch: searchRefetchMock,
+    });
+    useDictionaryStatusMock.mockReturnValue({
+      data: {
+        state: "ready",
+        needs_rebuild: false,
+      },
+    });
+    useDictionarySearchMock.mockReturnValue({
+      data: { items: [], mode: "headword", total: 0 },
+      isFetching: false,
+      isError: false,
+      error: null,
     });
   });
 
@@ -655,13 +698,25 @@ describe("CommandPalette pointer highlight", () => {
     workspaceStateMock.tabs = [];
     workspaceStateMock.quires = {};
     workspaceStateMock.activeTabId = null;
-    useUiStore.setState({ isSearchOpen: true });
+    useUiStore.setState({ isSearchOpen: true, dictionaryDialog: null });
     useSearchMock.mockReturnValue({
       data: [],
       isFetching: false,
       isError: false,
       error: null,
       refetch: searchRefetchMock,
+    });
+    useDictionaryStatusMock.mockReturnValue({
+      data: {
+        state: "ready",
+        needs_rebuild: false,
+      },
+    });
+    useDictionarySearchMock.mockReturnValue({
+      data: { items: [], mode: "headword", total: 0 },
+      isFetching: false,
+      isError: false,
+      error: null,
     });
   });
 
@@ -792,5 +847,247 @@ describe("CommandPalette on mobile", () => {
     expect(
       screen.queryByRole("heading", { name: "Go to" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("CommandPalette dictionary integration", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    layout.mobile = false;
+    featureFlagsState.academic = true;
+    featureFlagsState.feeds = true;
+    workspaceStateMock.tabs = [];
+    workspaceStateMock.quires = {};
+    workspaceStateMock.activeTabId = null;
+    useUiStore.setState({ isSearchOpen: true, dictionaryDialog: null });
+    useSearchMock.mockReturnValue({
+      data: [],
+      isFetching: false,
+      isError: false,
+      error: null,
+      refetch: searchRefetchMock,
+    });
+    useDictionaryStatusMock.mockReturnValue({
+      data: {
+        state: "ready",
+        needs_rebuild: false,
+      },
+    });
+    useDictionarySearchMock.mockReturnValue({
+      data: { items: [], mode: "headword", total: 0 },
+      isFetching: false,
+      isError: false,
+      error: null,
+    });
+  });
+
+  it("surfaces Open Dictionary under Commands and opens the dictionary on selection", async () => {
+    const user = userEvent.setup();
+    render(<CommandPalette />);
+
+    const input = screen.getByRole("textbox", { name: "Command query" });
+    await user.type(input, "dictionary");
+
+    const row = screen.getByRole("button", { name: /Open Dictionary/ });
+    expect(row).toBeInTheDocument();
+    await user.click(row);
+
+    expect(useUiStore.getState().dictionaryDialog).toEqual({});
+    expect(useUiStore.getState().isSearchOpen).toBe(false);
+  });
+
+  it.each(["dict:halcyon", "define halcyon"])(
+    "looks up %s in Dictionary mode without firing vault search",
+    async (queryText) => {
+      useDictionarySearchMock.mockImplementation(
+        (q: string, _mode, _limit, enabled) => ({
+          data:
+            enabled && q === "halcyon"
+              ? {
+                  items: [
+                    {
+                      id: 42,
+                      headword: "Halcyon",
+                      normalized: "halcyon",
+                      part_of_speech: "a.",
+                      lead_definition:
+                        "Pertaining to the kingfisher; calm, peaceful, and undisturbed.",
+                      sort_key: "halcyon",
+                    },
+                  ],
+                  mode: "headword",
+                  total: 1,
+                }
+              : { items: [], mode: "headword", total: 0 },
+          isFetching: false,
+          isError: false,
+          error: null,
+        }),
+      );
+
+      const user = userEvent.setup();
+      render(<CommandPalette />);
+      const input = screen.getByRole("textbox", { name: "Command query" });
+
+      await user.type(input, queryText);
+
+      await waitFor(() =>
+        expect(useDictionarySearchMock).toHaveBeenLastCalledWith(
+          "halcyon",
+          "headword",
+          10,
+          true,
+        ),
+      );
+
+      // Vault search must never receive a non-empty query in dictionary mode.
+      for (const call of useSearchMock.mock.calls) {
+        expect(call[0]).toBe("");
+      }
+
+      expect(
+        screen.getByRole("heading", { name: "Dictionary" }),
+      ).toBeInTheDocument();
+      const headwordSpan = screen.getByText("Halcyon");
+      expect(headwordSpan).toHaveClass("font-serif", "text-[20px]");
+      expect(screen.getByText("a.")).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "Pertaining to the kingfisher; calm, peaceful, and undisturbed.",
+        ),
+      ).toBeInTheDocument();
+
+      await user.keyboard("{Enter}");
+
+      expect(useUiStore.getState().dictionaryDialog).toEqual({
+        word: "Halcyon",
+      });
+      expect(useUiStore.getState().isSearchOpen).toBe(false);
+    },
+  );
+
+  it("keeps a selectable fallback lookup row while fetching or when 0 results return", async () => {
+    useDictionarySearchMock.mockReturnValue({
+      data: { items: [], mode: "headword", total: 0 },
+      isFetching: true,
+      isError: false,
+      error: null,
+    });
+
+    const user = userEvent.setup();
+    render(<CommandPalette />);
+    const input = screen.getByRole("textbox", { name: "Command query" });
+
+    fireEvent.change(input, { target: { value: "dict:apricity" } });
+    expect(
+      screen.getByRole("button", { name: /Look up “apricity” in Dictionary/ }),
+    ).toBeInTheDocument();
+
+    await user.click(input);
+    await user.keyboard("{Enter}");
+
+    expect(useUiStore.getState().dictionaryDialog).toEqual({
+      word: "apricity",
+    });
+    expect(useUiStore.getState().isSearchOpen).toBe(false);
+  });
+
+  it("does not flash stale results from an earlier word during the 150ms debounce", async () => {
+    useDictionarySearchMock.mockImplementation(
+      (q: string, _mode, _limit, enabled) => ({
+        data:
+          enabled && q === "halcyon"
+            ? {
+                items: [
+                  {
+                    id: 42,
+                    headword: "Halcyon",
+                    normalized: "halcyon",
+                    part_of_speech: "a.",
+                    lead_definition: "Calm and peaceful.",
+                    sort_key: "halcyon",
+                  },
+                ],
+                mode: "headword",
+                total: 1,
+              }
+            : { items: [], mode: "headword", total: 0 },
+        isFetching: false,
+        isError: false,
+        error: null,
+      }),
+    );
+
+    const user = userEvent.setup();
+    render(<CommandPalette />);
+    const input = screen.getByRole("textbox", { name: "Command query" });
+
+    await user.type(input, "dict:halcyon");
+    expect(await screen.findByText("Halcyon")).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: "dict:apricity" } });
+    expect(screen.queryByText("Halcyon")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Look up “apricity” in Dictionary/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("renders an install row when dictionary status is not_installed", async () => {
+    useDictionaryStatusMock.mockReturnValue({
+      data: {
+        state: "not_installed",
+        needs_rebuild: false,
+      },
+    });
+
+    const user = userEvent.setup();
+    render(<CommandPalette />);
+    const input = screen.getByRole("textbox", { name: "Command query" });
+
+    await user.type(input, "dict:halcyon");
+
+    const installRow = screen.getByRole("button", {
+      name: /Install Webster's 1913 dictionary…/,
+    });
+    expect(installRow).toBeInTheDocument();
+    await user.click(installRow);
+
+    expect(useUiStore.getState().dictionaryDialog).toEqual({});
+    expect(useUiStore.getState().isSearchOpen).toBe(false);
+  });
+
+  it("renders an installing status row when dictionary status is installing", async () => {
+    useDictionaryStatusMock.mockReturnValue({
+      data: {
+        state: "installing",
+        needs_rebuild: false,
+      },
+    });
+
+    const user = userEvent.setup();
+    render(<CommandPalette />);
+    const input = screen.getByRole("textbox", { name: "Command query" });
+
+    await user.type(input, "dict:halcyon");
+
+    const row = screen.getByRole("button", {
+      name: /Installing Webster's 1913 dictionary…/,
+    });
+    expect(row).toBeInTheDocument();
+    await user.click(row);
+
+    expect(useUiStore.getState().dictionaryDialog).toEqual({});
+    expect(useUiStore.getState().isSearchOpen).toBe(false);
+  });
+
+  it("renders a browse hint when dict: has an empty term and opens Dictionary on Enter", async () => {
+    const user = userEvent.setup();
+    render(<CommandPalette />);
+    const input = screen.getByRole("textbox", { name: "Command query" });
+
+    await user.type(input, "dict:{Enter}");
+
+    expect(useUiStore.getState().dictionaryDialog).toEqual({});
+    expect(useUiStore.getState().isSearchOpen).toBe(false);
   });
 });
