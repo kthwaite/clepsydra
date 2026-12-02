@@ -1,6 +1,26 @@
 import { useMemo } from "react";
 import { daystampLabel, formatDotDate } from "#/components/codex/atrium-data";
-import { dayOfYear, isLeapYear } from "#/lib/time";
+import { isoWeek } from "#/lib/calendar/dates";
+import { dayOfYear, isLeapYear, localDateKey } from "#/lib/time";
+
+/** Whole-percent elapsed progress (0–99) through the local Mon 00:00 → Mon 00:00 week. */
+export function weekProgress(now: Date): number {
+  const mondayOffset = (now.getDay() + 6) % 7;
+  const start = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - mondayOffset,
+  ).getTime();
+  const end = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - mondayOffset + 7,
+  ).getTime();
+  const span = end - start;
+  if (span <= 0) return 0;
+  const pct = Math.floor(((now.getTime() - start) * 100) / span);
+  return Math.min(99, Math.max(0, pct));
+}
 
 export function useAtriumCalendar(now: Date) {
   const year = now.getFullYear();
@@ -21,7 +41,7 @@ export function useAtriumCalendar(now: Date) {
       doy,
       todayLabel: daystampLabel(day),
       utcDate,
-      week: Math.ceil(doy / 7),
+      week: isoWeek(localDateKey(day)).week,
       yearDays: isLeapYear(year) ? 366 : 365,
     };
   }, [date, dayKey, month, utcDay, utcMonth, utcYear, year]);

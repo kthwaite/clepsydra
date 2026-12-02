@@ -161,7 +161,16 @@ describe("MobileToday", () => {
 
   it("greets with the date and an accented last word", () => {
     render(<MobileToday />);
-    expect(screen.getByText("Friday 25 September · Week 39")).toBeVisible();
+    expect(screen.getByText("Friday 25 September")).toBeVisible();
+    expect(screen.getByText("Week 39")).toBeVisible();
+    const weekBar = screen.getByRole("progressbar", {
+      name: "Week 39 progress",
+    });
+    expect(weekBar).toHaveAttribute("aria-valuemin", "0");
+    expect(weekBar).toHaveAttribute("aria-valuemax", "100");
+    expect(weekBar).toHaveAttribute("aria-valuenow", "62");
+    expect(weekBar.firstElementChild).toHaveStyle({ width: "62%" });
+    expect(screen.getByText("62%")).toBeVisible();
     const h1 = screen.getByRole("heading", { level: 1 });
     expect(h1).toHaveTextContent("Good morning.");
     expect(within(h1).getByText("morning.").tagName).toBe("EM");

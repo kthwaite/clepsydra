@@ -2,8 +2,12 @@ import { useNavigate } from "@tanstack/react-router";
 import { useJournalToday } from "#/api/journal";
 import { useAgenda } from "#/api/tasks";
 import { greeting } from "#/components/codex/atrium-data";
-import { useAtriumCalendar } from "#/components/codex/atrium-time";
+import {
+  useAtriumCalendar,
+  weekProgress,
+} from "#/components/codex/atrium-time";
 import { useReadingRows } from "#/components/codex/ReadingContinues";
+import { WeekProgress } from "#/components/codex/WeekProgress";
 import { MobileWordOfTheDay } from "#/components/dictionary/WordOfTheDayPanel";
 import {
   AgendaRow,
@@ -50,6 +54,7 @@ export function MobileToday() {
   const now = useClock();
   const today = localDateKey(now);
   const calendar = useAtriumCalendar(now);
+  const currentWeekProgress = weekProgress(now);
   const openInscribe = useUiStore((s) => s.openInscribe);
   const openJournal = useOpenTodayJournal();
   const openTab = useOpenTab();
@@ -68,8 +73,10 @@ export function MobileToday() {
   return (
     <div className="flex flex-col gap-8 px-5 pt-5 pb-10">
       <div>
-        <div className="text-[13px] text-mute">
-          {`${longDate} · Week ${calendar.week}`}
+        <div className="flex flex-wrap items-center gap-2 text-[13px] text-mute">
+          <span>{longDate}</span>
+          <span aria-hidden>·</span>
+          <WeekProgress week={calendar.week} progress={currentWeekProgress} />
         </div>
         <div className="mt-2">
           <Greeting text={greeting(now)} />

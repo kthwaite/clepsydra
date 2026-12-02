@@ -407,6 +407,14 @@ describe("Atrium composition", () => {
     const daystart = closestSection(screen.getByText(/^Week \d+$/));
     expect(daystart).toHaveTextContent("Sunday 9 August 2026");
     expect(daystart).toHaveTextContent("Week 32");
+    const weekBar = within(daystart).getByRole("progressbar", {
+      name: "Week 32 progress",
+    });
+    expect(weekBar).toHaveAttribute("aria-valuemin", "0");
+    expect(weekBar).toHaveAttribute("aria-valuemax", "100");
+    expect(weekBar).toHaveAttribute("aria-valuenow", "92");
+    expect(weekBar.firstElementChild).toHaveStyle({ width: "92%" });
+    expect(within(daystart).getByText("92%")).toHaveClass("tabular-nums");
     expect(daystart).toHaveTextContent("Day 221 of 365");
     expect(daystart).toHaveTextContent("12:00 local");
     expect(daystart).not.toHaveTextContent(/\bJD\s/);

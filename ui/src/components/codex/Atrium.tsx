@@ -26,7 +26,7 @@ import {
   greeting,
   sortRecents,
 } from "./atrium-data";
-import { useAtriumCalendar } from "./atrium-time";
+import { useAtriumCalendar, weekProgress } from "./atrium-time";
 import { FeedRiverPanel } from "./FeedRiverPanel";
 import { MoonDialog } from "./moon/MoonDialog";
 import { ReadingContinuesPanel } from "./ReadingContinues";
@@ -34,6 +34,7 @@ import { Section } from "./Section";
 import { SkyCard } from "./SkyCard";
 import { deriveSky, hasCoords } from "./sky";
 import { Tick } from "./Tick";
+import { WeekProgress } from "./WeekProgress";
 
 export function Atrium() {
   const features = useFeatureFlags();
@@ -88,6 +89,7 @@ export function Atrium() {
   }, [recentTab, openHistory, byPath, items]);
 
   const calendar = useAtriumCalendar(now);
+  const currentWeekProgress = weekProgress(now);
   const clock = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
   const journalSub = journalToday?.meta.id
     ? `${journalToday.meta.id} · Journal · ${calendar.dotDate}`
@@ -121,7 +123,7 @@ export function Atrium() {
             <Tick variant="pulse" />
             <span className="text-ink">{longDate}</span>
             <span aria-hidden>·</span>
-            <span>Week {calendar.week}</span>
+            <WeekProgress week={calendar.week} progress={currentWeekProgress} />
             <span aria-hidden>·</span>
             <span>
               Day {calendar.doy} of {calendar.yearDays}
