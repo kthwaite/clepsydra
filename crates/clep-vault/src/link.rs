@@ -137,13 +137,16 @@ fn block_ref_regex() -> &'static Regex {
     RE.get_or_init(|| Regex::new(r"\(\(([A-Za-z0-9]{10,12})\)\)").unwrap())
 }
 
-/// Returns `true` if `url` points outside the vault (http, https, mailto, or
-/// fragment-only anchors).
+/// Returns `true` if `url` points outside the vault (http, https, mailto,
+/// fragment-only anchors, or local `dict:` dictionary links).
 fn is_external(url: &str) -> bool {
     url.starts_with("http://")
         || url.starts_with("https://")
         || url.starts_with("mailto:")
         || url.starts_with('#')
+        || url
+            .get(..5)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("dict:"))
 }
 
 /// Parser options for the link scanners (`extract_links` and the rewriter).
@@ -301,4 +304,20 @@ pub fn extract_property_refs(field_name: &str, values: &[String]) -> Vec<Link> {
             }
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extract_links_ignores_dict_scheme_case_insensitively() {
+        let body = "See [petrichor](dict:petrichor), [stone](DICT:lapis%20lazuli), [mixed](DiCt:liminal), [utf8](ééé.md), and [real note](notes/other.md).";
+        let links = extract_links(body);
+        assert_eq!(links.len(), 2);
+        assert_eq!(links[0].target_raw, "ééé.md");
+        assert_eq!(links[0].kind, LinkKind::Markdown);
+        assert_eq!(links[1].target_raw, "notes/other.md");
+        assert_eq!(links[1].kind, LinkKind::Markdown);
+    }
 }
