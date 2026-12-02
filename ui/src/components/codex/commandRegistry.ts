@@ -19,6 +19,7 @@ export type StaticCommandAction =
   | "inscribe-folio"
   | "open-settings"
   | "open-sky"
+  | "open-dictionary"
   | "toggle-theme"
   | "open-shortcut-help"
   | "run-boot-sequence";
@@ -237,6 +238,11 @@ export const STATIC_COMMANDS: readonly StaticCommandDescriptor[] = [
     id: "app.sky",
     title: "Open Sky",
     action: "open-sky",
+  },
+  {
+    id: "app.dictionary",
+    title: "Open Dictionary",
+    action: "open-dictionary",
   },
   {
     id: "app.themeToggle",

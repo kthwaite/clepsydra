@@ -240,6 +240,23 @@ Capture conversation. Responses: `200` Conversation appended or unchanged; `201`
 ### `GET /api/vault/resolve`
 Resolve URL. Responses: `200` Resolved page path; `400` Unparseable link; `404` No page matches.
 
+## Dictionary
+
+### `GET /api/dictionary/status`
+Get local Webster's 1913 dictionary installation state, metadata, and active install progress with `no-store`. Responses: `200` Dictionary status.
+### `POST /api/dictionary/install`
+Start or return the local Webster's 1913 dictionary installation (`{ "force"?: bool }`). Rejects cross-site requests and non-JSON bodies. Responses: `200` Already installed and ready; `202` Installation started or in progress; `403` Cross-site request rejected; `415` Non-JSON body; `500` Installation could not start.
+### `GET /api/dictionary/wotd`
+Get the deterministic Word of the Day for `date` (`YYYY-MM-DD`, defaults to today UTC). Responses: `200` Word of the Day entry; `400` Invalid date format; `503` Dictionary is not installed.
+### `GET /api/dictionary/random`
+Get a freshly sampled entry from the curated Word of the Day pool with `no-store`. Responses: `200` Random dictionary entry; `503` Dictionary is not installed.
+### `GET /api/dictionary/entries/{word}`
+Look up a headword, alias, or inflected word form. Responses: `200` Resolved dictionary entry; `404` Entry not found with suggestions in `detail`; `503` Dictionary is not installed.
+### `GET /api/dictionary/search`
+Search headwords or FTS5 full text (`q`, `mode=headword|fulltext`, `limit`, `offset`). Responses: `200` Ranked search results; `503` Dictionary is not installed.
+### `GET /api/dictionary/browse`
+Browse entries alphabetically by bucket (`letter=A..Z|#`, `after`, `limit`). Responses: `200` Cursor-paginated browse results; `503` Dictionary is not installed.
+
 ## Encryption
 
 ### `GET /api/vault/encryption`

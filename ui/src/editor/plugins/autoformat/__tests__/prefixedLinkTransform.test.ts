@@ -147,6 +147,43 @@ describe("prefixed link text transform", () => {
 
     expectRejectedWithoutMutation(editor);
   });
+
+  it("replaces bare dict:petrichor on Space and retains one trailing space", () => {
+    const editor = editorWith("dict:petrichor");
+
+    expect(tryPrefixedLinkTextTransform(editor, " ")).toBe(true);
+    expect(Node.string(editor.children[0])).toBe("petrichor ");
+    expect(editor.children[0]).toMatchObject({
+      type: "paragraph",
+      children: [
+        { text: "" },
+        {
+          type: "link",
+          url: "dict:petrichor",
+          children: [{ text: "petrichor" }],
+        },
+        { text: " " },
+      ],
+    });
+  });
+
+  it('replaces dict:"lapis lazuli" on closing quote', () => {
+    const editor = editorWith('dict:"lapis lazuli"');
+
+    expect(tryPrefixedLinkTextTransform(editor, '"', true)).toBe(true);
+    expect(editor.children[0]).toMatchObject({
+      type: "paragraph",
+      children: [
+        { text: "" },
+        {
+          type: "link",
+          url: "dict:lapis%20lazuli",
+          children: [{ text: "lapis lazuli" }],
+        },
+        { text: "" },
+      ],
+    });
+  });
 });
 
 describe("prefixed link break transform", () => {
@@ -159,6 +196,29 @@ describe("prefixed link break transform", () => {
     expect(insertBreak).toHaveBeenCalledOnce();
     expect(editor.children).toHaveLength(2);
     expect(Node.string(editor.children[0])).toBe("YouTube: dQw4w9WgXcQ");
+    expect(Node.string(editor.children[1])).toBe("");
+  });
+
+  it("expands bare dict:halcyon on Enter and breaks line", () => {
+    const editor = editorWith("dict:halcyon");
+    const originalInsertBreak = editor.insertBreak.bind(editor);
+    const insertBreak = vi.fn(() => originalInsertBreak());
+
+    expect(tryPrefixedLinkBreakTransform(editor, insertBreak)).toBe(true);
+    expect(insertBreak).toHaveBeenCalledOnce();
+    expect(editor.children).toHaveLength(2);
+    expect(editor.children[0]).toMatchObject({
+      type: "paragraph",
+      children: [
+        { text: "" },
+        {
+          type: "link",
+          url: "dict:halcyon",
+          children: [{ text: "halcyon" }],
+        },
+        { text: "" },
+      ],
+    });
     expect(Node.string(editor.children[1])).toBe("");
   });
 

@@ -74,6 +74,7 @@ impl Modify for SchemaOverrides {
         (name = "Academic", description = "Academic works, annotations and importers"),
         (name = "Archive", description = "Web archives and content-addressed blobs"),
         (name = "External previews", description = "Opt-in disposable external-link previews"),
+        (name = "Dictionary", description = "Local Webster's 1913 dictionary lookup, search, browse, and Word of the Day"),
         (name = "Journal", description = "Daily journal retrieval and capture"),
         (name = "AI Journal", description = "Daily AI-assistant journal retrieval and capture"),
         (name = "Conversations", description = "Atomic AI conversation capture"),
@@ -99,6 +100,14 @@ impl Modify for SchemaOverrides {
         crate::api::external_previews::image,
         // Features
         crate::api::features::get_features,
+        // Dictionary
+        crate::api::dictionary::status,
+        crate::api::dictionary::install,
+        crate::api::dictionary::wotd,
+        crate::api::dictionary::random,
+        crate::api::dictionary::get_entry,
+        crate::api::dictionary::search,
+        crate::api::dictionary::browse,
         // Pages
         crate::api::quires::list_quires,
         crate::api::quires::create_quire,
@@ -563,7 +572,26 @@ impl Modify for SchemaOverrides {
             crate::api::feeds::MarkFeedEntriesReadRequest,
             crate::api::feeds::MarkFeedEntriesReadResponse,
             crate::api::feeds::ImportOpmlRequest,
-            crate::api::feeds::ImportOpmlResponse
+            crate::api::feeds::ImportOpmlResponse,
+            // Dictionary
+            crate::api::dictionary::DictionaryInstallStateDto,
+            crate::api::dictionary::DictionaryStatusResponse,
+            crate::api::dictionary::InstallDictionaryRequest,
+            crate::api::dictionary::ParsedQuoteDto,
+            crate::api::dictionary::ParsedSubSenseDto,
+            crate::api::dictionary::ParsedSenseDto,
+            crate::api::dictionary::ParsedHomographDto,
+            crate::api::dictionary::DictionaryEntryDto,
+            crate::api::dictionary::DictionaryEntrySummaryDto,
+            crate::api::dictionary::MatchKindDto,
+            crate::api::dictionary::LookupResponse,
+            crate::api::dictionary::WotdBandDto,
+            crate::api::dictionary::WotdResponse,
+            crate::api::dictionary::RandomWordResponse,
+            crate::api::dictionary::SearchModeDto,
+            crate::api::dictionary::SearchResponse,
+            crate::api::dictionary::LetterCountDto,
+            crate::api::dictionary::BrowseResponse
         )
     )
 )]
@@ -1267,6 +1295,74 @@ mod tests {
             assert_eq!(
                 counts_schema["properties"][field]["format"], "int64",
                 "feed count {field} should retain the backend u64 width"
+            );
+        }
+    }
+
+    #[test]
+    fn dictionary_paths_and_schemas_are_registered() {
+        let spec = ApiDoc::openapi();
+        let json = serde_json::to_value(&spec).unwrap();
+        for path in [
+            "/api/dictionary/status",
+            "/api/dictionary/install",
+            "/api/dictionary/wotd",
+            "/api/dictionary/random",
+            "/api/dictionary/entries/{word}",
+            "/api/dictionary/search",
+            "/api/dictionary/browse",
+        ] {
+            assert!(
+                json["paths"].get(path).is_some(),
+                "OpenAPI paths should include {path}"
+            );
+        }
+        let mut all_operation_ids = std::collections::HashMap::<String, usize>::new();
+        for item in json["paths"].as_object().unwrap().values() {
+            for op in item.as_object().unwrap().values() {
+                if let Some(id) = op.get("operationId").and_then(|v| v.as_str()) {
+                    *all_operation_ids.entry(id.to_owned()).or_default() += 1;
+                }
+            }
+        }
+        for op_id in [
+            "dictionary_status",
+            "dictionary_install",
+            "dictionary_wotd",
+            "dictionary_random",
+            "dictionary_get_entry",
+            "dictionary_search",
+            "dictionary_browse",
+        ] {
+            assert_eq!(
+                all_operation_ids.get(op_id).copied(),
+                Some(1),
+                "OpenAPI operationId {op_id} must exist exactly once"
+            );
+        }
+        for schema in [
+            "DictionaryInstallStateDto",
+            "DictionaryStatusResponse",
+            "InstallDictionaryRequest",
+            "ParsedQuoteDto",
+            "ParsedSubSenseDto",
+            "ParsedSenseDto",
+            "ParsedHomographDto",
+            "DictionaryEntryDto",
+            "DictionaryEntrySummaryDto",
+            "MatchKindDto",
+            "LookupResponse",
+            "WotdBandDto",
+            "WotdResponse",
+            "RandomWordResponse",
+            "SearchModeDto",
+            "SearchResponse",
+            "LetterCountDto",
+            "BrowseResponse",
+        ] {
+            assert!(
+                json["components"]["schemas"].get(schema).is_some(),
+                "OpenAPI schemas should include {schema}"
             );
         }
     }

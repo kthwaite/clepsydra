@@ -12,6 +12,11 @@ export type SavedQuireDialogRequest =
   | { kind: "picker" }
   | { kind: "save" | "update"; quireId: string };
 
+export type DictionaryDialogRequest = {
+  word?: string;
+  query?: string;
+};
+
 interface UiState {
   isSettingsOpen: boolean;
   activeSettingsSection: SettingsSection;
@@ -28,6 +33,9 @@ interface UiState {
   savedQuireDialog: SavedQuireDialogRequest | null;
   openSavedQuires: (request: SavedQuireDialogRequest) => void;
   closeSavedQuires: () => void;
+  dictionaryDialog: DictionaryDialogRequest | null;
+  openDictionary: (request?: DictionaryDialogRequest) => void;
+  closeDictionary: () => void;
   setTabGridOpen: (open: boolean) => void;
   setContentsOpen: (open: boolean) => void;
   toggleContents: () => void;
@@ -70,6 +78,9 @@ export const useUiStore = create<UiState>((set) => ({
   savedQuireDialog: null,
   openSavedQuires: (request) => set({ savedQuireDialog: request }),
   closeSavedQuires: () => set({ savedQuireDialog: null }),
+  dictionaryDialog: null,
+  openDictionary: (request = {}) => set({ dictionaryDialog: request }),
+  closeDictionary: () => set({ dictionaryDialog: null }),
   setTabGridOpen: (open) => set({ isTabGridOpen: open }),
   setContentsOpen: (open) => set({ isContentsOpen: open }),
   toggleContents: () =>

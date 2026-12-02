@@ -15,6 +15,7 @@ const atriumMocks = vi.hoisted(() => ({
   openSearch: vi.fn(),
   openInscribe: vi.fn(),
   openLocation: vi.fn(),
+  openDictionary: vi.fn(),
   openTab: vi.fn(),
   openTodayJournal: vi.fn(),
   openTodayAiJournal: vi.fn(),
@@ -25,6 +26,44 @@ const atriumMocks = vi.hoisted(() => ({
   workspaceState: {
     openHistory: [] as Array<{ path: string; openedAt: number }>,
   },
+  dictionaryStatus: {
+    state: "ready" as const,
+    needs_rebuild: false,
+    word_count: 160_000,
+  },
+  wotdDateCalls: [] as Array<string | undefined>,
+  wotdEntry: {
+    id: 1,
+    headword: "Halcyon",
+    normalized: "halcyon",
+    sort_key: "halcyon",
+    pronunciation: "Hal*cy*on",
+    part_of_speech: "a.",
+    lead_definition: "Calm; quiet; peaceful; undisturbed; happy.",
+    raw_text: "Calm; quiet; peaceful; undisturbed; happy.",
+    homographs: [
+      {
+        headword: "Halcyon",
+        pronunciation: "Hal*cy*on",
+        part_of_speech: "a.",
+        etymology: "L. halcyon, Gr. halkyon.",
+        senses: [
+          {
+            number: "1",
+            labels: ["Poet."],
+            definition: "Calm; quiet; peaceful; undisturbed; happy.",
+            sub_senses: [],
+            quotes: [],
+          },
+        ],
+        synonyms: [],
+        synonym_note: null,
+        cross_references: [],
+      },
+    ],
+  },
+  installDictionary: vi.fn(),
+  fetchRandomWord: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -56,6 +95,38 @@ vi.mock("#/api/location", () => ({
   useLocation: () => ({ data: undefined }),
 }));
 
+vi.mock("#/api/dictionary", () => ({
+  DictionaryNotInstalledError: class DictionaryNotInstalledError extends Error {},
+  useDictionaryStatus: () => ({
+    data: atriumMocks.dictionaryStatus,
+    isPending: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+  useInstallDictionary: () => ({
+    mutate: atriumMocks.installDictionary,
+    isPending: false,
+    isError: false,
+    error: null,
+  }),
+  useWordOfTheDay: (date?: string) => {
+    atriumMocks.wotdDateCalls.push(date);
+    return {
+      data: {
+        date: date ?? "2026-08-09",
+        band: "mid_tail" as const,
+        entry: atriumMocks.wotdEntry,
+      },
+      isPending: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    };
+  },
+  fetchRandomWord: atriumMocks.fetchRandomWord,
+}));
+
 vi.mock("#/hooks/useClock", () => ({
   useClock: () => new Date(2026, 7, 9, 12),
 }));
@@ -78,12 +149,14 @@ vi.mock("#/store/ui", () => ({
       openSearch: typeof atriumMocks.openSearch;
       openInscribe: typeof atriumMocks.openInscribe;
       openLocation: typeof atriumMocks.openLocation;
+      openDictionary: typeof atriumMocks.openDictionary;
     }) => unknown,
   ) =>
     selector({
       openSearch: atriumMocks.openSearch,
       openInscribe: atriumMocks.openInscribe,
       openLocation: atriumMocks.openLocation,
+      openDictionary: atriumMocks.openDictionary,
     }),
 }));
 
@@ -166,6 +239,7 @@ beforeEach(() => {
   atriumMocks.bcl = undefined;
   atriumMocks.readingContinues = false;
   atriumMocks.featureFlags = { academic: true, feeds: true };
+  atriumMocks.wotdDateCalls = [];
 });
 
 describe("Atrium composition", () => {
@@ -183,6 +257,9 @@ describe("Atrium composition", () => {
     const recents = closestSection(screen.getByText(/^\d+ of [\d,]+$/));
     const agenda = screen.getByRole("region", { name: "Outstanding agenda" });
     const feed = screen.getByRole("region", { name: "Feed river panel" });
+    const wotd = closestSection(
+      screen.getByRole("heading", { name: "Word of the Day" }),
+    );
     const bcl = closestSection(screen.getByText("Brimley-Cocoon Line"));
     const sky = screen.getByRole("region", { name: "Sky" });
     const activity = closestSection(
@@ -195,7 +272,8 @@ describe("Atrium composition", () => {
     expectBefore(daystart, recents);
     expectBefore(recents, agenda);
     expectBefore(agenda, feed);
-    expectBefore(feed, bcl);
+    expectBefore(feed, wotd);
+    expectBefore(wotd, bcl);
     expectBefore(bcl, sky);
     expectBefore(sky, activity);
     expectBefore(activity, reading);
@@ -204,6 +282,7 @@ describe("Atrium composition", () => {
     expect(recents).toHaveClass("col-span-12", "lg:col-span-7");
     expect(agenda).toHaveClass("col-span-12", "lg:col-span-5");
     expect(feed).toHaveClass("col-span-12");
+    expect(wotd).toHaveClass("col-span-12");
     expect(bcl).toHaveClass("col-span-12", "lg:col-span-7");
     expect(sky).toHaveClass("col-span-12", "lg:col-span-5");
     expect(activity).toHaveClass("col-span-12");
@@ -217,6 +296,25 @@ describe("Atrium composition", () => {
       "grid",
       "grid-cols-12",
     );
+  });
+
+  it("places Word of the Day after Feeds and before Sky using the local date key", async () => {
+    const user = userEvent.setup();
+    render(<Atrium />);
+
+    expect(atriumMocks.wotdDateCalls).toContain("2026-08-09");
+    const feed = screen.getByRole("region", { name: "Feed river panel" });
+    const wotd = closestSection(
+      screen.getByRole("heading", { name: "Word of the Day" }),
+    );
+    const sky = screen.getByRole("region", { name: "Sky" });
+    expectBefore(feed, wotd);
+    expectBefore(wotd, sky);
+
+    await user.click(within(wotd).getByRole("button", { name: "Halcyon" }));
+    expect(atriumMocks.openDictionary).toHaveBeenCalledWith({
+      word: "Halcyon",
+    });
   });
 
   it("omits the feed panel without mounting its feed hook when feeds are disabled", () => {

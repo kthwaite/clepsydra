@@ -46,6 +46,50 @@ pub struct Settings {
     pub feeds: FeedsSettings,
     #[serde(default)]
     pub external_previews: ExternalPreviewsSettings,
+    #[serde(default)]
+    pub dictionary: DictionarySettings,
+}
+
+/// Default on-disk path for the local Webster's 1913 SQLite database:
+/// `<app_data_dir>/clepsydra/dictionary/websters1913.db`.
+pub fn default_dictionary_db_path() -> Option<PathBuf> {
+    dirs::data_dir().map(|d| d.join("clepsydra/dictionary/websters1913.db"))
+}
+
+fn expand_tilde_path(raw: &Path) -> PathBuf {
+    let s = raw.to_string_lossy();
+    expand_tilde(&s).unwrap_or_else(|| raw.to_path_buf())
+}
+
+/// Settings for the local Webster's 1913 dictionary subsystem (`[dictionary]`).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct DictionarySettings {
+    /// Override path for the local SQLite dictionary index.
+    pub db_path: Option<PathBuf>,
+    /// Optional local StarDict directory or archive (.tar.gz / .zip) for offline install.
+    pub source_path: Option<PathBuf>,
+    /// Optional archive URL override for downloading StarDict files.
+    pub source_url: Option<String>,
+    /// Optional deterministic seed override for Word-of-the-Day band shuffling.
+    pub wotd_seed: Option<u64>,
+}
+
+impl DictionarySettings {
+    /// Resolve the SQLite index path, expanding any leading `~`.
+    pub fn resolved_db_path(&self) -> Result<PathBuf, String> {
+        if let Some(raw) = &self.db_path {
+            Ok(expand_tilde_path(raw))
+        } else {
+            default_dictionary_db_path()
+                .ok_or_else(|| "could not determine application data directory".to_string())
+        }
+    }
+
+    /// Resolve `source_path`, expanding any leading `~`.
+    pub fn resolved_source_path(&self) -> Option<PathBuf> {
+        self.source_path.as_deref().map(expand_tilde_path)
+    }
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -592,6 +636,7 @@ mod tests {
             features: FeatureFlags::default(),
             feeds: FeedsSettings::default(),
             external_previews: ExternalPreviewsSettings::default(),
+            dictionary: DictionarySettings::default(),
         }
     }
 
@@ -654,5 +699,62 @@ mod tests {
             settings.server.tls.cert_path,
             Some(PathBuf::from("/etc/certs/vault.pem"))
         );
+    }
+
+    #[test]
+    fn dictionary_settings_default_and_parse_toml() {
+        let parsed: DictionarySettings = toml::from_str(
+            r#"
+        db_path = "~/custom/web1913.db"
+        source_path = "/tmp/stardict"
+        source_url = "https://example.test/web1913.tar.gz"
+        wotd_seed = 42
+        "#,
+        )
+        .unwrap();
+        assert_eq!(parsed.source_path, Some(PathBuf::from("/tmp/stardict")));
+        assert_eq!(
+            parsed.source_url.as_deref(),
+            Some("https://example.test/web1913.tar.gz")
+        );
+        assert_eq!(parsed.wotd_seed, Some(42));
+        let resolved = parsed.resolved_db_path().unwrap();
+        assert!(resolved.ends_with("custom/web1913.db"));
+        assert!(!resolved.to_string_lossy().starts_with('~'));
+    }
+
+    #[test]
+    fn dictionary_settings_default_db_path_uses_app_data_dir() {
+        let default = DictionarySettings::default();
+        let resolved = default.resolved_db_path().unwrap();
+        assert!(resolved.ends_with("clepsydra/dictionary/websters1913.db"));
+        assert_eq!(default.resolved_source_path(), None);
+    }
+
+    #[serial_test::serial]
+    #[test]
+    fn settings_load_from_reads_dictionary_section_and_defaults() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let cfg = tmp.path().join("config.toml");
+        std::fs::write(&cfg, "").unwrap();
+
+        let empty_settings = Settings::load_from(&cfg).unwrap();
+        assert!(empty_settings.dictionary.db_path.is_none());
+        assert!(empty_settings.dictionary.source_path.is_none());
+        assert!(empty_settings.dictionary.source_url.is_none());
+        assert!(empty_settings.dictionary.wotd_seed.is_none());
+
+        std::fs::write(
+            &cfg,
+            "[dictionary]\nsource_path = \"~/stardict-src\"\nwotd_seed = 7\n",
+        )
+        .unwrap();
+        let populated = Settings::load_from(&cfg).unwrap();
+        let home = dirs::home_dir().expect("home dir must exist for test");
+        assert_eq!(
+            populated.dictionary.resolved_source_path(),
+            Some(home.join("stardict-src"))
+        );
+        assert_eq!(populated.dictionary.wotd_seed, Some(7));
     }
 }

@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useDictionarySearch, useDictionaryStatus } from "#/api/dictionary";
 import { formatApiError, isInvalidSearchQuery } from "#/api/error";
 import { useSearch, useTags } from "#/api/index";
 import { CodexModalShell } from "#/components/codex/CodexModalShell";
@@ -42,14 +43,16 @@ import { useUiStore } from "#/store/ui";
 import { selectActiveTab, useWorkspaceStore } from "#/store/workspace";
 
 type Command = {
-  /** Result group: Commands, Pages or Tags. */
-  kind: "cmd" | "note" | "tag";
-  /** Stable identity (command id, page path, tag). Never shown. */
+  /** Result group: Commands, Pages, Tags or Dictionary. */
+  kind: "cmd" | "note" | "tag" | "dict";
+  /** Stable identity (command id, page path, tag or dictionary entry). Never shown. */
   id: string;
   title: string;
-  /** Right-hand meta: shortcut chord, short page code, or tag count. */
+  /** Render the title in display serif (used for note titles and matched dictionary headwords). */
+  serifTitle?: boolean;
+  /** Right-hand meta: shortcut chord, short page code, tag count or part of speech. */
   hint?: string;
-  /** Optional line beneath the title (a page's search snippet). */
+  /** Optional line beneath the title (a page's search snippet or lead definition). */
   sub?: string;
   action: () => void;
 };
@@ -58,6 +61,7 @@ const GROUP_LABEL: Record<Command["kind"], string> = {
   cmd: "Commands",
   note: "Pages",
   tag: "Tags",
+  dict: "Dictionary",
 };
 
 export function CommandPalette() {
@@ -75,6 +79,7 @@ function CommandPaletteContent() {
   const openBookImport = useUiStore((s) => s.openBookImport);
   const openSettings = useUiStore((s) => s.openSettings);
   const openSky = useUiStore((s) => s.openSky);
+  const openDictionary = useUiStore((s) => s.openDictionary);
   const openShortcutHelp = useUiStore((s) => s.openShortcutHelp);
   const runBoot = useUiStore((s) => s.runBoot);
   const navigate = useNavigate();
@@ -105,22 +110,48 @@ function CommandPaletteContent() {
     setSel(i);
   };
 
-  const debouncedQ = useDebounce(open ? q : "", 200);
+  const dictMatch = /^(?:dict:|define\s+)(.*)$/i.exec(q.trimStart());
+  const isDictMode = dictMatch !== null;
+  const dictTerm = dictMatch ? dictMatch[1].trim() : "";
+
+  const debouncedQ = useDebounce(open && !isDictMode ? q : "", 200);
   const {
     data: searchResults,
     error: searchError,
     isError: searchIsError,
     isFetching: searchIsFetching,
     refetch: retrySearch,
-  } = useSearch(open && debouncedQ.length > 0 ? debouncedQ : "", 12);
+  } = useSearch(
+    open && !isDictMode && debouncedQ.length > 0 ? debouncedQ : "",
+    12,
+  );
   const { data: tags } = useTags(open);
-  const searchIsCurrent = q === debouncedQ;
+  const searchIsCurrent = !isDictMode && q === debouncedQ;
   const currentSearchResults = searchIsCurrent ? searchResults : undefined;
   const showSearchLoading =
-    q.length > 0 && (!searchIsCurrent || searchIsFetching);
-  const showSearchError = searchIsCurrent && searchIsError;
+    !isDictMode && q.length > 0 && (!searchIsCurrent || searchIsFetching);
+  const showSearchError = !isDictMode && searchIsCurrent && searchIsError;
   const searchSyntaxError =
     showSearchError && isInvalidSearchQuery(searchError);
+
+  const { data: dictStatus } = useDictionaryStatus();
+  const dictReady = dictStatus?.state === "ready";
+  const debouncedDictTerm = useDebounce(
+    open && isDictMode && dictReady ? dictTerm : "",
+    150,
+  );
+  const dictSearchEnabled =
+    open && isDictMode && dictReady && debouncedDictTerm.length > 0;
+  const { data: dictSearchResponse } = useDictionarySearch(
+    debouncedDictTerm,
+    "headword",
+    10,
+    dictSearchEnabled,
+  );
+  const dictSearchIsCurrent = dictTerm === debouncedDictTerm;
+  const dictSearchItems = dictSearchIsCurrent
+    ? (dictSearchResponse?.items ?? [])
+    : [];
 
   useEffect(() => {
     if (open) {
@@ -240,6 +271,9 @@ function CommandPaletteContent() {
             case "open-sky":
               openSky();
               return;
+            case "open-dictionary":
+              openDictionary();
+              return;
             case "toggle-theme":
               toggleTheme();
               return;
@@ -268,6 +302,7 @@ function CommandPaletteContent() {
       openBookImport,
       openSettings,
       openSky,
+      openDictionary,
       openShortcutHelp,
       runBoot,
     ],
@@ -334,7 +369,78 @@ function CommandPaletteContent() {
     }));
   }, [activeTab, quireMap]);
 
+  const dictCommands = useMemo<Command[]>(() => {
+    if (!isDictMode) return [];
+    const statusState = dictStatus?.state;
+    if (statusState === "not_installed" || statusState === "error") {
+      return [
+        {
+          kind: "dict",
+          id: "dict.install",
+          title: "Install Webster's 1913 dictionary…",
+          action: () => openDictionary(),
+        },
+      ];
+    }
+    if (statusState === "installing") {
+      return [
+        {
+          kind: "dict",
+          id: "dict.installing",
+          title: "Installing Webster's 1913 dictionary…",
+          action: () => openDictionary(),
+        },
+      ];
+    }
+    if (dictTerm === "") {
+      return [
+        {
+          kind: "dict",
+          id: "dict.browse",
+          title:
+            "Type a word to look up in Webster's 1913 (or press Enter to browse)",
+          action: () => openDictionary(),
+        },
+      ];
+    }
+
+    const items: Command[] = dictSearchItems.map((entry) => ({
+      kind: "dict",
+      id: `dict.${entry.id}`,
+      title: entry.headword,
+      serifTitle: true,
+      hint: entry.part_of_speech ?? undefined,
+      sub: entry.lead_definition,
+      action: () => openDictionary({ word: entry.headword }),
+    }));
+
+    const termLower = dictTerm.toLowerCase();
+    const first = dictSearchItems[0];
+    const hasExactTopMatch =
+      first !== undefined &&
+      (first.headword.toLowerCase() === termLower ||
+        first.normalized.toLowerCase() === termLower);
+
+    if (!hasExactTopMatch) {
+      items.push({
+        kind: "dict",
+        id: `dict.lookup.${termLower}`,
+        title: `Look up “${dictTerm}” in Dictionary`,
+        action: () => openDictionary({ word: dictTerm }),
+      });
+    }
+
+    return items;
+  }, [
+    isDictMode,
+    dictStatus?.state,
+    dictTerm,
+    dictSearchItems,
+    openDictionary,
+  ]);
+
   const filtered = useMemo<Command[]>(() => {
+    if (isDictMode) return dictCommands;
     if (!q) return [...verbCommands, ...tagCommands].slice(0, 10);
     const ql = q.toLowerCase();
     const verbsMatch = rankCommands([...verbCommands, ...quireCommands], q);
@@ -343,7 +449,15 @@ function CommandPaletteContent() {
       q,
     );
     return [...verbsMatch, ...noteCommands, ...tagsMatch].slice(0, 14);
-  }, [q, verbCommands, noteCommands, tagCommands, quireCommands]);
+  }, [
+    isDictMode,
+    dictCommands,
+    q,
+    verbCommands,
+    noteCommands,
+    tagCommands,
+    quireCommands,
+  ]);
 
   // Rows are tall and the list scrolls without a visible bar, so keep the
   // keyboard selection in view as it moves.
@@ -497,7 +611,7 @@ function CommandPaletteContent() {
                   <span
                     className={cn(
                       "min-w-0 truncate text-ink",
-                      c.kind === "note"
+                      c.kind === "note" || c.serifTitle
                         ? "font-serif text-[20px] leading-tight"
                         : "text-[15.5px]",
                     )}
@@ -511,7 +625,7 @@ function CommandPaletteContent() {
                     </span>
                   )}
                 </span>
-                {c.kind === "note" && c.sub && (
+                {(c.kind === "note" || c.serifTitle) && c.sub && (
                   <span className="mt-0.5 w-full truncate text-[13.5px] text-mute">
                     {c.sub}
                   </span>

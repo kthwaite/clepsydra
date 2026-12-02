@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PreviewContext } from "#/components/codex/PreviewContext";
 import { PreviewMarkdown } from "#/components/codex/PreviewMarkdown";
 import { usePreviewStore } from "#/store/preview";
+import { useUiStore } from "#/store/ui";
 
 vi.mock("#/hooks/useOpenTab", () => ({ useOpenTab: () => vi.fn() }));
 vi.mock("#/api/attachments", async (importOriginal) => ({
@@ -11,6 +12,14 @@ vi.mock("#/api/attachments", async (importOriginal) => ({
     data: [{ vault_path: "media/report.pdf", path: "report.pdf" }],
   }),
 }));
+
+beforeEach(() => {
+  useUiStore.setState({ dictionaryDialog: null });
+});
+
+afterEach(() => {
+  useUiStore.setState({ dictionaryDialog: null });
+});
 
 describe("PreviewMarkdown", () => {
   it("follows a relative note link from its containing page without opening a browser tab", () => {
@@ -195,5 +204,29 @@ w = z^2
     expect(container).toHaveTextContent(rawHtml);
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
+  });
+
+  it("marks dict: links as dictionary in inert previews and renders interactive DictLink inside a preview window", () => {
+    const inert = render(
+      <PreviewMarkdown content="See [winter sun](dict:apricity)." />,
+    );
+    const inertSpan = screen.getByText("winter sun");
+    expect(inertSpan.tagName).toBe("SPAN");
+    expect(inertSpan).toHaveAttribute("data-link-resource", "dictionary");
+    expect(screen.queryByRole("link", { name: "winter sun" })).toBeNull();
+    inert.unmount();
+
+    render(
+      <PreviewContext value="parent">
+        <PreviewMarkdown content="See [winter sun](dict:apricity)." />
+      </PreviewContext>,
+    );
+    const link = screen.getByRole("link", { name: "winter sun" });
+    expect(link).toHaveAttribute("href", "dict:apricity");
+    expect(link).toHaveAttribute("data-link-resource", "dictionary");
+    fireEvent.click(link);
+    expect(useUiStore.getState().dictionaryDialog).toEqual({
+      word: "apricity",
+    });
   });
 });

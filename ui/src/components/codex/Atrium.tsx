@@ -4,6 +4,7 @@ import { useBcl } from "#/api/bcl";
 import { useContentIndex } from "#/api/index";
 import { useJournalToday } from "#/api/journal";
 import { useLocation } from "#/api/location";
+import { WordOfTheDayPanel } from "#/components/dictionary/WordOfTheDayPanel";
 import { useFeatureFlags } from "#/components/FeatureFlagsProvider";
 import { KindIcon } from "#/components/KindIcon";
 import { useClock } from "#/hooks/useClock";
@@ -13,7 +14,7 @@ import { useOpenTodayJournal } from "#/hooks/useOpenTodayJournal";
 import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 import { resolveKind } from "#/lib/kind";
-import { formatRelativeTime, pad2 } from "#/lib/time";
+import { formatRelativeTime, localDateKey, pad2 } from "#/lib/time";
 import { useUiStore } from "#/store/ui";
 import { useWorkspaceStore } from "#/store/workspace";
 import { ActivityHeatmap } from "./ActivityHeatmap";
@@ -268,6 +269,7 @@ export function Atrium() {
       <AgendaTile className="col-span-12 lg:col-span-5" />
 
       {features.feeds ? <FeedRiverPanel /> : null}
+      <WordOfTheDayPanel date={localDateKey(now)} className="col-span-12" />
       {/* BCL (col-7) + SKY (col-5) */}
       <div className="col-span-12 grid grid-cols-12 gap-3.5">
         {configuredBcl ? (

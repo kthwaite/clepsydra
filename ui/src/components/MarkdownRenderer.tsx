@@ -12,12 +12,14 @@ import { BlockTransclusion } from "#/components/blocks/BlockTransclusion";
 import { CLink } from "#/components/codex/CLink";
 import { ExternalPreviewLink } from "#/components/codex/ExternalPreviewLink";
 import { PreviewRestrictionsContext } from "#/components/codex/PreviewContext";
+import { DictLink } from "#/components/dictionary/DictLink";
 import { MathExpression } from "#/components/MathExpression";
 import { MermaidCodeBlock } from "#/components/MermaidCodeBlock";
 import { RenderedWikilink } from "#/components/RenderedWikilink";
 import { CopyButton } from "#/components/ui/CopyButton";
 import { expandPrefixedUrl } from "#/editor/prefixedExternalLinks";
 import { useOpenTab } from "#/hooks/useOpenTab";
+import { isDictUrl, parseDictUrl } from "#/lib/dictionaryLinks";
 import { classifyLinkResource } from "#/lib/linkResource";
 import {
   BLOCK_REFERENCE_SCHEME,
@@ -100,7 +102,7 @@ const transformMarkdownUrl: UrlTransform = (url, key, node) => {
   if (
     key === "href" &&
     node.tagName === "a" &&
-    url.startsWith(BLOCK_REFERENCE_SCHEME)
+    (url.startsWith(BLOCK_REFERENCE_SCHEME) || isDictUrl(url))
   ) {
     return url;
   }
@@ -261,6 +263,15 @@ function MarkdownBody({
               );
             }
             if (href?.startsWith(BLOCK_REFERENCE_SCHEME)) return children;
+
+            const dictWord = href ? parseDictUrl(href) : null;
+            if (dictWord && href) {
+              return (
+                <DictLink word={dictWord} url={href}>
+                  {children}
+                </DictLink>
+              );
+            }
 
             const resource = href ? classifyLinkResource(href) : null;
             const pageTarget = href ? pagePreviewTarget(href) : null;

@@ -10,10 +10,12 @@ import type { PluggableList } from "unified";
 import { attachmentUrl, useAttachments } from "#/api/attachments";
 import { CLink } from "#/components/codex/CLink";
 import { PreviewContext } from "#/components/codex/PreviewContext";
+import { DictLink } from "#/components/dictionary/DictLink";
 import { MathExpression } from "#/components/MathExpression";
 import { RenderedWikilink } from "#/components/RenderedWikilink";
 import { expandPrefixedUrl } from "#/editor/prefixedExternalLinks";
 import { useOpenTab } from "#/hooks/useOpenTab";
+import { isDictUrl, parseDictUrl } from "#/lib/dictionaryLinks";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 import { classifyLinkResource } from "#/lib/linkResource";
 import { type MathDelimiter, remarkFolioMath } from "#/lib/markdown/folioMath";
@@ -159,6 +161,14 @@ function InteractivePreviewLink({
       </RenderedWikilink>
     );
   }
+  const dictWord = href ? parseDictUrl(href) : null;
+  if (dictWord && href) {
+    return (
+      <DictLink word={dictWord} url={href}>
+        {children}
+      </DictLink>
+    );
+  }
   const target = href ? pagePreviewTarget(href) : null;
   if (target)
     return (
@@ -187,9 +197,11 @@ function PreviewLink(props: ComponentProps<"a"> & ExtraProps) {
   const resource =
     wikilinkTarget(props.node) !== null || props.href?.startsWith("/pages/")
       ? "wikilink"
-      : props.href
-        ? classifyLinkResource(props.href)
-        : null;
+      : props.href && isDictUrl(props.href)
+        ? "dictionary"
+        : props.href
+          ? classifyLinkResource(props.href)
+          : null;
   return (
     <span
       className="text-accent underline decoration-1 underline-offset-2"
@@ -200,9 +212,15 @@ function PreviewLink(props: ComponentProps<"a"> & ExtraProps) {
   );
 }
 
-const transformPreviewUrl: UrlTransform = (url) =>
-  expandPrefixedUrl(url) ??
-  (isCasResource(url) ? resolveResourceUrl(url) : defaultUrlTransform(url));
+const transformPreviewUrl: UrlTransform = (url, key, node) => {
+  if (key === "href" && node.tagName === "a" && isDictUrl(url)) {
+    return url;
+  }
+  return (
+    expandPrefixedUrl(url) ??
+    (isCasResource(url) ? resolveResourceUrl(url) : defaultUrlTransform(url))
+  );
+};
 
 /**
  * Compact Markdown: interactive inside a preview window, inert in tab cards.

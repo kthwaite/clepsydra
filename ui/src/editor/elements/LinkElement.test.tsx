@@ -2,8 +2,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type ReactNode, useState } from "react";
-import { createEditor } from "slate";
-import { type RenderElementProps, Slate, withReact } from "slate-react";
+import { createEditor, type Descendant } from "slate";
+import {
+  Editable,
+  type RenderElementProps,
+  Slate,
+  withReact,
+} from "slate-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchClient } from "#/api/client";
 import { PreviewContext } from "#/components/codex/PreviewContext";
@@ -14,8 +19,10 @@ import {
   InlineSourceEditingProvider,
   useInlineSourceEditingController,
 } from "#/editor/inlineSourceEditing";
+import { withSchema } from "#/editor/schema/withSchema";
 import type { LinkElement as LinkElementType } from "#/editor/types";
 import { usePreviewStore } from "#/store/preview";
+import { useUiStore } from "#/store/ui";
 
 const openTab = vi.hoisted(() => vi.fn());
 
@@ -75,11 +82,13 @@ function renderLink(url: string, parentId?: string) {
 
 beforeEach(() => {
   usePreviewStore.setState({ windows: [], topZ: 200 });
+  useUiStore.setState({ dictionaryDialog: null });
 });
 
 afterEach(() => {
   for (const win of usePreviewStore.getState().windows)
     usePreviewStore.getState().close(win.id);
+  useUiStore.setState({ dictionaryDialog: null });
   vi.restoreAllMocks();
 });
 
@@ -309,4 +318,101 @@ describe("LinkElement previews", () => {
       expect(post).not.toHaveBeenCalled();
     },
   );
+
+  it("renders dict: links via DictLink, preserving caret on editable click and opening modal on read-only click or Edit action", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(fetchClient, "GET").mockResolvedValue({
+      data: {
+        entry: {
+          id: 1,
+          headword: "Halcyon",
+          normalized: "halcyon",
+          sort_key: "halcyon",
+          pronunciation: "Hal*cy*on",
+          part_of_speech: "a.",
+          lead_definition: "Calm; peaceful; undisturbed.",
+          homographs: [],
+          raw_text: "Calm; peaceful; undisturbed.",
+        },
+        matched_via: "exact",
+        related: [],
+      },
+      response: new Response(null, { status: 200 }),
+    });
+
+    function DictLinkHarness({ readOnly }: { readOnly: boolean }) {
+      const [editor] = useState(() => withReact(withSchema(createEditor())));
+      const [queryClient] = useState(
+        () =>
+          new QueryClient({
+            defaultOptions: { queries: { retry: false, gcTime: 0 } },
+          }),
+      );
+      const controller = useInlineSourceEditingController(
+        editor,
+        INLINE_SOURCE_ADAPTERS,
+      );
+      const initialValue: Descendant[] = [
+        {
+          type: "paragraph",
+          children: [
+            { text: "" },
+            {
+              type: "link",
+              url: "dict:halcyon",
+              children: [{ text: "halcyon" }],
+            },
+            { text: "" },
+          ],
+        },
+      ];
+      return (
+        <QueryClientProvider client={queryClient}>
+          <InlineSourceEditingProvider value={controller}>
+            <Slate editor={editor} initialValue={initialValue}>
+              <Editable
+                readOnly={readOnly}
+                renderElement={(elProps) =>
+                  elProps.element.type === "link" ? (
+                    <LinkElement
+                      {...elProps}
+                      element={elProps.element as LinkElementType}
+                    />
+                  ) : (
+                    <p {...elProps.attributes}>{elProps.children}</p>
+                  )
+                }
+              />
+            </Slate>
+          </InlineSourceEditingProvider>
+        </QueryClientProvider>
+      );
+    }
+
+    const editableView = render(<DictLinkHarness readOnly={false} />);
+    const editableLink = screen.getByRole("link", { name: "halcyon" });
+    expect(editableLink).toHaveAttribute("data-link-resource", "dictionary");
+    expect(editableLink).toHaveAttribute("href", "dict:halcyon");
+
+    fireEvent.click(editableLink);
+    expect(useUiStore.getState().dictionaryDialog).toBeNull();
+
+    fireEvent.click(editableLink, { metaKey: true });
+    expect(useUiStore.getState().dictionaryDialog).toEqual({ word: "halcyon" });
+
+    useUiStore.setState({ dictionaryDialog: null });
+    await user.hover(editableLink);
+    await screen.findByRole("dialog");
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByRole("textbox", { name: "Edit link" })).toHaveValue(
+      "[halcyon](dict:halcyon)",
+    );
+
+    editableView.unmount();
+
+    render(<DictLinkHarness readOnly />);
+    const readOnlyLink = screen.getByRole("link", { name: "halcyon" });
+    fireEvent.click(readOnlyLink);
+    expect(useUiStore.getState().dictionaryDialog).toEqual({ word: "halcyon" });
+  });
 });

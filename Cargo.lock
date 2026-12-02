@@ -525,6 +525,7 @@ dependencies = [
  "clep-api",
  "clep-client",
  "clep-config",
+ "clep-dictionary",
  "clep-doctor",
  "clep-frontend-assets",
  "clep-lsp",
@@ -581,6 +582,7 @@ dependencies = [
  "clep-archive",
  "clep-bases",
  "clep-config",
+ "clep-dictionary",
  "clep-doctor",
  "clep-feeds",
  "clep-gitsync",
@@ -709,7 +711,32 @@ dependencies = [
  "serde",
  "serial_test",
  "tempfile",
+ "toml 0.8.23",
  "url",
+]
+
+[[package]]
+name = "clep-dictionary"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "clep-config",
+ "flate2",
+ "parking_lot",
+ "regex",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tar",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "unicode-normalization",
+ "wiremock",
+ "zip 8.6.0",
 ]
 
 [[package]]

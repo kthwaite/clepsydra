@@ -1,8 +1,9 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BlockResponse } from "#/api/blocks";
 import { MarkdownRenderer } from "#/components/MarkdownRenderer";
+import { useUiStore } from "#/store/ui";
 
 const { openTabMock, useBlockMock, lookupMock, resolveMock } = vi.hoisted(
   () => ({
@@ -74,6 +75,11 @@ beforeEach(() => {
   lookupMock.mockReset();
   lookupMock.mockReturnValue(null);
   resolveMock.mockReset();
+  useUiStore.setState({ dictionaryDialog: null });
+});
+
+afterEach(() => {
+  useUiStore.setState({ dictionaryDialog: null });
 });
 
 describe("MarkdownRenderer", () => {
@@ -447,5 +453,30 @@ w = z^2
       "src",
     );
     expect(useBlockMock).not.toHaveBeenCalled();
+  });
+
+  it("renders dict: links without stripping the scheme and opens DictionaryModal on click", async () => {
+    const user = userEvent.setup();
+    render(
+      <MarkdownRenderer
+        pagePath="notes/index.md"
+        content="See [winter sun](dict:apricity), [stone](dict:lapis_lazuli), and ![Bad](dict:apricity)."
+      />,
+    );
+
+    const link = screen.getByRole("link", { name: "winter sun" });
+    expect(link).toHaveAttribute("href", "dict:apricity");
+    expect(link).toHaveAttribute("data-link-resource", "dictionary");
+    expect(screen.getByRole("img", { name: "Bad" })).not.toHaveAttribute("src");
+
+    await user.click(link);
+    expect(useUiStore.getState().dictionaryDialog).toEqual({
+      word: "apricity",
+    });
+
+    await user.click(screen.getByRole("link", { name: "stone" }));
+    expect(useUiStore.getState().dictionaryDialog).toEqual({
+      word: "lapis lazuli",
+    });
   });
 });

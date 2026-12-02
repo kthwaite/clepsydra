@@ -660,6 +660,7 @@ name = "All"
         let rubbish = crate::vault::rubbish::RubbishStore::for_vault(vault.root());
         let state = Arc::new(AppState {
             external_previews: Default::default(),
+            dictionary: Arc::new(clep_dictionary::DictionaryRuntime::uninstalled()),
             started_at: std::time::Instant::now(),
             features: crate::FeatureFlags::default(),
             clock: Arc::new(FixedClock(

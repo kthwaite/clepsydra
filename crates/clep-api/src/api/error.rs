@@ -51,6 +51,15 @@ impl ApiError {
         }
     }
 
+    pub fn not_found_with_detail(msg: impl Into<String>, detail: serde_json::Value) -> Self {
+        Self {
+            status: 404,
+            error: msg.into(),
+            detail: Some(detail),
+            hint: None,
+        }
+    }
+
     pub fn conflict(msg: impl Into<String>) -> Self {
         Self {
             status: 409,
@@ -130,6 +139,18 @@ impl ApiError {
             status: 503,
             error: msg.into(),
             detail: None,
+            hint: None,
+        }
+    }
+
+    pub fn service_unavailable_with_detail(
+        msg: impl Into<String>,
+        detail: serde_json::Value,
+    ) -> Self {
+        Self {
+            status: 503,
+            error: msg.into(),
+            detail: Some(detail),
             hint: None,
         }
     }

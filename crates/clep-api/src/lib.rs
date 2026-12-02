@@ -171,6 +171,7 @@ pub fn build_router(
             "/api/features",
             axum::routing::get(api::features::get_features),
         )
+        .nest("/api/dictionary", api::dictionary::router())
         .nest(
             "/api/vault",
             api::api_router_with_archive_limit(archive_body_limit, archive_view_config, features),
@@ -357,6 +358,7 @@ pub async fn build_app_state_with_settings(
         watcher_paused: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         feed_runtime,
         external_previews: Arc::new(external_previews::PreviewRuntime::default()),
+        dictionary: Arc::new(clep_dictionary::DictionaryRuntime::uninstalled()),
         archive_ingest_lock: tokio::sync::Mutex::new(()),
         archive_view_semaphore: Arc::new(tokio::sync::Semaphore::new(1)),
         archive_resource_semaphore: Arc::new(tokio::sync::Semaphore::new(
@@ -483,9 +485,12 @@ async fn build_server_state(
         &settings.external_previews,
     )
     .await?;
-    Arc::get_mut(&mut state)
-        .expect("startup state is not shared until server construction completes")
-        .external_previews = previews;
+    let state_mut = Arc::get_mut(&mut state)
+        .expect("startup state is not shared until server construction completes");
+    state_mut.external_previews = previews;
+    state_mut.dictionary = Arc::new(clep_dictionary::DictionaryRuntime::open(
+        &settings.dictionary,
+    ));
     Ok((state, settings))
 }
 

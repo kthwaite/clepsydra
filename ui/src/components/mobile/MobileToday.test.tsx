@@ -18,7 +18,45 @@ const m = vi.hoisted(() => ({
   openTab: vi.fn(),
   openJournal: vi.fn(),
   openInscribe: vi.fn(),
+  openDictionary: vi.fn(),
   navigate: vi.fn(),
+  dictionaryStatus: {
+    state: "ready" as const,
+    needs_rebuild: false,
+    word_count: 160_000,
+  },
+  wotdDateCalls: [] as Array<string | undefined>,
+  wotdEntry: {
+    id: 1,
+    headword: "Halcyon",
+    normalized: "halcyon",
+    sort_key: "halcyon",
+    pronunciation: "Hal*cy*on",
+    part_of_speech: "a.",
+    lead_definition: "Calm; quiet; peaceful; undisturbed; happy.",
+    raw_text: "Calm; quiet; peaceful; undisturbed; happy.",
+    homographs: [
+      {
+        headword: "Halcyon",
+        pronunciation: "Hal*cy*on",
+        part_of_speech: "a.",
+        etymology: "L. halcyon, Gr. halkyon.",
+        senses: [
+          {
+            number: "1",
+            labels: ["Poet."],
+            definition: "Calm; quiet; peaceful; undisturbed; happy.",
+            sub_senses: [],
+            quotes: [],
+          },
+        ],
+        synonyms: [],
+        synonym_note: null,
+        cross_references: [],
+      },
+    ],
+  },
+  installDictionary: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => m.navigate }));
@@ -26,6 +64,37 @@ vi.mock("#/api/journal", () => ({ useJournalToday: () => m.journal }));
 vi.mock("#/api/tasks", () => ({
   useAgenda: () => m.agenda,
   useToggleTaskStatus: () => ({ mutate: m.toggle, isPending: false }),
+}));
+vi.mock("#/api/dictionary", () => ({
+  DictionaryNotInstalledError: class DictionaryNotInstalledError extends Error {},
+  useDictionaryStatus: () => ({
+    data: m.dictionaryStatus,
+    isPending: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+  useInstallDictionary: () => ({
+    mutate: m.installDictionary,
+    isPending: false,
+    isError: false,
+    error: null,
+  }),
+  useWordOfTheDay: (date?: string) => {
+    m.wotdDateCalls.push(date);
+    return {
+      data: {
+        date: date ?? "2026-09-25",
+        band: "mid_tail" as const,
+        entry: m.wotdEntry,
+      },
+      isPending: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    };
+  },
+  fetchRandomWord: vi.fn(),
 }));
 vi.mock("#/components/codex/ReadingContinues", () => ({
   useReadingRows: () => m.reading,
@@ -38,8 +107,16 @@ vi.mock("#/hooks/useClock", () => ({
   useClock: () => new Date(2026, 8, 25, 9, 0),
 }));
 vi.mock("#/store/ui", () => ({
-  useUiStore: (sel: (s: { openInscribe: () => void }) => unknown) =>
-    sel({ openInscribe: m.openInscribe }),
+  useUiStore: (
+    sel: (s: {
+      openInscribe: () => void;
+      openDictionary: typeof m.openDictionary;
+    }) => unknown,
+  ) =>
+    sel({
+      openInscribe: m.openInscribe,
+      openDictionary: m.openDictionary,
+    }),
 }));
 
 import { MobileToday } from "#/components/mobile/MobileToday";
@@ -58,6 +135,7 @@ const todo = (content: string, span: number, due?: string) => ({
 describe("MobileToday", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    m.wotdDateCalls = [];
     m.journal = { data: null };
     m.agenda = {
       data: {
@@ -176,5 +254,44 @@ describe("MobileToday", () => {
       "books/de.md",
       "De architectura",
     );
+  });
+
+  it("renders Word of the Day between Due today and Continue reading and opens DictionaryModal on tap", async () => {
+    m.reading = [
+      {
+        id: "1",
+        path: "books/de.md",
+        title: "De architectura",
+        progress: 142,
+        pages: 331,
+      },
+    ];
+
+    render(<MobileToday />);
+
+    expect(m.wotdDateCalls).toContain("2026-09-25");
+    const dueSection = screen
+      .getByRole("heading", { name: "Due today" })
+      .closest("section") as HTMLElement;
+    const wotdSection = screen
+      .getByRole("heading", { name: "Word of the Day" })
+      .closest("section") as HTMLElement;
+    const readingSection = screen
+      .getByRole("heading", { name: "Continue reading" })
+      .closest("section") as HTMLElement;
+
+    expect(
+      dueSection.compareDocumentPosition(wotdSection) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      wotdSection.compareDocumentPosition(readingSection) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    await userEvent.click(
+      within(wotdSection).getByRole("button", { name: /Halcyon/ }),
+    );
+    expect(m.openDictionary).toHaveBeenCalledWith({ word: "Halcyon" });
   });
 });
