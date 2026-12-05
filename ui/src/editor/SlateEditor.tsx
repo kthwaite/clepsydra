@@ -952,7 +952,10 @@ export function SlateEditor({
                     className="min-h-[200px] w-full min-w-0 outline-none"
                     spellCheck
                   />
-                  <SelectionBubbleMenu readOnly={readOnly} pages={pages} />
+                  <SelectionBubbleMenu
+                    readOnly={readOnly}
+                    pages={pagesData?.items}
+                  />
                 </TaskPropertyPopoverProvider>
                 {!readOnly && isVimEnabled && (
                   <VimStatusBar mode={vim.mode} pending={vim.pending} />

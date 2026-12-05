@@ -45,7 +45,11 @@ import {
   Transforms,
 } from "slate";
 import { ReactEditor, useSlate } from "slate-react";
-import type { PageSummary } from "#/api/types";
+import {
+  type LinkMode,
+  type LinkPage,
+  SelectionLinkPicker,
+} from "./SelectionLinkPicker";
 import { IconButton } from "#/components/ui/icon-button";
 import { VesselTooltip } from "#/components/ui/tooltip";
 import { makeLink } from "#/editor/schema/elements/link";
@@ -96,7 +100,6 @@ type BooleanMark = (typeof BOOLEAN_CONTROLS)[number]["mark"];
 type ColourMark = "color" | "backgroundColor";
 type PressedState = boolean | "mixed";
 type OpenPalette = "highlight" | "text" | null;
-type LinkMode = "all" | "wiki" | "person";
 
 interface SelectionInspection {
   textNodes: CustomText[];
@@ -313,27 +316,23 @@ function ColourPanel({
 
 export interface SelectionBubbleMenuProps {
   readOnly: boolean;
-  pages?: Pick<PageSummary, "title" | "canonical_name" | "path" | "kind">[];
+  pages?: LinkPage[];
 }
 
 export function SelectionBubbleMenu({
   readOnly,
-  pages = [],
+  pages,
 }: SelectionBubbleMenuProps) {
   const editor = useSlate();
   const selection = editor.selection;
   const highlightPanelId = useId();
   const textPanelId = useId();
   const linkPanelId = useId();
-  const linkListId = useId();
-  const linkInputRef = useRef<HTMLInputElement>(null);
   const preservedRangeRef = useRef<BaseRange | null>(null);
   const previousSelectionRef = useRef<BaseRange | null>(null);
   const [openPalette, setOpenPalette] = useState<OpenPalette>(null);
   const [linkMode, setLinkMode] = useState<LinkMode | null>(null);
   const linkOpen = linkMode !== null;
-  const [linkQuery, setLinkQuery] = useState("");
-  const [linkIndex, setLinkIndex] = useState(0);
 
   const inspection =
     !readOnly && selection && !Range.isCollapsed(selection)
@@ -363,10 +362,6 @@ export function SelectionBubbleMenu({
     }
     previousSelectionRef.current = selection ? cloneRange(selection) : null;
   }, [selection, visible]);
-
-  useEffect(() => {
-    if (linkMode !== null) linkInputRef.current?.focus();
-  }, [linkMode]);
 
   const reference = useMemo(
     () =>
@@ -463,32 +458,8 @@ export function SelectionBubbleMenu({
           (node.type === "link" || node.type === "wikilink"),
       }).next().done,
   );
-  const query = linkQuery.toLowerCase();
-  const matches = linkOpen
-    ? pages
-        .filter(
-          (page) =>
-            (linkMode !== "person" || page.kind === "PERSON") &&
-            ((page.title ?? page.canonical_name).toLowerCase().includes(query) ||
-              page.canonical_name.toLowerCase().includes(query) ||
-              page.path.toLowerCase().includes(query)),
-        )
-        .slice(0, 8)
-    : [];
-  const url = linkQuery.trim();
-  const externalUrl =
-    linkMode === "all" && /^https?:\/\/\S+$/i.test(url) && URL.canParse(url)
-      ? url
-      : null;
-
   const openLinkPicker = (mode: LinkMode) => {
     setOpenPalette(null);
-    setLinkQuery(
-      mode === "all" || !preservedRangeRef.current
-        ? ""
-        : Editor.string(editor, preservedRangeRef.current),
-    );
-    setLinkIndex(0);
     setLinkMode((current) => (current === mode ? null : mode));
   };
 
@@ -613,126 +584,24 @@ export function SelectionBubbleMenu({
         </TooltipIconButton>
       </div>
       {linkOpen && (
-        <div
+        <SelectionLinkPicker
+          key={linkMode}
           id={linkPanelId}
-          className="w-72 p-1"
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          <input
-            ref={linkInputRef}
-            role="combobox"
-            aria-controls={linkListId}
-            aria-autocomplete="list"
-            aria-expanded={matches.length > 0 || Boolean(externalUrl)}
-            aria-activedescendant={
-              matches.length > 0 || externalUrl
-                ? `${linkListId}-option-${linkIndex}`
-                : undefined
+          mode={linkMode}
+          pages={pages}
+          initialQuery={
+            linkMode === "all" ? "" : Editor.string(editor, selection)
+          }
+          onInsert={(target, kind) => {
+            if (editor.selection && Range.equals(editor.selection, selection)) {
+              insertLink(target, kind);
             }
-            aria-label={
-              linkMode === "person"
-                ? "Person link target"
-                : linkMode === "wiki"
-                  ? "Wiki link target"
-                  : "Link target"
-            }
-            placeholder={
-              linkMode === "person"
-                ? "Find a person"
-                : linkMode === "wiki"
-                  ? "Find a page"
-                  : "Find a page or enter a URL"
-            }
-            value={linkQuery}
-            onChange={(event) => {
-              setLinkQuery(event.target.value);
-              setLinkIndex(0);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                event.stopPropagation();
-                setLinkMode(null);
-                ReactEditor.focus(editor);
-              } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                event.preventDefault();
-                setLinkIndex((current) =>
-                  Math.max(
-                    0,
-                    Math.min(
-                      matches.length + Number(Boolean(externalUrl)) - 1,
-                      current + (event.key === "ArrowDown" ? 1 : -1),
-                    ),
-                  ),
-                );
-              } else if (event.key === "Enter") {
-                event.preventDefault();
-                event.stopPropagation();
-                const page = matches[linkIndex];
-                if (page) insertLink(page.title ?? page.canonical_name, "page");
-                else if (externalUrl) insertLink(externalUrl, "url");
-              }
-            }}
-            className="h-9 w-full rounded-full bg-sink px-4 text-[14px] text-ink outline-none placeholder:text-mute focus:ring-2 focus:ring-accent"
-          />
-          {matches.length > 0 || externalUrl ? (
-            <div
-              id={linkListId}
-              role="listbox"
-              aria-label="Link targets"
-              className="mt-1 max-h-52 overflow-y-auto"
-            >
-              {matches.map((page, index) => (
-                <div
-                  key={page.path}
-                  role="option"
-                  id={`${linkListId}-option-${index}`}
-                  tabIndex={-1}
-                  aria-selected={linkIndex === index}
-                  onMouseEnter={() => setLinkIndex(index)}
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                    insertLink(page.title ?? page.canonical_name, "page");
-                  }}
-                  className={cn(
-                    "cursor-pointer rounded-[10px] px-3 py-1.5 text-[14px] text-ink hover:bg-sink",
-                    linkIndex === index &&
-                      "bg-accent-tint hover:bg-accent-tint",
-                  )}
-                >
-                  <div>{page.title ?? page.canonical_name}</div>
-                  <div className="truncate text-[12.5px] text-mute">
-                    {page.path}
-                  </div>
-                </div>
-              ))}
-              {externalUrl && (
-                <div
-                  role="option"
-                  id={`${linkListId}-option-${matches.length}`}
-                  tabIndex={-1}
-                  aria-selected={linkIndex === matches.length}
-                  onMouseEnter={() => setLinkIndex(matches.length)}
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                    insertLink(externalUrl, "url");
-                  }}
-                  className={cn(
-                    "cursor-pointer rounded-[10px] px-3 py-1.5 text-[14px] text-ink hover:bg-sink",
-                    linkIndex === matches.length &&
-                      "bg-accent-tint hover:bg-accent-tint",
-                  )}
-                >
-                  Link to URL
-                </div>
-              )}
-            </div>
-          ) : (
-            <p className="px-3 pt-2 pb-1 text-[13px] text-mute">
-              {linkMode === "person" ? "No matching people" : "No matching pages"}
-            </p>
-          )}
-        </div>
+          }}
+          onCancel={() => {
+            setLinkMode(null);
+            ReactEditor.focus(editor);
+          }}
+        />
       )}
 
       {openPalette === "highlight" ? (

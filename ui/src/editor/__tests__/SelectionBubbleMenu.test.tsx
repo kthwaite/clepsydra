@@ -23,13 +23,26 @@ import {
   Slate,
   withReact,
 } from "slate-react";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import type { PageSummary } from "#/api/types";
 import { slateToMdast } from "#/editor/convert/slate-to-mdast";
 import { renderLeaf } from "#/editor/elements/renderLeaf";
 import { SelectionBubbleMenu } from "#/editor/SelectionBubbleMenu";
 import { withSchema } from "#/editor/schema/withSchema";
 import type { CustomEditor } from "#/editor/types";
+
+const createPage = vi.hoisted(() => vi.fn());
+vi.mock("#/api/pages", () => ({
+  useCreatePage: () => ({ mutateAsync: createPage }),
+}));
 
 const PROSE_VALUE: Descendant[] = [
   { type: "paragraph", children: [{ text: "format me" }] },
@@ -439,6 +452,96 @@ describe("SelectionBubbleMenu", () => {
       ],
     });
     expect(slateToMdast(editor.children)).toContain("[[Ada Lovelace|Ada]]");
+  });
+
+  it("creates a missing person from the edited name and links only the selected text", async () => {
+    const path = "people/grace-hopper.md";
+    createPage.mockResolvedValueOnce({ path });
+    const { editor, user } = await renderBubbleMenu({
+      value: [{ type: "paragraph", children: [{ text: "Ask Grace today" }] }],
+      selection: {
+        anchor: { path: [0, 0], offset: 4 },
+        focus: { path: [0, 0], offset: 9 },
+      },
+      pages: [
+        {
+          title: "Grace Hopper",
+          canonical_name: "grace",
+          path: "notes/grace.md",
+          kind: "NOTE",
+        },
+      ],
+    });
+    await user.click(
+      within(await toolbar()).getByRole("button", {
+        name: "Quick person link",
+      }),
+    );
+    const input = screen.getByRole("combobox", { name: "Person link target" });
+    expect(input).toHaveValue("Grace");
+    await user.type(input, " Hopper ");
+    expect(
+      screen.getByRole("option", { name: "Create person “Grace Hopper”" }),
+    ).toBeVisible();
+    await user.keyboard("{Enter}");
+    expect(createPage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: { kind: "PERSON", title: "Grace Hopper" },
+      }),
+    );
+    expect(slateToMdast(editor.children)).toContain(
+      `Ask [[${path}|Grace]] today`,
+    );
+  });
+
+  it("does not offer creation for a partial person match or whitespace", async () => {
+    const { user } = await renderBubbleMenu({
+      pages: [
+        {
+          title: "Ada Lovelace",
+          canonical_name: "ada",
+          path: "people/ada.md",
+          kind: "PERSON",
+        },
+      ],
+    });
+    await user.click(
+      within(await toolbar()).getByRole("button", {
+        name: "Quick person link",
+      }),
+    );
+    const input = screen.getByRole("combobox");
+    await user.clear(input);
+    await user.type(input, "  ");
+    expect(
+      screen.queryByRole("option", { name: /Create person/ }),
+    ).not.toBeInTheDocument();
+    await user.type(input, "Love");
+    expect(screen.getByRole("option", { name: /Ada Lovelace/ })).toBeVisible();
+    expect(
+      screen.queryByRole("option", { name: /Create person/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps the text intact after a failed create and lets the user retry by mouse", async () => {
+    const { user, editor } = await renderBubbleMenu();
+    createPage
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ path: "people/format.md" });
+    await user.click(
+      within(await toolbar()).getByRole("button", {
+        name: "Quick person link",
+      }),
+    );
+    await user.click(screen.getByRole("option", { name: /Create person/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not create",
+    );
+    expect(editor.children).toEqual(PROSE_VALUE);
+    await user.click(screen.getByRole("option", { name: /Create person/ }));
+    expect(slateToMdast(editor.children)).toContain(
+      "[[people/format.md|format me]]",
+    );
   });
 
   it("wraps a selected label with a URL link and preserves neighboring text", async () => {
