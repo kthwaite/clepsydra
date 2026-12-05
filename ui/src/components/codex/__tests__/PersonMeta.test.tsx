@@ -87,6 +87,28 @@ describe("PersonMeta", () => {
     );
   });
 
+  it("leaves Tab to the native birthday segments and commits only on exit", async () => {
+    usePageMock.mockReturnValue(page());
+    renderMeta();
+    fireEvent.click(editButton());
+    const input = dateInput();
+    // jsdom does not implement the native date input's internal focus stops.
+    expect(fireEvent.keyDown(input, { key: "Tab" })).toBe(true);
+    expect(input).toHaveFocus();
+    expect(commitMock).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "1983-05-12" } });
+    expect(fireEvent.keyDown(input, { key: "Tab" })).toBe(true);
+    expect(commitMock).not.toHaveBeenCalled();
+    await userEvent.tab();
+    expect(yearUnknown()).toHaveFocus();
+    expect(commitMock).toHaveBeenCalledExactlyOnceWith(
+      PAGE,
+      "birthday",
+      "1983-05-12",
+      "date",
+    );
+  });
+
   it("edits a yearless birthday through a leap-year picker, keeping it yearless", async () => {
     usePageMock.mockReturnValue(page("02-29"));
     renderMeta();

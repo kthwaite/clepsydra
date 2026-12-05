@@ -1,8 +1,11 @@
+import { CalendarDays } from "lucide-react";
 import { useState } from "react";
 import { usePropertyCommit } from "#/api/bases";
 import { usePage } from "#/api/pages";
-import { DateCell } from "#/components/bases/cells/DateCell";
-import type { CellValue } from "#/components/bases/cells/types";
+import {
+  CELL_INPUT_CLASS,
+  useInitialFocus,
+} from "#/components/bases/cells/types";
 import { Checkbox } from "#/components/ui/checkbox";
 import {
   BIRTHDAY_KEY,
@@ -16,8 +19,71 @@ import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 import type { KindExtrasProps } from "#/lib/kindPresentation";
 
-/** The birthday editor's schema: the shared native date picker. */
-const BIRTHDAY_DEFINITION = { type: "date" } as const;
+function BirthdayEditor({
+  value,
+  onCommit,
+  onCancel,
+}: {
+  value: string;
+  onCommit: (value: string | null) => void;
+  onCancel: () => void;
+}) {
+  const input = useInitialFocus<HTMLInputElement>();
+  const canShowPicker =
+    typeof HTMLInputElement.prototype.showPicker === "function";
+  return (
+    <fieldset
+      aria-label="Edit birthday"
+      className="flex items-center gap-1"
+      onBlur={(event) => {
+        if (
+          !event.currentTarget.contains(event.relatedTarget) &&
+          input.current
+        ) {
+          onCommit(input.current.value || null);
+        }
+      }}
+    >
+      {/* The native indicator can be a fourth Tab stop after the year. */}
+      {canShowPicker && (
+        <button
+          type="button"
+          aria-label="Open birthday calendar"
+          className={cn(
+            "rounded p-1 text-mute hover:bg-raise",
+            FOCUS_RING_NATIVE,
+          )}
+          onClick={() => {
+            input.current?.focus();
+            input.current?.showPicker();
+          }}
+        >
+          <CalendarDays size={16} />
+        </button>
+      )}
+      <input
+        ref={input}
+        type="date"
+        aria-label="birthday"
+        lang="en-GB"
+        defaultValue={value}
+        className={cn(
+          CELL_INPUT_CLASS,
+          canShowPicker && "[&::-webkit-calendar-picker-indicator]:invisible",
+        )}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.metaKey && !event.ctrlKey) {
+            event.preventDefault();
+            onCommit(event.currentTarget.value || null);
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            onCancel();
+          }
+        }}
+      />
+    </fieldset>
+  );
+}
 
 const LABEL = "text-[13px] text-mute";
 
@@ -72,7 +138,7 @@ export function PersonMeta({ path, isDraft }: KindExtrasProps) {
     setAskingYear(false);
   };
 
-  const onCommit = (next: CellValue) => {
+  const onCommit = (next: string | null) => {
     const prompted = askingYear && stored ? birthdayPickerValue(stored) : null;
     close();
     if (next === null) {
@@ -114,13 +180,9 @@ export function PersonMeta({ path, isDraft }: KindExtrasProps) {
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
         <div className="min-w-0 max-w-[18rem] flex-1">
           {editing ? (
-            <DateCell
-              value={stored ? birthdayPickerValue(stored) : null}
-              definition={BIRTHDAY_DEFINITION}
-              ariaLabel="birthday"
-              commitOnBlur
+            <BirthdayEditor
+              value={stored ? birthdayPickerValue(stored) : ""}
               onCommit={onCommit}
-              onCommitNext={onCommit}
               onCancel={close}
             />
           ) : (
@@ -142,7 +204,8 @@ export function PersonMeta({ path, isDraft }: KindExtrasProps) {
         </div>
         <Checkbox
           isSelected={yearless}
-          isDisabled={disabled}
+          isDisabled={isDraft}
+          isReadOnly={saving}
           onChange={onYearUnknownChange}
         >
           Year unknown
