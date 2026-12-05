@@ -34,7 +34,7 @@ function BirthdayEditor({
   return (
     <fieldset
       aria-label="Edit birthday"
-      className="flex items-center gap-1"
+      className="relative min-w-0"
       onBlur={(event) => {
         if (
           !event.currentTarget.contains(event.relatedTarget) &&
@@ -50,7 +50,7 @@ function BirthdayEditor({
           type="button"
           aria-label="Open birthday calendar"
           className={cn(
-            "rounded p-1 text-mute hover:bg-raise",
+            "absolute inset-y-0 right-0 flex items-center rounded px-1 text-mute hover:bg-raise",
             FOCUS_RING_NATIVE,
           )}
           onClick={() => {
@@ -84,8 +84,6 @@ function BirthdayEditor({
     </fieldset>
   );
 }
-
-const LABEL = "text-[13px] text-mute";
 
 /** PERSON header band: the person's birthday. FOLIO renders it under the
  *  title/tags header (the kind's `headerExtras`), as MEETING does its facts.
@@ -174,11 +172,11 @@ export function PersonMeta({ path, isDraft }: KindExtrasProps) {
     <section
       aria-label="Person details"
       data-testid="person-header"
-      className="mb-3 grid grid-cols-[92px_minmax(0,1fr)] items-start gap-x-4 gap-y-[18px]"
+      className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2"
     >
-      <div className={cn(LABEL, "pt-2")}>Birthday</div>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="min-w-0 max-w-[18rem] flex-1">
+      <div className="flex max-w-full items-center gap-1.5">
+        <span className="text-[12.5px] text-mute">Birthday</span>
+        <div className="w-40 min-w-0">
           {editing ? (
             <BirthdayEditor
               value={stored ? birthdayPickerValue(stored) : ""}
@@ -202,15 +200,15 @@ export function PersonMeta({ path, isDraft }: KindExtrasProps) {
             </button>
           )}
         </div>
-        <Checkbox
-          isSelected={yearless}
-          isDisabled={isDraft}
-          isReadOnly={saving}
-          onChange={onYearUnknownChange}
-        >
-          Year unknown
-        </Checkbox>
       </div>
+      <Checkbox
+        isSelected={yearless}
+        isDisabled={isDraft}
+        isReadOnly={saving}
+        onChange={onYearUnknownChange}
+      >
+        Year unknown
+      </Checkbox>
     </section>
   );
 }
