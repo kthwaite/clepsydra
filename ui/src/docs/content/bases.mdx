@@ -578,15 +578,28 @@ use each page's revision. Results are per page: successful rows leave the
 selection; conflicts, protected pages, and other refusals remain selected with
 their errors. Archive uses the Rubbish Bin rather than permanent deletion.
 
-### CSV export and import
+### Spreadsheet import and CSV export
 
 **Export CSV** downloads the full current result, not its loaded window. It honors
 filters, search, sorts, and visible columns, uses column labels as headers, quotes
 CSV cells, and joins multivalues with semicolons. Protected and conversation
 content remains redacted.
 
-**Import CSV** accepts a file or pasted text. Preview suggests case-insensitive
-header mappings, permits explicit mappings or skipped columns, and shows typed
+Import a `.csv` file, paste CSV text, or choose one worksheet from an `.xlsx`
+workbook. The first nonempty worksheet row supplies the column headers. Formula
+cells use their saved results; if one has no saved result, recalculate and save
+the workbook in Excel before importing.
+Split larger sheets or CSVs before import: a preview accepts at most 10,000
+records including the header, 256 columns, and 100,000 cells.
+
+- **Into an existing Base:** open the destination view and choose **Import
+  spreadsheet**. Its property declarations, defaults, and membership rules still apply.
+- **As a new Base:** choose **Create Base from file** on the Bases index. Review
+  the proposed name, slug, title mapping, and table columns. The new Base filters by a dedicated
+  tag so unrelated pages do not appear. Closing before approval creates
+  neither the Base nor its pages.
+
+Preview suggests case-insensitive header mappings, permits skipped columns, and shows typed
 rows and diagnostics without writing pages or declarations. Inference tries
 boolean, number, date, URL, email-as-text, multi-select, select, then text; it does
 not introduce new property types. Existing declarations remain authoritative.

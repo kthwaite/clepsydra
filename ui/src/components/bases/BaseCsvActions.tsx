@@ -1,12 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import {
-  TextField as AriaTextField,
-  FileTrigger,
-  Label,
-  TextArea,
-} from "react-aria-components";
-import {
   type BaseCsvMapping,
   type BaseCsvPreviewResponse,
   type BaseCsvQuery,
@@ -15,16 +9,25 @@ import {
   getBaseCsvDefinition,
   importBaseCsvRows,
   previewBaseCsv,
+  previewNewBaseCsv,
 } from "#/api/base-csv";
-import type { BaseDetailResponse } from "#/api/bases";
-import { formatApiError, isApiConflict } from "#/api/error";
+import type {
+  BaseDetailResponse,
+  BaseMutationResponse,
+  CreateBaseRequest,
+} from "#/api/bases";
+import { formatApiError, isApiConflict, isApiError } from "#/api/error";
+import {
+  isValidBaseSlug,
+  slugifyBaseName,
+} from "#/components/bases/definition-model";
+import { SpreadsheetSource } from "#/components/bases/SpreadsheetSource";
 import { Button } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
 import { Dialog } from "#/components/ui/dialog";
 import { Select, SelectItem } from "#/components/ui/select";
 import { TextField } from "#/components/ui/text-field";
-import { cn } from "#/lib/cn";
-import { FOCUS_RING } from "#/lib/focusRing";
+import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 
 export interface BaseCsvActionsProps {
   slug: string;
@@ -70,19 +73,45 @@ export function BaseCsvActions(props: BaseCsvActionsProps) {
         {exporting ? "Exporting…" : "Export CSV"}
       </Button>
       <Button variant="ghost" onPress={() => setOpen(true)}>
-        Import CSV
+        Import spreadsheet
       </Button>
       {error && (
         <p role="alert" className="text-xs text-hot">
           {error}
         </p>
       )}
-      <BaseCsvImportDialog
-        key={JSON.stringify([props.slug, props.view, props.query.filter])}
-        {...props}
-        isOpen={open}
-        onClose={() => setOpen(false)}
-      />
+      {open && (
+        <BaseCsvImportDialog
+          key={JSON.stringify([props.slug, props.view, props.query.filter])}
+          existing={props}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+type CreateImportedBase = (
+  base: CreateBaseRequest,
+) => Promise<BaseMutationResponse>;
+
+export function CreateBaseFromFile({
+  onCreate,
+}: {
+  onCreate: CreateImportedBase;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="secondary" onPress={() => setOpen(true)}>
+        Create Base from file
+      </Button>
+      {open && (
+        <BaseCsvImportDialog
+          createBase={onCreate}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }
@@ -98,15 +127,24 @@ function displayValue(value: unknown): string {
 }
 
 function BaseCsvImportDialog({
-  slug,
-  view,
-  query,
-  onImported,
-  isOpen,
+  existing,
+  createBase,
   onClose,
-}: BaseCsvActionsProps & { isOpen: boolean; onClose: () => void }) {
+}: (
+  | { existing: BaseCsvActionsProps; createBase?: never }
+  | { existing?: never; createBase: CreateImportedBase }
+) & { onClose: () => void }) {
   const client = useQueryClient();
   const [csv, setCsv] = useState("");
+  const [sourceVersion, setSourceVersion] = useState(0);
+  const [reading, setReading] = useState(false);
+  const [name, setName] = useState("Imported spreadsheet");
+  const [slug, setSlug] = useState("imported-spreadsheet");
+  const [nameEdited, setNameEdited] = useState(false);
+  const [slugEdited, setSlugEdited] = useState(false);
+  const [draft, setDraft] = useState<CreateBaseRequest>();
+  const [created, setCreated] = useState<BaseMutationResponse>();
+  const [creationUncertain, setCreationUncertain] = useState(false);
   const [definition, setDefinition] = useState<BaseDetailResponse>();
   const [preview, setPreview] = useState<BaseCsvPreviewResponse>();
   const [mappings, setMappings] = useState<BaseCsvMapping[]>([]);
@@ -115,27 +153,32 @@ function BaseCsvImportDialog({
   const [approved, setApproved] = useState(false);
   const [outcomes, setOutcomes] = useState<BaseCsvRowOutcome[]>([]);
   const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState<"file" | "preview" | "import">();
+  const [busy, setBusy] = useState<"preview" | "import">();
   const working = useRef(false);
-  const sourceLocked = outcomes.length > 0;
-  const successCount = outcomes.filter(
-    (outcome) => outcome.status === "created",
-  ).length;
-  const failedCount = outcomes.filter(
-    (outcome) => outcome.status === "failed",
-  ).length;
-  const uncertainCount = outcomes.filter(
-    (outcome) => outcome.status === "uncertain",
-  ).length;
+  const sourceLocked = !!created || creationUncertain || outcomes.length > 0;
+  const blocked = !!busy || reading;
+  const validDestination =
+    !!existing || (!!name.trim() && isValidBaseSlug(slug));
+  const filter = draft?.definition.filter;
+  const membershipTag = filter && "value" in filter ? filter.value : undefined;
+  const existingSlug = existing?.slug ?? created?.slug;
+  const view = existing?.view ?? draft?.definition.views?.[0]?.name;
+  let successCount = 0;
+  let uncertainCount = 0;
+  for (const outcome of outcomes) {
+    if (outcome.status === "created") successCount++;
+    if (outcome.status === "uncertain") uncertainCount++;
+  }
+  const failedCount = outcomes.length - successCount - uncertainCount;
   const canApprove =
-    current && preview?.valid === true && preview.rows.length > 0;
+    current &&
+    preview?.valid === true &&
+    preview.rows.length > 0 &&
+    preview.diagnostics.length === 0 &&
+    preview.rows.every((row) => row.diagnostics.length === 0);
+  // Source and mappings stay locked after the first row attempt.
   const pendingCount =
-    preview?.rows.filter(
-      (row) =>
-        !outcomes.some(
-          (outcome) => outcome.row === row.row && outcome.status !== "failed",
-        ),
-    ).length ?? 0;
+    (preview?.rows.length ?? 0) - successCount - uncertainCount;
   const targets = [
     ...new Set([
       ...SYSTEM_FIELDS,
@@ -155,7 +198,15 @@ function BaseCsvImportDialog({
     setError(undefined);
   }
 
-  function changeCsv(value: string) {
+  function changeName(value: string) {
+    setName(value);
+    if (!slugEdited) setSlug(slugifyBaseName(value));
+    invalidatePreview();
+  }
+
+  function changeCsv(value: string, suggestedName?: string) {
+    if (!existing && !nameEdited && suggestedName) changeName(suggestedName);
+    setDraft(undefined);
     setCsv(value);
     setMappings([]);
     setCustomColumns([]);
@@ -172,47 +223,61 @@ function BaseCsvImportDialog({
     invalidatePreview();
   }
 
-  async function readFile(files: FileList | null) {
-    const file = files?.[0];
-    if (!file || working.current) return;
-    working.current = true;
-    setBusy("file");
-    try {
-      changeCsv(await file.text());
-    } catch (error) {
-      setError(
-        formatApiError(
-          error,
-          "This file could not be read. Paste its CSV content instead.",
-        ),
-      );
-    } finally {
-      setBusy(undefined);
-      working.current = false;
-    }
-  }
-
   async function review() {
-    if (working.current || !csv.trim()) return;
+    if (
+      working.current ||
+      reading ||
+      !csv.trim() ||
+      !validDestination ||
+      creationUncertain
+    )
+      return;
     working.current = true;
     setBusy("preview");
     invalidatePreview();
     try {
-      const latest = await getBaseCsvDefinition(slug);
-      setDefinition(latest);
-      const result = await previewBaseCsv(slug, view, {
-        base_revision: latest.revision,
-        csv,
-        mappings: mappings.length
-          ? mappings.map(({ column, field }) => ({ column, field }))
-          : undefined,
-        embed_filter: query.filter,
-      });
+      const overrides = mappings.length
+        ? mappings.map(({ column, field }) => ({ column, field }))
+        : undefined;
+      let result: BaseCsvPreviewResponse;
+      if (existingSlug && view) {
+        const latest = await getBaseCsvDefinition(existingSlug);
+        if (
+          created &&
+          (!latest.filter ||
+            !("value" in latest.filter) ||
+            latest.filter.field !== "tags" ||
+            latest.filter.op !== "contains" ||
+            latest.filter.value !== membershipTag)
+        ) {
+          throw new Error(
+            "The Base membership rule changed. Open the Base to review it before importing more rows.",
+          );
+        }
+        setDefinition(latest);
+        result = await previewBaseCsv(existingSlug, view, {
+          base_revision: latest.revision,
+          csv,
+          mappings: overrides,
+          embed_filter: existing?.query.filter,
+        });
+      } else {
+        const proposed = await previewNewBaseCsv({
+          name: name.trim(),
+          slug,
+          csv,
+          mappings: overrides,
+        });
+        result = proposed.preview;
+        setDraft(proposed.base);
+      }
       setPreview(result);
       setMappings(result.mappings);
       setCurrent(true);
     } catch (error) {
-      setError(formatApiError(error, "CSV could not be previewed."));
+      setError(
+        formatApiError(error, "The spreadsheet could not be previewed."),
+      );
     } finally {
       setBusy(undefined);
       working.current = false;
@@ -225,7 +290,8 @@ function BaseCsvImportDialog({
       !canApprove ||
       !approved ||
       !preview ||
-      !definition ||
+      !view ||
+      creationUncertain ||
       pendingCount === 0
     )
       return;
@@ -233,25 +299,59 @@ function BaseCsvImportDialog({
     setBusy("import");
     setError(undefined);
     try {
-      await importBaseCsvRows(
-        {
-          slug,
-          view,
-          definition,
-          preview,
-          approved,
-          embedFilter: query.filter,
-          previous: outcomes,
-          onOutcome: (outcome) =>
-            setOutcomes((rows) =>
-              [
-                ...rows.filter((entry) => entry.row !== outcome.row),
-                outcome,
-              ].sort((a, b) => a.row - b.row),
-            ),
-        },
-        client,
-      );
+      const options = {
+        view,
+        preview,
+        approved,
+        previous: outcomes,
+        onOutcome: (outcome: BaseCsvRowOutcome) =>
+          setOutcomes((rows) =>
+            [
+              ...rows.filter((entry) => entry.row !== outcome.row),
+              outcome,
+            ].sort((a, b) => a.row - b.row),
+          ),
+      };
+      if (existingSlug && definition) {
+        await importBaseCsvRows(
+          {
+            ...options,
+            slug: existingSlug,
+            definition,
+            embedFilter: existing?.query.filter,
+          },
+          client,
+        );
+      } else if (draft && !created && createBase) {
+        let destination: BaseMutationResponse;
+        try {
+          destination = await createBase(draft);
+        } catch (error) {
+          if (!isApiError(error) || (error.status ?? 500) >= 500) {
+            setCreationUncertain(true);
+            setError(
+              "The Base creation response was lost. No rows were attempted. Check the Bases registry before starting another import.",
+            );
+          } else {
+            setError(
+              formatApiError(
+                error,
+                "The Base could not be created. No rows were attempted.",
+              ),
+            );
+          }
+          return;
+        }
+        setCreated(destination);
+        await importBaseCsvRows(
+          {
+            ...options,
+            slug: destination.slug,
+            revision: destination.revision,
+          },
+          client,
+        );
+      }
     } catch (error) {
       setError(
         isApiConflict(error)
@@ -266,7 +366,7 @@ function BaseCsvImportDialog({
       setApproved(false);
       setBusy(undefined);
       working.current = false;
-      onImported?.();
+      existing?.onImported?.();
     }
   }
 
@@ -274,15 +374,16 @@ function BaseCsvImportDialog({
     changeCsv("");
     setOutcomes([]);
     setDefinition(undefined);
+    setSourceVersion((version) => version + 1);
   }
 
   return (
     <Dialog
-      isOpen={isOpen}
+      isOpen
       onOpenChange={(open) => {
         if (!open && !working.current) onClose();
       }}
-      title="Import CSV"
+      title={existing ? "Import spreadsheet" : "Create Base from file"}
       description="Map columns, review inferred types and diagnostics, then approve the import."
       size="full"
       isDismissable={!busy}
@@ -295,22 +396,30 @@ function BaseCsvImportDialog({
           <Button
             variant="secondary"
             onPress={() => void review()}
-            isDisabled={!!busy || !csv.trim()}
+            isDisabled={
+              blocked ||
+              creationUncertain ||
+              !validDestination ||
+              !csv.trim() ||
+              (sourceLocked && pendingCount === 0)
+            }
           >
-            {busy === "preview" ? "Previewing…" : "Preview CSV"}
+            {busy === "preview" ? "Previewing…" : "Preview import"}
           </Button>
           <Button
             variant="primary"
             onPress={() => void apply()}
             isDisabled={
-              !!busy || !canApprove || !approved || pendingCount === 0
+              blocked || !canApprove || !approved || pendingCount === 0
             }
           >
             {busy === "import"
               ? "Importing…"
               : sourceLocked
                 ? "Retry failed rows"
-                : "Import rows"}
+                : existing
+                  ? "Import rows"
+                  : "Create Base and import rows"}
           </Button>
         </>
       }
@@ -323,29 +432,60 @@ function BaseCsvImportDialog({
           mapping. Skipped columns are listed below. Page bodies and row
           templates are not imported.
         </p>
-        <FileTrigger
-          acceptedFileTypes={[".csv", "text/csv"]}
-          onSelect={(files) => void readFile(files)}
-        >
-          <Button variant="secondary" isDisabled={!!busy || sourceLocked}>
-            {busy === "file" ? "Reading…" : "Choose CSV file"}
-          </Button>
-        </FileTrigger>
-        <AriaTextField
-          value={csv}
+        <SpreadsheetSource
+          key={sourceVersion}
+          csv={csv}
+          disabled={!!busy || sourceLocked}
           onChange={changeCsv}
-          isDisabled={!!busy || sourceLocked}
-          className="flex flex-col gap-2"
-        >
-          <Label className="text-sm text-mute">CSV content</Label>
-          <TextArea
-            rows={6}
-            className={cn(
-              "w-full resize-y rounded-xl bg-sink p-3 text-sm text-ink disabled:opacity-60",
-              FOCUS_RING,
+          onBusyChange={setReading}
+        />
+        {!existing && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField
+              label="Base name"
+              value={name}
+              isDisabled={blocked || sourceLocked}
+              onChange={(value) => {
+                setNameEdited(true);
+                changeName(value);
+              }}
+            />
+            <TextField
+              label="Base slug"
+              value={slug}
+              isDisabled={blocked || sourceLocked}
+              description="Vault filename: letters, numbers, underscores, and hyphens."
+              isInvalid={!isValidBaseSlug(slug)}
+              onChange={(value) => {
+                setSlugEdited(true);
+                setSlug(value);
+                invalidatePreview();
+              }}
+            />
+          </div>
+        )}
+        {draft && (
+          <section aria-label="Base destination" className="space-y-2 text-sm">
+            <h3 className="font-serif text-xl italic text-ink">
+              {created ? "Created Base" : "Proposed Base"}:{" "}
+              {draft.definition.name}
+            </h3>
+            {typeof membershipTag === "string" && (
+              <p>Membership tag: {membershipTag}</p>
             )}
-          />
-        </AriaTextField>
+            <p>
+              View columns: {draft.definition.views?.[0]?.columns?.join(", ")}
+            </p>
+            {created && !busy && (
+              <a
+                className={`text-accent underline ${FOCUS_RING_NATIVE}`}
+                href={`/bases/${encodeURIComponent(created.slug)}`}
+              >
+                Open {created.name}
+              </a>
+            )}
+          </section>
+        )}
         {mappings.length > 0 && (
           <section aria-label="Column mapping" className="space-y-3">
             <h3 className="font-serif text-xl italic text-ink">
@@ -385,7 +525,7 @@ function BaseCsvImportDialog({
                       );
                     }
                   }}
-                  isDisabled={!!busy || sourceLocked}
+                  isDisabled={blocked || sourceLocked}
                 >
                   <SelectItem id={SKIP}>Skip / ignore this column</SelectItem>
                   {targets.map((target) => (
@@ -400,7 +540,7 @@ function BaseCsvImportDialog({
                     label={`Property for ${mapping.header}`}
                     value={mapping.field ?? ""}
                     onChange={(value) => changeMapping(mapping.column, value)}
-                    isDisabled={!!busy || sourceLocked}
+                    isDisabled={blocked || sourceLocked}
                     description="Use prop.name for a custom property; its type is inferred on preview."
                   />
                 )}
@@ -415,7 +555,7 @@ function BaseCsvImportDialog({
         )}
         {preview && (
           <>
-            {!current && (
+            {!current && !busy && !creationUncertain && pendingCount > 0 && (
               <p role="status" className="text-sm text-mute">
                 Preview again before importing. Successful rows will not be
                 created again.
@@ -443,7 +583,7 @@ function BaseCsvImportDialog({
               </section>
             )}
             {preview.diagnostics.length > 0 && (
-              <section aria-label="CSV diagnostics" className="space-y-2">
+              <section aria-label="Import diagnostics" className="space-y-2">
                 <h3 className="font-serif text-xl italic text-ink">
                   Import blocked
                 </h3>
@@ -467,7 +607,7 @@ function BaseCsvImportDialog({
                 <thead>
                   <tr>
                     <th scope="col" className="p-2">
-                      CSV row
+                      Import row
                     </th>
                     <th scope="col" className="p-2">
                       Title
@@ -511,11 +651,13 @@ function BaseCsvImportDialog({
             <Checkbox
               isSelected={approved}
               onChange={setApproved}
-              isDisabled={!!busy || !canApprove || pendingCount === 0}
+              isDisabled={blocked || !canApprove || pendingCount === 0}
             >
-              {preview.declarations.length > 0
-                ? "I approve these new property declarations and the valid rows for import"
-                : "I approve these valid rows for import"}
+              {!existing && !created
+                ? "I approve creating this Base and importing the valid rows"
+                : preview.declarations.length > 0
+                  ? "I approve these new property declarations and the valid rows for import"
+                  : "I approve these valid rows for import"}
             </Checkbox>
           </>
         )}
@@ -538,14 +680,18 @@ function BaseCsvImportDialog({
                 </li>
               ))}
             </ul>
-            <p className="text-sm text-mute">
-              Preview again to retry confirmed failures. Successful and
-              uncertain rows are never retried. CSV content and mappings stay
-              locked for this import so retry cannot duplicate successful rows.
-            </p>
-            <Button variant="secondary" onPress={reset} isDisabled={!!busy}>
-              Start another import
-            </Button>
+            {failedCount > 0 && (
+              <p className="text-sm text-mute">
+                Preview again to retry confirmed failures. The source and
+                mappings stay locked. Successful and uncertain rows are never
+                retried.
+              </p>
+            )}
+            {existing && (
+              <Button variant="secondary" onPress={reset} isDisabled={blocked}>
+                Start another import
+              </Button>
+            )}
           </section>
         )}
         {error && (

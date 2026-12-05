@@ -1,13 +1,18 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BaseListResponse } from "#/api/bases";
 import { BasesIndex, BasesIndexView } from "#/components/bases/BasesIndex";
 
 const navigateMock = vi.fn();
 const locationState = { searchStr: "" };
 const deleteMock = vi.fn();
-const { detailGetMock } = vi.hoisted(() => ({ detailGetMock: vi.fn() }));
+const { detailGetMock, previewMock, createMock } = vi.hoisted(() => ({
+  detailGetMock: vi.fn(),
+  previewMock: vi.fn(),
+  createMock: vi.fn(),
+}));
 let basesState: {
   data?: BaseListResponse;
   isPending: boolean;
@@ -24,14 +29,14 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("#/api/bases", () => ({
   useBases: () => basesState,
   useCreateBase: () => ({
-    mutateAsync: vi.fn(),
+    mutateAsync: createMock,
     isPending: false,
   }),
   useDeleteBase: () => ({ mutateAsync: deleteMock, isPending: false }),
 }));
 
 vi.mock("#/api/client", () => ({
-  fetchClient: { GET: detailGetMock },
+  fetchClient: { GET: detailGetMock, POST: previewMock },
 }));
 
 const readingLog = {
@@ -251,6 +256,8 @@ describe("BasesIndex", () => {
     deleteMock.mockReset();
     basesState = { data: undefined, isPending: false, error: null };
     detailGetMock.mockReset();
+    previewMock.mockReset();
+    createMock.mockReset();
   });
 
   it("renders an accessible loading state", () => {
@@ -281,6 +288,58 @@ describe("BasesIndex", () => {
       screen.getByRole("heading", { name: "Create base" }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toHaveFocus();
+  });
+
+  it("can cancel a preview from the empty registry without creating a Base or any pages", async () => {
+    const user = userEvent.setup();
+    basesState.data = { bases: [], diagnostics: [] };
+    previewMock.mockResolvedValue({
+      data: {
+        base: {
+          slug: "books",
+          definition: {
+            name: "Books",
+            views: [{ name: "All", columns: ["title"] }],
+          },
+        },
+        preview: {
+          valid: true,
+          base_revision: "",
+          declarations: [],
+          diagnostics: [],
+          mappings: [{ column: 0, header: "Title", field: "title" }],
+          rows: [{ row: 2, title: "Dune", fields: {}, diagnostics: [] }],
+        },
+      },
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <BasesIndex />
+      </QueryClientProvider>,
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Create Base from file" }),
+    );
+    const fileInput = screen
+      .getByRole("dialog")
+      .querySelector<HTMLInputElement>("input[type=file]");
+    assert(fileInput);
+    await user.upload(
+      fileInput,
+      new File(["Title\nDune"], "Books.csv", { type: "text/csv" }),
+    );
+    expect(await screen.findByDisplayValue("Books")).toHaveAccessibleName(
+      "Base name",
+    );
+    expect(screen.getByRole("textbox", { name: "Base slug" })).toHaveValue(
+      "books",
+    );
+    await user.click(screen.getByRole("button", { name: "Preview import" }));
+    expect(await screen.findByText("Dune")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Close dialog" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(createMock).not.toHaveBeenCalled();
+    expect(previewMock).toHaveBeenCalledTimes(1);
   });
 
   it("fetches the current revision before confirming and deleting", async () => {

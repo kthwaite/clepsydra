@@ -82,6 +82,17 @@ export async function previewBaseCsv(
   return result.data;
 }
 
+export async function previewNewBaseCsv(
+  body: components["schemas"]["BaseImportPreviewRequest"],
+) {
+  const result = await fetchClient.POST("/api/vault/bases/import/preview", {
+    body,
+  });
+  if (result.error) throw result.error;
+  if (!result.data) throw new Error("The Base import preview was empty.");
+  return result.data;
+}
+
 export async function getBaseCsvDefinition(
   slug: string,
 ): Promise<BaseDetailResponse> {
@@ -97,16 +108,19 @@ export type BaseCsvRowOutcome =
   | { row: number; status: "created"; page: BaseMemberCreateResponse }
   | { row: number; status: "failed" | "uncertain"; message: string };
 
-interface BaseCsvImportOptions {
+type BaseCsvImportOptions = {
   slug: string;
   view: string;
-  definition: BaseDetailResponse;
   preview: BaseCsvPreviewResponse;
   approved: boolean;
   embedFilter?: BaseFilter;
   previous?: readonly BaseCsvRowOutcome[];
   onOutcome?: (outcome: BaseCsvRowOutcome) => void;
-}
+} & (
+  | { definition: BaseDetailResponse }
+  // A newly created Base already contains every approved declaration.
+  | { revision: string }
+);
 
 /** Only confirmed failures can be retried. A lost response may conceal a committed page. */
 export async function importBaseCsvRows(
@@ -116,7 +130,6 @@ export async function importBaseCsvRows(
   const {
     slug,
     view,
-    definition,
     preview,
     approved,
     embedFilter,
@@ -133,7 +146,8 @@ export async function importBaseCsvRows(
       "A valid CSV preview must be explicitly approved before importing.",
     );
   }
-  if (definition.revision !== preview.base_revision) {
+  const definition = "definition" in options ? options.definition : undefined;
+  if (definition && definition.revision !== preview.base_revision) {
     throw new Error(
       "The Base changed since this preview. Preview again before importing.",
     );
@@ -144,9 +158,10 @@ export async function importBaseCsvRows(
     return outcome === undefined || outcome.status === "failed";
   });
   if (pending.length === 0) return [...outcomes.values()];
-  let revision = preview.base_revision;
+  let revision =
+    "revision" in options ? options.revision : preview.base_revision;
   try {
-    if (preview.declarations.length > 0) {
+    if (definition && preview.declarations.length > 0) {
       const {
         slug: _slug,
         revision: _revision,

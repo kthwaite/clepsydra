@@ -1,6 +1,6 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, Copy, Eye, Plus, Settings, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   type BaseListResponse,
   type BaseSummary,
@@ -14,6 +14,7 @@ import { Tick } from "#/components/codex/Tick";
 import { Button } from "#/components/ui/button";
 import { Dialog } from "#/components/ui/dialog";
 import { useCopyToClipboard } from "#/hooks/useCopyToClipboard";
+import { CreateBaseFromFile } from "./BaseCsvActions";
 import { CreateBaseDialog } from "./CreateBaseDialog";
 
 type BaseDiagnostic = BaseListResponse["diagnostics"][number];
@@ -28,6 +29,7 @@ interface BasesIndexViewProps {
   bases: BaseSummary[];
   diagnostics: BaseDiagnostic[];
   onCreate: () => void;
+  importAction?: ReactNode;
   onOpen: (slug: string) => void;
   onConfigure: (slug: string) => void;
   onDelete: (candidate: DeleteCandidate) => void | Promise<void>;
@@ -74,6 +76,7 @@ export function BasesIndexView({
   bases,
   diagnostics,
   onCreate,
+  importAction,
   onOpen,
   onConfigure,
   onDelete,
@@ -146,10 +149,13 @@ export function BasesIndexView({
             never deletes the pages or properties it describes.
           </p>
         </div>
-        <Button variant="primary" onPress={onCreate}>
-          <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-          Create base
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {importAction}
+          <Button variant="primary" onPress={onCreate}>
+            <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+            Create base
+          </Button>
+        </div>
       </header>
 
       {operationError && (
@@ -389,6 +395,11 @@ export function BasesIndex() {
         bases={data.bases}
         diagnostics={data.diagnostics}
         onCreate={() => setCreateOpen(true)}
+        importAction={
+          <CreateBaseFromFile
+            onCreate={(base) => createBase.mutateAsync({ body: base })}
+          />
+        }
         onOpen={(slug) =>
           void navigate({ to: "/bases/$slug", params: { slug } })
         }

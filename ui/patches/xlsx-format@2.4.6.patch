@@ -1,0 +1,28 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 3a8a0c608a0ed5d2052ccf9596f994baf14d4d05..8cc4389041e88369900d1107d08125624e536af4 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -5196,6 +5196,9 @@ function parseSheetData(sdata, s, opts, refguess, _themes, styles, wb, budget, m
+ 					cell = preserveFormula ? { t: "n" } : { t: "z" };
+ 				}
+ 			}
++			// A typed formula without <v> has no cached result, not false or "".
++			if (preserveFormula && (v === null || v === "" && cellType !== "str") &&
++				!(cellType === "str" && /<(?:\w+:)?v\s*\/>/.test(cellValue))) delete cell.v;
+ 			if (styles) {
+ 				const xf = styles.CellXf[cellStyle];
+ 				if (xf) {
+diff --git a/dist/index.js b/dist/index.js
+index 821597b09ea06fea224a7dbbe780b7c490d08051..ee78484a33e0ec10fe65026f896781f0023a5414 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -5195,6 +5195,9 @@ function parseSheetData(sdata, s, opts, refguess, _themes, styles, wb, budget, m
+ 					cell = preserveFormula ? { t: "n" } : { t: "z" };
+ 				}
+ 			}
++			// A typed formula without <v> has no cached result, not false or "".
++			if (preserveFormula && (v === null || v === "" && cellType !== "str") &&
++				!(cellType === "str" && /<(?:\w+:)?v\s*\/>/.test(cellValue))) delete cell.v;
+ 			if (styles) {
+ 				const xf = styles.CellXf[cellStyle];
+ 				if (xf) {

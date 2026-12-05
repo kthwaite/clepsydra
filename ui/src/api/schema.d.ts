@@ -593,6 +593,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault/bases/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preview_new_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vault/bases/preview": {
         parameters: {
             query?: never;
@@ -2518,6 +2534,20 @@ export interface components {
             templates?: components["schemas"]["RowTemplate"][];
             title_template?: string | null;
             views?: components["schemas"]["ViewDefinition"][];
+        };
+        BaseImportPreviewRequest: {
+            csv: string;
+            mappings?: components["schemas"]["BaseCsvMappingOverride"][];
+            name: string;
+            slug: string;
+        };
+        BaseImportPreviewResponse: {
+            base: components["schemas"]["CreateBaseRequest"];
+            /**
+             * @description The draft has no revision yet. Create it first and use the returned
+             *     revision, not the preview's empty revision, when creating members.
+             */
+            preview: components["schemas"]["BaseCsvPreviewResponse"];
         };
         BaseListResponse: {
             bases: components["schemas"]["BaseSummary"][];
@@ -6758,6 +6788,45 @@ export interface operations {
                 };
             };
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    preview_new_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BaseImportPreviewRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaseImportPreviewResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

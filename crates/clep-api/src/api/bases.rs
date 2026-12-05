@@ -153,7 +153,7 @@ pub struct BaseDetailResponse {
     pub member_creation: Vec<BaseMemberCapability>,
 }
 
-#[derive(Debug, Deserialize, ToSchema)]
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct CreateBaseRequest {
     pub slug: String,
     pub definition: BaseFilePayload,
@@ -644,7 +644,7 @@ pub(super) fn document_error(error: BaseDocumentError) -> ApiError {
     match error {
         BaseDocumentError::InvalidSlug(message) => ApiError::bad_request(message),
         BaseDocumentError::NotFound(message) => ApiError::not_found(message),
-        BaseDocumentError::AlreadyExists(message) => ApiError::conflict(message),
+        error @ BaseDocumentError::AlreadyExists(_) => ApiError::conflict(error.to_string()),
         BaseDocumentError::Conflict { current_revision } => ApiError::conflict_with_detail(
             "base definition changed since expected_revision",
             serde_json::json!({ "revision": current_revision }),
@@ -936,6 +936,10 @@ pub fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/", get(list_bases).post(create_base))
         .route("/preview", post(preview_base))
+        .route(
+            "/import/preview",
+            post(super::base_csv::preview_new_import).layer(DefaultBodyLimit::max(8 * 1024 * 1024)),
+        )
         .route(
             "/{slug}",
             get(get_base).put(update_base).delete(delete_base),

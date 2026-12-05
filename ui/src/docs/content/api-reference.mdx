@@ -152,6 +152,8 @@ Attachment uploaded; `400` Invalid request; `409` Attachment already exists;
 List bases. Responses: `200`.
 ### `POST /api/vault/bases`
 Create base. Responses: `200`; `400`; `409`; `500`.
+### `POST /api/vault/bases/import/preview`
+Plan a new Base from `{ name, slug, csv, mappings? }` without writing to the vault. Returns `base`, a proposed create request with a membership tag and table columns, and `preview`, the typed rows and diagnostics. After approval, create the Base first, then submit the rows against its returned revision. Excel clients send only the selected worksheet as CSV. Responses: `200` Preview; `400` Invalid request; `409` Slug or membership tag already in use.
 ### `DELETE /api/vault/bases/{slug}`
 Delete base. Responses: `200` Base definition deleted; `400`; `404`; `409`; `500`.
 ### `GET /api/vault/bases/{slug}`

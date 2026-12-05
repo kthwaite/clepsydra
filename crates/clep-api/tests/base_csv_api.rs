@@ -34,6 +34,160 @@ async fn revision(f: &ApiFixture) -> String {
 }
 
 #[tokio::test]
+async fn new_base_preview_is_read_only_until_approved_and_only_imports_its_members() {
+    let f = fixture();
+    let existing_revision = revision(&f).await;
+    f.server
+        .post("/api/vault/bases/csv/members")
+        .json(&json!({"base_revision": existing_revision, "view": "All", "title": "Already here", "fields": {"tags": ["rare"]}}))
+        .await
+        .assert_status(axum::http::StatusCode::CREATED);
+    let request = json!({
+        "name": "Record collection", "slug": "records",
+        "csv": ",,,,\nScratch,Album,Year released,Tags,On loan\nskip,Kind of Blue,1959,rare;jazz,false\nskip,Baduizm,1997,,true\n",
+        "mappings": [{"column": 0, "field": null}, {"column": 2, "field": "year"}]
+    });
+    let response = f
+        .server
+        .post("/api/vault/bases/import/preview")
+        .json(&request)
+        .await;
+    response.assert_status_ok();
+    let draft: Value = response.json();
+    let preview = &draft["preview"];
+    assert_eq!(preview["valid"], true, "{draft}");
+    assert_eq!(preview["rows"][0]["title"], "Kind of Blue");
+    let definition = &draft["base"]["definition"];
+    assert_eq!(
+        definition["filter"],
+        json!({"field":"tags","op":"contains","value":"base-records"})
+    );
+    assert_eq!(
+        definition["views"][0]["columns"],
+        json!(["title", "year", "tags", "on_loan"])
+    );
+    assert_eq!(definition["views"][0]["labels"]["title"], "Album");
+    assert_eq!(definition["views"][0]["labels"]["year"], "Year released");
+    assert_eq!(definition["properties"][0]["definition"]["type"], "number");
+    assert_eq!(definition["properties"][1]["definition"]["type"], "bool");
+    // Dismissing here leaves both the Base registry and the vault untouched.
+    f.server
+        .get("/api/vault/bases/records")
+        .await
+        .assert_status_not_found();
+    let all: Value = f.server.get("/api/vault/bases/csv/views/All").await.json();
+    assert_eq!(all["total"], 1);
+
+    let saved = f.server.post("/api/vault/bases").json(&draft["base"]).await;
+    saved.assert_status_ok();
+    let saved: Value = saved.json();
+    f.server
+        .post("/api/vault/bases")
+        .json(&draft["base"])
+        .await
+        .assert_status_conflict();
+    f.server
+        .post("/api/vault/bases/import/preview")
+        .json(&request)
+        .await
+        .assert_status_conflict();
+    for row in preview["rows"].as_array().unwrap() {
+        f.server.post("/api/vault/bases/records/members").json(&json!({
+            "base_revision": saved["revision"], "view": "All", "title": row["title"], "fields": row["fields"]
+        })).await.assert_status(axum::http::StatusCode::CREATED);
+    }
+    let queried: Value = f
+        .server
+        .get("/api/vault/bases/records/views/All")
+        .await
+        .json();
+    assert_eq!(queried["total"], 2);
+    let album = queried["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| &row["columns"])
+        .find(|cols| cols["title"] == "Kind of Blue")
+        .unwrap();
+    assert_eq!(album["year"], 1959);
+    assert_eq!(album["on_loan"], false);
+    let tags = album["tags"].as_array().unwrap();
+    for tag in ["rare", "jazz", "base-records"] {
+        assert!(tags.contains(&json!(tag)));
+    }
+
+    // Re-previewing remaining rows after a partial import uses the existing
+    // Base path; the label still maps to title and source tags are not lost.
+    let retry = f.server.post("/api/vault/bases/records/views/All/import/preview")
+        .json(&json!({"base_revision": saved["revision"], "csv": "Album,Tags\nBlue Train,hard-bop\n"}))
+        .await;
+    retry.assert_status_ok();
+    let retry: Value = retry.json();
+    assert_eq!(retry["valid"], true, "{retry}");
+    assert_eq!(retry["rows"][0]["title"], "Blue Train");
+    assert_eq!(
+        retry["rows"][0]["fields"]["tags"],
+        json!(["hard-bop", "base-records"])
+    );
+}
+
+#[tokio::test]
+async fn new_base_does_not_adopt_an_existing_tag_or_guess_away_an_explicit_title_skip() {
+    let f = fixture();
+    f.server.post("/api/vault/bases/csv/members")
+        .json(&json!({"base_revision": revision(&f).await, "view": "All", "title": "Unrelated", "fields": {"tags": ["base-records"]}}))
+        .await.assert_status(axum::http::StatusCode::CREATED);
+    let conflict = f
+        .server
+        .post("/api/vault/bases/import/preview")
+        .json(&json!({"name":"Records", "slug":"records", "csv":"Title\nImport\n"}))
+        .await;
+    conflict.assert_status_conflict();
+    assert!(
+        conflict.json::<Value>()["error"]
+            .as_str()
+            .unwrap()
+            .contains("base-records")
+    );
+    f.server
+        .get("/api/vault/bases/records")
+        .await
+        .assert_status_not_found();
+
+    let unmapped = f
+        .server
+        .post("/api/vault/bases/import/preview")
+        .json(
+            &json!({"name":"Another", "slug":"another", "csv":"Title,Cost\nImport,54\n",
+            "mappings":[{"column":0,"field":null}]}),
+        )
+        .await;
+    unmapped.assert_status_ok();
+    let draft: Value = unmapped.json();
+    assert_eq!(draft["preview"]["valid"], false, "{draft}");
+    assert_eq!(draft["preview"]["mappings"][0]["field"], Value::Null);
+    assert_eq!(draft["preview"]["mappings"][1]["field"], "cost");
+}
+
+#[tokio::test]
+async fn import_rejects_excessive_width_before_planning_members() {
+    let f = fixture();
+    let csv = format!("Title,{}value\n", "value,".repeat(255));
+    let response = f
+        .server
+        .post("/api/vault/bases/import/preview")
+        .json(&json!({"name": "Wide", "slug": "wide", "csv": csv}))
+        .await;
+    response.assert_status_bad_request();
+    assert!(
+        response.json::<Value>()["error"]
+            .as_str()
+            .unwrap()
+            .contains("256 columns")
+    );
+}
+
+#[tokio::test]
 async fn preview_types_inferred_fields_reports_every_bad_row_and_never_writes() {
     let f = fixture();
     let before = fs::read_to_string(f.state.vault.root().join("bases/csv.base.toml")).unwrap();

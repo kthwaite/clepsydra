@@ -73,6 +73,16 @@ pub enum BaseDocumentError {
     Io(#[from] io::Error),
 }
 
+/// Read-only preflight for a proposed Base; `create` still publishes without
+/// replacing any file that appeared after preview.
+pub fn check_available(root: &Path, slug: &str) -> Result<(), BaseDocumentError> {
+    match fs::symlink_metadata(base_path(root, slug)?) {
+        Ok(_) => Err(BaseDocumentError::AlreadyExists(slug.to_owned())),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
+    }
+}
+
 pub fn load(root: &Path, slug: &str) -> Result<StoredBase, BaseDocumentError> {
     let path = base_path(root, slug)?;
     load_stored(&path, slug)

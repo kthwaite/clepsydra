@@ -13,10 +13,11 @@ use utoipa::ToSchema;
 
 use super::AppState;
 use super::base_members::{BaseMemberCreateRequest, check_base_revision, prepare_member_candidate};
-use super::bases::{BasePropertyEntry, ViewParams};
+use super::bases::{BasePropertyEntry, CreateBaseRequest, ViewParams};
 use super::error::ApiError;
 use crate::vault::base::{
-    BaseDefinition, Filter, PropertyDefinition, PropertyType, SYSTEM_FIELDS, validate_definition,
+    BaseDefinition, BaseFile, Filter, Op, PropertyDefinition, PropertyType, SYSTEM_FIELDS,
+    ViewDefinition, validate_definition,
 };
 use crate::vault::base_document;
 use crate::vault::property_value::coerce_property_value;
@@ -42,6 +43,23 @@ pub struct BaseCsvPreviewRequest {
     #[serde(default)]
     pub mappings: Vec<BaseCsvMappingOverride>,
     pub embed_filter: Option<Filter>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct BaseImportPreviewRequest {
+    pub name: String,
+    pub slug: String,
+    pub csv: String,
+    #[serde(default)]
+    pub mappings: Vec<BaseCsvMappingOverride>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct BaseImportPreviewResponse {
+    pub base: CreateBaseRequest,
+    /// The draft has no revision yet. Create it first and use the returned
+    /// revision, not the preview's empty revision, when creating members.
+    pub preview: BaseCsvPreviewResponse,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -289,6 +307,142 @@ fn typed_cell(raw: &str, field: &str, base: &BaseDefinition) -> Result<Value, St
     Ok(value)
 }
 
+const IMPORT_VIEW: &str = "All";
+
+fn new_import_base(name: String, slug: String, tag: String) -> BaseDefinition {
+    BaseDefinition {
+        slug,
+        file: BaseFile {
+            name,
+            description: None,
+            hide_member_properties: false,
+            title_template: None,
+            filter: Some(Filter::Cmp {
+                field: "tags".into(),
+                op: Op::Contains,
+                value: Value::String(tag),
+            }),
+            preview: Vec::new(),
+            properties: Vec::new(),
+            templates: Vec::new(),
+            views: vec![ViewDefinition {
+                name: IMPORT_VIEW.into(),
+                layout: "table".into(),
+                labels: Default::default(),
+                filter: None,
+                sort: Vec::new(),
+                group_by: None,
+                aggregates: Vec::new(),
+                color_rules: Vec::new(),
+                metrics: Vec::new(),
+                columns: Vec::new(),
+            }],
+        },
+    }
+}
+
+fn is_title(field: Option<&str>) -> bool {
+    matches!(field, Some("title" | "sys.title"))
+}
+
+fn configure_import_view(
+    view: &mut ViewDefinition,
+    mappings: &mut [BaseCsvMapping],
+    overridden: &HashSet<usize>,
+    had_title: bool,
+) {
+    // Respect an explicit decision to skip or repurpose a Title column. Only
+    // guess when the sheet never identified its title in the first place.
+    if !had_title
+        && !mappings.iter().any(|m| is_title(m.field.as_deref()))
+        && let Some(mapping) = mappings
+            .iter_mut()
+            .filter(|m| {
+                !overridden.contains(&m.column)
+                    && m.field.as_deref().is_some_and(|f| !writable_system(f))
+            })
+            .min_by_key(|m| !m.header.trim().eq_ignore_ascii_case("name"))
+    {
+        mapping.field = Some("title".into());
+    }
+    for mapping in mappings {
+        if let Some(field) = &mapping.field {
+            view.columns.push(field.clone());
+            if !mapping.header.trim().is_empty() {
+                view.labels
+                    .insert(field.clone(), mapping.header.trim().to_owned());
+            }
+        }
+    }
+}
+
+#[utoipa::path(
+    post, path = "/api/vault/bases/import/preview",
+    request_body = BaseImportPreviewRequest,
+    responses((status = 200, body = BaseImportPreviewResponse), (status = 400, body = ApiError), (status = 409, body = ApiError)),
+    tag = "Bases"
+)]
+pub async fn preview_new_import(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<BaseImportPreviewRequest>,
+) -> Result<Json<BaseImportPreviewResponse>, ApiError> {
+    let slug = request.slug;
+    if slug.is_empty()
+        || !slug
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+    {
+        return Err(ApiError::bad_request(
+            "Base slug must contain only letters, numbers, hyphens, or underscores",
+        ));
+    }
+    base_document::check_available(state.vault.root(), &slug)
+        .map_err(super::bases::document_error)?;
+    let tag = format!("base-{slug}");
+    let taken = state
+        .index
+        .with_index({
+            let tag = tag.clone();
+            move |index, _| {
+                index.connection().query_row(
+                    "SELECT EXISTS(SELECT 1 FROM tags WHERE tag = ?1)",
+                    [&tag],
+                    |row| row.get::<_, bool>(0),
+                )
+            }
+        })
+        .await
+        .map_err(|e| ApiError::internal(e.to_string()))?
+        .map_err(|e| ApiError::internal(e.to_string()))?;
+    if taken {
+        return Err(ApiError::conflict(format!(
+            "Membership tag `{tag}` already belongs to vault pages. Choose a different Base slug."
+        )));
+    }
+
+    let mut base = new_import_base(request.name, slug, tag);
+    let preview = plan_import(
+        &state,
+        &mut base,
+        IMPORT_VIEW,
+        BaseCsvPreviewRequest {
+            base_revision: String::new(),
+            csv: request.csv,
+            mappings: request.mappings,
+            embed_filter: None,
+        },
+        true,
+    )
+    .await?;
+    Ok(Json(BaseImportPreviewResponse {
+        base: CreateBaseRequest {
+            slug: base.slug,
+            definition: base.file.into(),
+        },
+        preview,
+    }))
+}
+
 #[utoipa::path(
     post, path = "/api/vault/bases/{slug}/views/{view}/import/preview",
     params(("slug" = String, Path), ("view" = String, Path)),
@@ -301,7 +455,7 @@ pub async fn preview_import(
     Path((slug, view)): Path<(String, String)>,
     Json(request): Json<BaseCsvPreviewRequest>,
 ) -> Result<Json<BaseCsvPreviewResponse>, ApiError> {
-    let stored =
+    let mut stored =
         base_document::load(state.vault.root(), &slug).map_err(super::bases::document_error)?;
     check_base_revision(&stored.revision, &request.base_revision)?;
     if stored.definition.view(&view).is_none() {
@@ -309,41 +463,98 @@ pub async fn preview_import(
             "base `{slug}` has no view named `{view}`"
         )));
     }
+    plan_import(&state, &mut stored.definition, &view, request, false)
+        .await
+        .map(Json)
+}
+
+struct CsvData {
+    headers: csv::StringRecord,
+    records: Vec<(usize, csv::StringRecord)>,
+    diagnostics: Vec<BaseCsvDiagnostic>,
+}
+
+fn read_csv(csv: &str) -> Result<CsvData, ApiError> {
+    const MAX_ROWS: usize = 10_000;
+    const MAX_COLUMNS: usize = 256;
+    const MAX_CELLS: usize = 100_000;
     let mut reader = csv::ReaderBuilder::new()
+        .has_headers(false)
         .flexible(true)
-        .from_reader(request.csv.as_bytes());
-    let headers = reader
-        .headers()
-        .map_err(|error| ApiError::bad_request(format!("invalid CSV header: {error}")))?
-        .clone();
+        .from_reader(csv.as_bytes());
+    let mut headers = csv::StringRecord::new();
     let mut diagnostics = Vec::new();
-    if headers.is_empty() {
-        diagnostics.push(diagnostic(None, None, None, "CSV requires a header row"));
-    }
     let mut records = Vec::new();
+    let mut cells = 0;
     for (index, record) in reader.records().enumerate() {
+        if index >= MAX_ROWS {
+            return Err(ApiError::bad_request(format!(
+                "Import exceeds {MAX_ROWS} rows including the header"
+            )));
+        }
         match record {
-            Ok(record) => records.push((index + 2, record)),
+            Ok(record) => {
+                if record.len() > MAX_COLUMNS {
+                    return Err(ApiError::bad_request(format!(
+                        "Import exceeds {MAX_COLUMNS} columns"
+                    )));
+                }
+                // A ragged record still costs one mapping operation per header.
+                cells += record.len().max(headers.len());
+                if cells > MAX_CELLS {
+                    return Err(ApiError::bad_request(format!(
+                        "Import exceeds {MAX_CELLS} cells"
+                    )));
+                }
+                if !headers.is_empty() {
+                    records.push((index + 1, record));
+                } else if record.iter().any(|cell| !cell.trim().is_empty()) {
+                    headers = record;
+                }
+            }
             Err(error) => diagnostics.push(diagnostic(
-                Some(index + 2),
+                Some(index + 1),
                 None,
                 None,
                 format!("invalid CSV record: {error}"),
             )),
         }
     }
+    if headers.is_empty() {
+        diagnostics.push(diagnostic(None, None, None, "CSV requires a header row"));
+    }
     if records.is_empty() {
         diagnostics.push(diagnostic(None, None, None, "CSV has no data rows"));
     }
+    Ok(CsvData {
+        headers,
+        records,
+        diagnostics,
+    })
+}
+
+async fn plan_import(
+    state: &Arc<AppState>,
+    base: &mut BaseDefinition,
+    view: &str,
+    request: BaseCsvPreviewRequest,
+    new_base: bool,
+) -> Result<BaseCsvPreviewResponse, ApiError> {
+    let CsvData {
+        headers,
+        records,
+        mut diagnostics,
+    } = read_csv(&request.csv)?;
     let mut mappings = headers
         .iter()
         .enumerate()
         .map(|(column, header)| BaseCsvMapping {
             column,
             header: header.to_owned(),
-            field: automatic_field(header, &stored.definition, &view),
+            field: automatic_field(header, base, view),
         })
         .collect::<Vec<_>>();
+    let had_title = new_base && mappings.iter().any(|m| is_title(m.field.as_deref()));
     let mut overridden = HashSet::new();
     for mapping in request.mappings {
         if mapping.column >= mappings.len() || !overridden.insert(mapping.column) {
@@ -356,6 +567,14 @@ pub async fn preview_import(
             continue;
         }
         mappings[mapping.column].field = mapping.field.map(|field| field.trim().to_owned());
+    }
+    if new_base {
+        configure_import_view(
+            &mut base.file.views[0],
+            &mut mappings,
+            &overridden,
+            had_title,
+        );
     }
     let mut targets = HashSet::new();
     for mapping in &mappings {
@@ -377,7 +596,6 @@ pub async fn preview_import(
             }
         }
     }
-    let mut base = stored.definition;
     let mut declarations = Vec::new();
     for mapping in &mappings {
         let Some(field) = &mapping.field else {
@@ -404,7 +622,7 @@ pub async fn preview_import(
             definition,
         });
     }
-    let validation = validate_definition(&slug, base.file.clone());
+    let validation = validate_definition(&base.slug, base.file.clone());
     for issue in validation.diagnostics {
         if matches!(
             issue.severity,
@@ -413,6 +631,16 @@ pub async fn preview_import(
             diagnostics.push(diagnostic(None, None, issue.path.as_deref(), issue.message));
         }
     }
+    // Only generated membership filters add a tag to explicit CSV edits.
+    // Other Base filters keep their normal validation and cannot be bypassed.
+    let membership_tag = match &base.file.filter {
+        Some(Filter::Cmp {
+            field,
+            op: Op::Contains,
+            value: Value::String(tag),
+        }) if field == "tags" && tag.strip_prefix("base-") == Some(base.slug.as_str()) => Some(tag),
+        _ => None,
+    };
     let mut rows = Vec::with_capacity(records.len());
     for (row_number, record) in records {
         let mut row = BaseCsvPreviewRow {
@@ -440,10 +668,12 @@ pub async fn preview_import(
             let Some(raw) = record.get(mapping.column) else {
                 continue;
             };
-            match typed_cell(raw, field, &base) {
-                Ok(value) if mapping_key(field) == "title" => {
-                    title = Some(value.as_str().unwrap_or_default().to_owned());
-                    row.title = title.clone().unwrap_or_default();
+            match typed_cell(raw, field, base) {
+                Ok(value) if is_title(Some(field)) => {
+                    title = Some(match value {
+                        Value::String(title) => title,
+                        _ => String::new(),
+                    });
                 }
                 Ok(value) => {
                     row.fields.insert(field.clone(), value);
@@ -456,18 +686,34 @@ pub async fn preview_import(
                 )),
             }
         }
+        if let Some(tag) = membership_tag {
+            let field = if row.fields.contains_key("sys.tags") {
+                "sys.tags"
+            } else {
+                "tags"
+            };
+            let tags = row.fields.entry(field.to_owned()).or_default();
+            match tags {
+                Value::Null => *tags = Value::Array(vec![Value::String(tag.clone())]),
+                Value::Array(values) if !values.iter().any(|v| v.as_str() == Some(tag)) => {
+                    values.push(Value::String(tag.clone()))
+                }
+                _ => {}
+            }
+        }
         let candidate = BaseMemberCreateRequest {
-            base_revision: stored.revision.clone(),
-            view: view.clone(),
+            base_revision: String::new(), // Revision is checked by the endpoint, not candidate validation.
+            view: view.to_owned(),
             title,
-            fields: row.fields.clone(),
+            fields: std::mem::take(&mut row.fields),
             embed_filter: request.embed_filter.clone(),
             template: None,
             body: None,
         };
-        match prepare_member_candidate(&state, &base, &candidate, None, "csv-preview").await {
+        match prepare_member_candidate(state, base, &candidate, None, "csv-preview").await {
             Ok((meta, _, _)) => row.title = meta.title.unwrap_or_default(),
             Err(error) => {
+                row.title = candidate.title.unwrap_or_default();
                 // Infrastructure errors are not mislabeled as bad user rows.
                 if error.status >= 500 {
                     return Err(error);
@@ -494,17 +740,18 @@ pub async fn preview_import(
                 }
             }
         }
+        row.fields = candidate.fields;
         rows.push(row);
     }
     let valid = diagnostics.is_empty() && rows.iter().all(|row| row.diagnostics.is_empty());
-    Ok(Json(BaseCsvPreviewResponse {
-        base_revision: stored.revision,
+    Ok(BaseCsvPreviewResponse {
+        base_revision: request.base_revision,
         mappings,
         declarations,
         rows,
         diagnostics,
         valid,
-    }))
+    })
 }
 
 fn csv_value(value: &Value) -> String {
