@@ -1,4 +1,4 @@
-import { assert, describe, expect, it } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 import {
   captureFolioHistoryLocation,
   clearFolioHistoryState,
@@ -416,6 +416,55 @@ describe("useWorkspaceStore updateTabPath", () => {
     const paths = useWorkspaceStore.getState().openHistory.map((e) => e.path);
     expect(paths).toContain("projects/x.md");
     expect(paths).not.toContain("notes/x.md");
+  });
+
+  it("preserves mountKey across in-place promotion, clears it on regular repoint, and omits it from persistence", () => {
+    useWorkspaceStore.setState({
+      tabs: [],
+      activeTabId: null,
+      openHistory: [],
+    });
+    const guard = vi.fn(() => true);
+    const unregister = registerWorkspaceTransitionGuard(guard);
+    try {
+      useWorkspaceStore.setState({
+        tabs: [
+          {
+            id: "t1",
+            type: "page",
+            path: "journals/2026-12-05.md",
+            label: "2026-12-05",
+          },
+        ],
+        activeTabId: "t1",
+      });
+
+      useWorkspaceStore
+        .getState()
+        .updateTabPath(
+          "t1",
+          "journals/20261205.2026-12-05.Ab12Cd34.md",
+          "2026-12-05",
+          { preserveMount: true },
+        );
+
+      expect(guard).not.toHaveBeenCalled();
+      expect(useWorkspaceStore.getState().tabs[0]).toMatchObject({
+        path: "journals/20261205.2026-12-05.Ab12Cd34.md",
+        mountKey: "journals/2026-12-05.md",
+      });
+      const persisted = useWorkspaceStore.persist
+        .getOptions()
+        .partialize?.(useWorkspaceStore.getState());
+      expect(persisted?.tabs?.[0]).not.toHaveProperty("mountKey");
+    } finally {
+      unregister();
+    }
+
+    useWorkspaceStore
+      .getState()
+      .updateTabPath("t1", "journals/2026-12-04.md", "2026-12-04");
+    expect(useWorkspaceStore.getState().tabs[0]).not.toHaveProperty("mountKey");
   });
 });
 

@@ -150,6 +150,85 @@ describe("useFolioTab", () => {
     });
   });
 
+  it("holds today's journal redirect while a draft is editing or saving, and promotes in place once saved", () => {
+    const initial = {
+      ...PROPS,
+      path: todayJournalPath(),
+      title: "2026-12-05",
+      todayJournal: {
+        path: "journals/20261205.2026-12-05.Ab12Cd34.md",
+        meta: { title: "2026-12-05" },
+      },
+    };
+    useWorkspaceStore.setState({
+      tabs: [
+        {
+          id: TAB,
+          type: "page",
+          path: initial.path,
+          label: "2026-12-05",
+        },
+      ],
+      activeTabId: TAB,
+      quires: {},
+    });
+    const bodyRef: RefObject<HTMLDivElement | null> = { current: null };
+    const folioEditorRef: RefObject<CustomEditor | null> = { current: null };
+    const { rerender } = renderHook(
+      (editorOverrides: {
+        saveStatus?: "saved" | "saving" | "unsaved" | "error";
+        ensuredPath?: string | null;
+        promotedPath?: string | null;
+      }) =>
+        useFolioTab({
+          tabId: TAB,
+          path: initial.path,
+          editor: {
+            pageId: null,
+            title: initial.title,
+            isLoading: false,
+            isEditorSynchronized: true,
+            ...editorOverrides,
+          },
+          todayJournal: initial.todayJournal,
+          conversationReadOnly: false,
+          bodyRef,
+          folioEditorRef,
+        }),
+      {
+        initialProps: {
+          saveStatus: "saving",
+          ensuredPath: null,
+          promotedPath: null,
+        } as {
+          saveStatus?: "saved" | "saving" | "unsaved" | "error";
+          ensuredPath?: string | null;
+          promotedPath?: string | null;
+        },
+      },
+    );
+
+    expect(tab()?.path).toBe(initial.path);
+
+    rerender({
+      saveStatus: "error",
+      ensuredPath: initial.todayJournal.path,
+      promotedPath: null,
+    });
+    expect(tab()?.path).toBe(initial.path);
+
+    rerender({
+      saveStatus: "saved",
+      ensuredPath: initial.todayJournal.path,
+      promotedPath: initial.todayJournal.path,
+    });
+    expect(tab()).toMatchObject({
+      path: initial.todayJournal.path,
+      label: "2026-12-05",
+      mountKey: initial.path,
+    });
+  });
+
   it("leaves the tab alone when today's journal is this page", () => {
     setup({ todayJournal: { path: PATH, meta: { title: "Same" } } });
     expect(tab()).toMatchObject({ path: PATH, label: "a" });
@@ -250,6 +329,16 @@ describe("useTodayJournal", () => {
     const { result } = renderHook(() => useTodayJournal(todayJournalPath()));
     expect(result.current).toEqual({
       pending: true,
+      target: journalToday.data,
+    });
+  });
+
+  it("is not pending when today's journal already lives at the draft path", () => {
+    const draft = todayJournalPath();
+    journalToday.data = { path: draft, meta: { title: "Today" } };
+    const { result } = renderHook(() => useTodayJournal(draft));
+    expect(result.current).toEqual({
+      pending: false,
       target: journalToday.data,
     });
   });

@@ -986,6 +986,75 @@ describe("usePageEditor draft mode", () => {
     expect(result.current.bodyMarkdown).toBe("Today body\n");
     expect(ensure).not.toHaveBeenCalled();
   });
+
+  it("promotes a saved draft to its canonical path without resetting documentKey, editorRevision, or loading state", async () => {
+    let canonicalLoaded: ReturnType<typeof makePage> | undefined;
+    usePageMock.mockImplementation((path: string) => {
+      if (path === CANONICAL_TODAY_PATH) {
+        return {
+          data: canonicalLoaded,
+          isLoading: canonicalLoaded === undefined,
+          error: null,
+          refetch: refetchPageMock,
+        };
+      }
+      return {
+        data: undefined,
+        isLoading: false,
+        error: { status: 404, error: "not found" },
+        refetch: refetchPageMock,
+      };
+    });
+    const ensure = vi
+      .fn()
+      .mockResolvedValue({ page: ensuredPage(), created: true });
+    mutateAsyncMock.mockResolvedValue({
+      ...makePage("Draft text"),
+      path: CANONICAL_TODAY_PATH,
+      revision: "rev-f",
+    });
+
+    const { result, rerender } = renderHook(
+      ({ path }: { path: string }) =>
+        usePageEditor(path, path === TODAY_PATH ? { ensure } : undefined),
+      { initialProps: { path: TODAY_PATH } },
+    );
+    const initialDocumentKey = result.current.documentKey;
+    const initialRevision = result.current.editorRevision;
+
+    act(() =>
+      result.current.onSlateChange(paragraph("Draft text"), astChangeEditor()),
+    );
+    await flushDraftSave();
+
+    expect(result.current.ensuredPath).toBe(CANONICAL_TODAY_PATH);
+    expect(result.current.promotedPath).toBe(CANONICAL_TODAY_PATH);
+
+    // Promote path before the canonical GET settles.
+    rerender({ path: CANONICAL_TODAY_PATH });
+    expect(result.current.documentKey).toBe(initialDocumentKey);
+    expect(result.current.editorRevision).toBe(initialRevision);
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.isEditorSynchronized).toBe(true);
+    expect(result.current.editorValue).toEqual(paragraph("Draft text"));
+
+    // Resolve the canonical GET with the matching saved body.
+    canonicalLoaded = {
+      ...makePage("Draft text"),
+      path: CANONICAL_TODAY_PATH,
+      revision: "rev-f",
+    };
+    rerender({ path: CANONICAL_TODAY_PATH });
+    expect(result.current.documentKey).toBe(initialDocumentKey);
+    expect(result.current.editorRevision).toBe(initialRevision);
+    expect(result.current.ensuredPath).toBeNull();
+    expect(result.current.promotedPath).toBeNull();
+
+    // Switching back to the draft path afterward is a real page change and gets a new key.
+    rerender({ path: TODAY_PATH });
+    expect(result.current.documentKey).not.toBe(initialDocumentKey);
+    expect(result.current.editorRevision).toBe(initialRevision + 1);
+  });
 });
 
 describe("usePageEditor error exposure", () => {

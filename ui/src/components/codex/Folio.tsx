@@ -67,7 +67,11 @@ import { useCollapsibleRail } from "#/components/codex/useCollapsibleRail";
 import { useEmbedTocExpander } from "#/components/codex/useEmbedTocExpander";
 import { useFolioMode } from "#/components/codex/useFolioMode";
 import { useFolioRestoration } from "#/components/codex/useFolioRestoration";
-import { useFolioTab, useTodayJournal } from "#/components/codex/useFolioTab";
+import {
+  shouldHoldTodayJournalRedirect,
+  useFolioTab,
+  useTodayJournal,
+} from "#/components/codex/useFolioTab";
 import {
   RawMarkdownNavigationGuard,
   useRawMarkdownSession,
@@ -336,7 +340,8 @@ export function Folio({ tabId, path }: FolioProps) {
     generatedChangePending: editor.generatedChangePending === true,
     encrypted,
     encryptionStatus: encryptionState.status,
-    journalTodayPending: todayJournal.pending,
+    journalTodayPending:
+      todayJournal.pending && !shouldHoldTodayJournalRedirect(editor),
     rawSessionOpen: rawMarkdownSession !== null,
   });
   const { onEditorUnmount } = useFolioRestoration({
@@ -581,9 +586,10 @@ export function Folio({ tabId, path }: FolioProps) {
     />
   ) : null;
 
+  const documentKey = editor.documentKey ?? path;
   const document = (
     <PageAttachmentGallery
-      key={path}
+      key={documentKey}
       pagePath={path}
       markdown={attachmentMarkdown}
       attachedPaths={editor.attachments}
@@ -743,7 +749,7 @@ export function Folio({ tabId, path }: FolioProps) {
                   }}
                 >
                   <FolioSlateEditor
-                    key={`${path}:${editor.editorRevision}`}
+                    key={`${documentKey}:${editor.editorRevision}`}
                     initialValue={currentEditorValue}
                     protectedPage={encrypted}
                     onUploaded={(attachment) => {
@@ -923,7 +929,7 @@ export function Folio({ tabId, path }: FolioProps) {
               >
                 <div className="mt-2">
                   <AttachmentManager
-                    key={path}
+                    key={documentKey}
                     protectedPage={encrypted}
                     pagePath={path}
                     pageMarkdown={attachmentMarkdown}

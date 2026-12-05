@@ -92,6 +92,12 @@ export interface PageEditorState {
    *  genuinely means the file is missing, rather than a transient failure. */
   pageNotFound: boolean;
   isDraft: boolean;
+  /** Stable React key for this page lifecycle; survives in-place draft promotion. */
+  documentKey: string;
+  /** Canonical path returned by `ensure()` while a draft is promoting. */
+  ensuredPath: string | null;
+  /** Canonical path once the first save after `ensure()` has persisted and the host tab may repoint in place. */
+  promotedPath: string | null;
   initialValue: Descendant[];
   /** Latest live Slate AST, including edits that have not saved yet. */
   editorValue: Descendant[];
@@ -158,8 +164,19 @@ export function usePageEditor(
     encryptionState.status === "plain" ? encryptionState.body : null;
   const pageNotFound = isApiError(error) && error.status === 404;
   const canDraft = Boolean(options?.ensure);
-  const [ensured, setEnsured] = useState(false);
+  const [ensuredPath, setEnsuredPath] = useState<string | null>(null);
+  const [promotedPath, setPromotedPath] = useState<string | null>(null);
+  const ensured = ensuredPath !== null;
   const isDraft = pageNotFound && canDraft && !ensured && !page;
+  const [session, setSession] = useState({ path, epoch: 0 });
+  if (session.path !== path) {
+    const isDraftPromotion = promotedPath === path || ensuredPath === path;
+    setSession({
+      path,
+      epoch: isDraftPromotion ? session.epoch : session.epoch + 1,
+    });
+  }
+  const documentKey = String(session.epoch);
   // Mirrored into refs so doSave reads current values without new deps (same
   // pattern as doSaveRef below). Assigned in an effect rather than during
   // render: React runs every cleanup in a commit before any setup, so the
@@ -183,7 +200,7 @@ export function usePageEditor(
   const [tags, setTagsState] = useState<string[]>([]);
   const [aliases, setAliasesState] = useState<string[]>([]);
   const [attachments, setAttachmentsState] = useState<string[]>([]);
-  const attachmentLifecycle = useMemo(() => ({ path }), [path]);
+  const attachmentLifecycle = useMemo(() => ({ documentKey }), [documentKey]);
   const attachmentLifecycleRef = useRef(attachmentLifecycle);
   useEffect(() => {
     attachmentLifecycleRef.current = attachmentLifecycle;
@@ -276,13 +293,20 @@ export function usePageEditor(
   useEffect(() => {
     if (previousPathRef.current === path) return;
     previousPathRef.current = path;
+    if (savePathRef.current === path) {
+      // The host tab just promoted this live draft to the canonical path that
+      // ensure() created. Keep local refs, save epoch, and Slate instance intact
+      // so focus, caret, and undo history survive.
+      return;
+    }
     lifecycleRef.current += 1;
     generatedChangeRef.current = null;
     drainingGeneratedChangeRef.current = false;
     ignoredServerPageRef.current = undefined;
     setGeneratedChangePending(false);
 
-    setEnsured(false);
+    setEnsuredPath(null);
+    setPromotedPath(null);
     titleRef.current = "";
     tagsRef.current = [];
     aliasesRef.current = [];
@@ -312,6 +336,17 @@ export function usePageEditor(
     setSaveStatus("saved");
     setEditorRevision((revision) => revision + 1);
   }, [path]);
+
+  useEffect(() => {
+    if (
+      promotedPath !== null &&
+      path === promotedPath &&
+      (page !== undefined || error != null)
+    ) {
+      setEnsuredPath(null);
+      setPromotedPath(null);
+    }
+  }, [error, page, path, promotedPath]);
 
   const previousLockEpochRef = useRef(lockEpoch);
   useEffect(() => {
@@ -376,10 +411,14 @@ export function usePageEditor(
     setSaveStatus("saved");
   }, [initialValue, page, plainBody]);
 
+  const pageEncrypted = page?.encrypted === true;
+
   const doSave = useCallback((): Promise<void> => {
-    // Capturing the path is intentional. It changes this callback's identity so
-    // the cleanup effect flushes the outgoing page before path-scoped refs reset.
-    void path;
+    // Capturing documentKey is intentional. It changes this callback's identity
+    // on real page switches so the cleanup effect flushes the outgoing page
+    // before path-scoped refs reset, without flushing early on an in-place
+    // draft promotion.
+    void documentKey;
     if (generatedChangeRef.current && !drainingGeneratedChangeRef.current) {
       return Promise.resolve();
     }
@@ -412,8 +451,9 @@ export function usePageEditor(
     // change exists precisely to persist the outgoing page's last edit.
     const saveEpoch = requestedEpoch;
     const isStale = () => lifecycleRef.current !== saveEpoch;
-    const encrypted = page?.encrypted === true;
+    const encrypted = pageEncrypted;
 
+    let persistedPath: string | null = null;
     const savePass = async (): Promise<void> => {
       // Snapshot generation counters at save start. A successful save advances
       // only these watermarks, so edits made while the request is in flight stay
@@ -529,7 +569,7 @@ export function usePageEditor(
             attachmentsRef.current = nextAttachments;
             setAttachmentsState(nextAttachments);
             isDraftRef.current = false;
-            setEnsured(true);
+            setEnsuredPath(requestPath);
           }
         }
 
@@ -562,6 +602,7 @@ export function usePageEditor(
         if (isStale()) return;
 
         revisionRef.current = response.revision;
+        persistedPath = requestPath;
         savedRef.current = {
           title: response.meta.title ?? "",
           tags: response.meta.tags ?? [],
@@ -617,6 +658,13 @@ export function usePageEditor(
         saveRequestedRef.current = false;
         await savePass();
       } while (saveRequestedRef.current && !isStale());
+      if (
+        !isStale() &&
+        persistedPath !== null &&
+        persistedPath !== previousPathRef.current
+      ) {
+        setPromotedPath(persistedPath);
+      }
     })().finally(() => {
       if (saveFlightRef.current?.promise === flightPromise) {
         saveFlightRef.current = null;
@@ -624,7 +672,7 @@ export function usePageEditor(
     });
     saveFlightRef.current = { epoch: saveEpoch, promise: flightPromise };
     return flightPromise;
-  }, [encryptionActions, page?.encrypted, path, updatePageMutateAsync]);
+  }, [documentKey, encryptionActions, pageEncrypted, updatePageMutateAsync]);
 
   doSaveRef.current = doSave;
 
@@ -924,11 +972,20 @@ export function usePageEditor(
 
   const getRevision = useCallback(() => revisionRef.current, []);
 
+  const sameLifecycle =
+    previousPathRef.current === path ||
+    promotedPath === path ||
+    ensuredPath === path;
+  const awaitingPromotedPage =
+    (promotedPath === path || (ensuredPath === path && !canDraft)) &&
+    !page &&
+    !error;
+  const effectiveLoading = awaitingPromotedPage ? false : isLoading;
   const localEditorIsDirty =
     bodyEditGenRef.current > savedBodyGenRef.current ||
     metaEditGenRef.current > savedMetaGenRef.current;
   const editorRemountPending =
-    previousPathRef.current !== path ||
+    !sameLifecycle ||
     (page?.encrypted === true && previousLockEpochRef.current !== lockEpoch) ||
     (page !== undefined &&
       page !== ignoredServerPageRef.current &&
@@ -938,9 +995,9 @@ export function usePageEditor(
       (editorValueRef.current.length === 0 ||
         savedRef.current.body !== plainBody));
   const isEditorSynchronized =
-    !isLoading &&
+    !effectiveLoading &&
     (error != null ||
-      (isDraft && !editorRemountPending) ||
+      ((isDraft || awaitingPromotedPage) && !editorRemountPending) ||
       (page !== undefined && plainBody !== null && !editorRemountPending));
 
   // Sent on its own: a metadata-only write is permitted even while the body is
@@ -958,13 +1015,16 @@ export function usePageEditor(
   );
 
   return {
-    isLoading,
+    isLoading: effectiveLoading,
     error: pageNotFound && canDraft ? null : error,
     pageNotFound,
     isDraft,
+    documentKey,
+    ensuredPath,
+    promotedPath,
     initialValue,
     editorValue:
-      previousPathRef.current === path && editorValueRef.current.length > 0
+      sameLifecycle && editorValueRef.current.length > 0
         ? editorValueRef.current
         : initialValue,
     editorRevision,

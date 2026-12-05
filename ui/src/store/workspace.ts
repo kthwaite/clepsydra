@@ -124,6 +124,13 @@ export interface TabDescriptor {
   focusHeading?: string;
   /** Identity used to claim a focus request at most once. Never persisted. */
   focusRequestId?: string;
+  /** Stable Folio mount key kept across an in-place draft promotion. Never persisted. */
+  mountKey?: string;
+}
+
+export interface UpdateTabPathOptions {
+  /** Keep the tab's Folio mounted across an in-place draft promotion. */
+  preserveMount?: boolean;
 }
 
 export interface WorkspaceState {
@@ -182,7 +189,12 @@ interface WorkspaceActions {
   moveTab: (sourceTabId: string, target: TabMoveTarget) => void;
   updateTabLabel: (tabId: string, label: string) => void;
   setTabPageId: (tabId: string, pageId: string) => void;
-  updateTabPath: (tabId: string, path: string, label?: string) => void;
+  updateTabPath: (
+    tabId: string,
+    path: string,
+    label?: string,
+    options?: UpdateTabPathOptions,
+  ) => void;
   setNavigationMode: (mode: NavigationMode) => void;
   createQuire: (tabIds: readonly string[], name: string) => void;
   addTabsToQuire: (tabIds: readonly string[], quireId: string) => void;
@@ -215,6 +227,13 @@ function withoutTabFocus(tab: TabDescriptor): TabDescriptor {
     focusRequestId: ___,
     ...rest
   } = tab;
+  return rest;
+}
+
+function withoutTransientTabFields(tab: TabDescriptor): TabDescriptor {
+  const withoutFocus = withoutTabFocus(tab);
+  if (withoutFocus.mountKey === undefined) return withoutFocus;
+  const { mountKey: _, ...rest } = withoutFocus;
   return rest;
 }
 
@@ -667,14 +686,18 @@ export const useWorkspaceStore = create<WorkspaceState & WorkspaceActions>()(
         });
       },
 
-      updateTabPath(tabId, path, label) {
+      updateTabPath(tabId, path, label, options) {
+        const preserveMount = options?.preserveMount === true;
         const currentTab = get().tabs.find((tab) => tab.id === tabId);
         if (
+          !preserveMount &&
           workspaceTransitionDepth === 0 &&
           currentTab?.id === get().activeTabId &&
           currentTab.path !== path
         ) {
-          runWorkspaceTransition(() => get().updateTabPath(tabId, path, label));
+          runWorkspaceTransition(() =>
+            get().updateTabPath(tabId, path, label, options),
+          );
           return;
         }
         if (currentTab && currentTab.path !== path) {
@@ -693,11 +716,21 @@ export const useWorkspaceStore = create<WorkspaceState & WorkspaceActions>()(
                 )
               : state.openHistory;
           return {
-            tabs: state.tabs.map((t) =>
-              t.id === tabId
-                ? { ...t, path, ...(label !== undefined ? { label } : {}) }
-                : t,
-            ),
+            tabs: state.tabs.map((t) => {
+              if (t.id !== tabId) return t;
+              const { mountKey: currentMountKey, ...rest } = t;
+              const nextMountKey = preserveMount
+                ? (currentMountKey ?? (oldPath !== path ? oldPath : undefined))
+                : undefined;
+              return {
+                ...rest,
+                path,
+                ...(label !== undefined ? { label } : {}),
+                ...(nextMountKey !== undefined
+                  ? { mountKey: nextMountKey }
+                  : {}),
+              };
+            }),
             openHistory: nextHistory,
           };
         });
@@ -1001,7 +1034,7 @@ export const useWorkspaceStore = create<WorkspaceState & WorkspaceActions>()(
         migrateWorkspace(persisted, version),
       partialize: (state) => ({
         ...state,
-        tabs: state.tabs.map(withoutTabFocus),
+        tabs: state.tabs.map(withoutTransientTabFields),
       }),
     },
   ),

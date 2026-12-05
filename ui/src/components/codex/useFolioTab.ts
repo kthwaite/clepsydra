@@ -30,8 +30,12 @@ export function useTodayJournal(path: string): {
     useAiJournalToday(isTodayAiDraftPath);
   return {
     pending: Boolean(
-      (isTodayDraftPath && (isJournalTodayLoading || journalToday)) ||
-        (isTodayAiDraftPath && (isAiJournalTodayLoading || aiJournalToday)),
+      (isTodayDraftPath &&
+        (isJournalTodayLoading ||
+          (journalToday && journalToday.path !== path))) ||
+        (isTodayAiDraftPath &&
+          (isAiJournalTodayLoading ||
+            (aiJournalToday && aiJournalToday.path !== path))),
     ),
     target: isTodayDraftPath
       ? journalToday
@@ -41,13 +45,32 @@ export function useTodayJournal(path: string): {
   };
 }
 
+/** True while a live today's-journal draft owns local edits or an active
+ *  create-on-first-write promotion and must not be replaced by the stale-draft
+ *  redirect surface. */
+export function shouldHoldTodayJournalRedirect(
+  editor: Partial<
+    Pick<PageEditorState, "saveStatus" | "ensuredPath" | "promotedPath">
+  >,
+): boolean {
+  return (
+    editor.saveStatus === "unsaved" ||
+    editor.saveStatus === "saving" ||
+    Boolean(editor.ensuredPath) ||
+    Boolean(editor.promotedPath)
+  );
+}
+
 type FolioTabOptions = {
   tabId: string;
   path: string;
   editor: Pick<
     PageEditorState,
     "pageId" | "title" | "isLoading" | "isEditorSynchronized"
-  >;
+  > &
+    Partial<
+      Pick<PageEditorState, "saveStatus" | "ensuredPath" | "promotedPath">
+    >;
   todayJournal: TodayJournalTarget | null | undefined;
   /** The body is a read-only conversation, so a focus request lands on the
    *  block's element instead of the Slate caret. */
@@ -84,15 +107,36 @@ export function useFolioTab({
     if (editor.pageId) setTabPageId(tabId, editor.pageId);
   }, [editor.pageId, setTabPageId, tabId]);
 
+  const promotedPath = editor.promotedPath ?? null;
+  const holdTodayRedirect = shouldHoldTodayJournalRedirect(editor);
+
   useEffect(() => {
-    if (todayJournal?.path && todayJournal.path !== path) {
+    if (promotedPath && promotedPath !== path) {
+      updateTabPath(tabId, promotedPath, editor.title || undefined, {
+        preserveMount: true,
+      });
+      return;
+    }
+    if (
+      !holdTodayRedirect &&
+      todayJournal?.path &&
+      todayJournal.path !== path
+    ) {
       updateTabPath(
         tabId,
         todayJournal.path,
         todayJournal.meta.title ?? undefined,
       );
     }
-  }, [todayJournal, path, tabId, updateTabPath]);
+  }, [
+    editor.title,
+    holdTodayRedirect,
+    path,
+    promotedPath,
+    tabId,
+    todayJournal,
+    updateTabPath,
+  ]);
 
   useEffect(() => {
     if (editor.title) updateTabLabel(tabId, editor.title);

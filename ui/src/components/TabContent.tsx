@@ -34,7 +34,10 @@ export function TabContent() {
 
   if (mode === "folio" && activeTab?.path) {
     return (
-      <FolioBoundary key={activeTab.path} path={activeTab.path}>
+      <FolioBoundary
+        key={`${activeTab.id}:${activeTab.mountKey ?? activeTab.path}`}
+        path={activeTab.path}
+      >
         <Folio tabId={activeTab.id} path={activeTab.path} />
       </FolioBoundary>
     );
