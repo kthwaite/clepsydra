@@ -38,7 +38,7 @@ const CHIP_ICON_BUTTON = cn(
   FOCUS_RING_NATIVE,
 );
 
-const LABEL = "text-[13px] text-mute";
+const LABEL = "text-[12.5px] text-mute";
 
 /** MEETING header band: when the meeting happened and which person pages it
  *  names. FOLIO renders these facts under the title/tags header.
@@ -142,28 +142,30 @@ export function MeetingMeta({
     <section
       aria-label="Meeting details"
       data-testid="meeting-header"
-      className="mb-3 grid grid-cols-[92px_minmax(0,1fr)] items-start gap-x-4 gap-y-[18px]"
+      className="mb-3 flex flex-col gap-y-[18px]"
     >
-      <div className={cn(LABEL, "pt-2")}>Occurred</div>
-      <div className="flex min-w-0 items-center gap-2">
-        <div className="min-w-0 max-w-[18rem] flex-1">
-          {protectedPage || saving ? (
-            occurredAt ? (
-              <time dateTime={occurredAt} className="text-[14px] text-ink-2">
-                {occurredAt}
-              </time>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex max-w-full items-center gap-1.5">
+          <span className={LABEL}>Occurred</span>
+          <div className="w-60 min-w-0">
+            {protectedPage || saving ? (
+              occurredAt ? (
+                <time dateTime={occurredAt} className="text-[14px] text-ink-2">
+                  {occurredAt}
+                </time>
+              ) : (
+                <span className="text-[14px] text-mute">Not recorded</span>
+              )
             ) : (
-              <span className="text-[14px] text-mute">Not recorded</span>
-            )
-          ) : (
-            <EditableCell
-              value={occurredAt}
-              definition={OCCURRED_AT_DEFINITION}
-              ariaLabel="occurred at"
-              commitOnBlur
-              onCommit={(value) => void setOccurredAt(value)}
-            />
-          )}
+              <EditableCell
+                value={occurredAt}
+                definition={OCCURRED_AT_DEFINITION}
+                ariaLabel="occurred at"
+                commitOnBlur
+                onCommit={(value) => void setOccurredAt(value)}
+              />
+            )}
+          </div>
         </div>
         {!protectedPage && !occurredAt && (
           <Button
@@ -178,7 +180,7 @@ export function MeetingMeta({
         )}
       </div>
 
-      <div className="col-span-full flex min-w-0 flex-wrap items-center gap-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <span id={attendeesLabelId} className={LABEL}>
           Attendees:
         </span>
@@ -252,7 +254,7 @@ export function MeetingMeta({
         )}
 
         {saveError && (
-          <p role="alert" className="col-span-full m-0 text-[12.5px] text-hot">
+          <p role="alert" className="m-0 basis-full text-[12.5px] text-hot">
             {saveError}
           </p>
         )}
