@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import type { components, operations } from "#/api/schema";
 import { fetchClient } from "./client";
 import { invalidatePageContent, queryKeys } from "./keys";
@@ -108,14 +109,28 @@ export function useToggleTaskStatus() {
   return useMutation<
     TaskItem,
     Error,
-    { pagePath: string; spanStart: number; status: string }
+    {
+      pagePath: string;
+      spanStart: number;
+      status: string;
+      expectedStatus: string;
+      expectedContent: string;
+    }
   >({
-    mutationFn: async ({ pagePath, spanStart, status }) => {
+    mutationFn: async ({
+      pagePath,
+      spanStart,
+      status,
+      expectedStatus,
+      expectedContent,
+    }) => {
       const { data, error } = await fetchClient.PUT("/api/vault/tasks/status", {
         body: {
           page_path: pagePath,
           span_start: spanStart,
           status,
+          expected_status: expectedStatus,
+          expected_content: expectedContent,
         },
       });
       if (error) throw apiError(error, "Failed to update task");
@@ -124,5 +139,15 @@ export function useToggleTaskStatus() {
     },
     onSuccess: (_data, variables) =>
       invalidatePageContent(qc, variables.pagePath),
+    onError: (error) => {
+      toast.error("Couldn’t update Todo", { description: error.message });
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.tasks.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.agenda.all }),
+        qc.invalidateQueries({
+          queryKey: ["get", "/api/vault/index/calendar"],
+        }),
+      ]);
+    },
   });
 }

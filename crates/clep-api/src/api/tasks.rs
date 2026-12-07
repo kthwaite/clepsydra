@@ -106,6 +106,10 @@ pub struct UpdateStatusRequest {
     pub page_path: String,
     pub span_start: i64,
     pub status: String,
+    /// Indexed checkbox status the caller saw before requesting this change.
+    pub expected_status: Option<String>,
+    /// Parsed Todo text (as returned by the listing), not raw markdown.
+    pub expected_content: Option<String>,
 }
 
 // ---------------------------------------------------------------------------
@@ -605,13 +609,23 @@ pub async fn update_task_status(
             body.page_path
         ))
     };
-    let task_state = parse_blocks(body_text)
+    let task = parse_blocks(body_text)
         .into_iter()
         .find(|block| block.span.start == span_start && block.checkbox.is_some())
-        .and_then(|block| block.checkbox)
         .ok_or_else(stale)?;
+    if body
+        .expected_content
+        .as_ref()
+        .is_some_and(|value| value != &task.content)
+        || body
+            .expected_status
+            .as_ref()
+            .is_some_and(|value| task.properties.get("status") != Some(value))
+    {
+        return Err(ApiError::conflict("Todo changed since it was listed"));
+    }
     let (checkbox_offset, _) = task_marker_at(body_text, span_start)
-        .filter(|(_, marker_state)| *marker_state == task_state)
+        .filter(|(_, marker_state)| Some(*marker_state) == task.checkbox)
         .ok_or_else(stale)?;
 
     let replacement = match new_status {

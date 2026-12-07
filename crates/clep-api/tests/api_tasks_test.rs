@@ -1446,6 +1446,33 @@ fn toggle_page_body(tmp: &TempDir) -> String {
         .to_string()
 }
 
+#[tokio::test]
+async fn update_task_status_checks_the_callers_snapshot_before_writing() {
+    let body = "- [ ] Buy hops [due:: 2026-12-01]\n";
+    let (server, tmp) = setup_toggle_page(body);
+    for (expected_content, expected_status, outcome) in [
+        (Some("Bottle the stout"), None, StatusCode::CONFLICT),
+        (None, Some("cancelled"), StatusCode::CONFLICT),
+        (Some("Buy hops"), Some("todo"), StatusCode::OK),
+    ] {
+        server
+            .put("/api/vault/tasks/status")
+            .json(&serde_json::json!({
+                "page_path": "toggle.md", "span_start": 0, "status": "done",
+                "expected_content": expected_content, "expected_status": expected_status
+            }))
+            .await
+            .assert_status(outcome);
+        if outcome == StatusCode::CONFLICT {
+            assert_eq!(toggle_page_body(&tmp), body);
+        }
+    }
+    assert_eq!(
+        toggle_page_body(&tmp),
+        "- [x] Buy hops [due:: 2026-12-01]\n"
+    );
+}
+
 /// Regression: the handler searched a 20-byte window from the item start for
 /// `[ ]`, then `[x]`, `[X]`, `[-]`, so a short done or cancelled task lost the
 /// edit to any other marker in that window.

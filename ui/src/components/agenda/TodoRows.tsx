@@ -79,6 +79,8 @@ export function TodoRow({ todo }: { todo: TodoRowItem }) {
             pagePath: todo.page_path,
             spanStart: todo.span_start,
             status: next,
+            expectedStatus: todo.status,
+            expectedContent: todo.content,
           })
         }
         isDisabled={toggle.isPending}

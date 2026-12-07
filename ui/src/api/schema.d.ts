@@ -4576,6 +4576,10 @@ export interface components {
         };
         /** @description Request body for `PUT /tasks/status`. */
         UpdateStatusRequest: {
+            /** @description Parsed Todo text (as returned by the listing), not raw markdown. */
+            expected_content?: string | null;
+            /** @description Indexed checkbox status the caller saw before requesting this change. */
+            expected_status?: string | null;
             page_path: string;
             /** Format: int64 */
             span_start: number;

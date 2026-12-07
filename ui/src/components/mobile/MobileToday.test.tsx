@@ -204,10 +204,13 @@ describe("MobileToday", () => {
     await userEvent.click(
       screen.getByRole("checkbox", { name: "Rebuild extension icons" }),
     );
-    expect(m.toggle).toHaveBeenCalledWith(
-      { pagePath: "notes/a.md", spanStart: 1, status: "done" },
-      expect.anything(),
-    );
+    expect(m.toggle).toHaveBeenCalledWith({
+      pagePath: "notes/a.md",
+      spanStart: 1,
+      status: "done",
+      expectedContent: "Rebuild extension icons",
+      expectedStatus: "todo",
+    });
   });
 
   it("opens a task's page", async () => {

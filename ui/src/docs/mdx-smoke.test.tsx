@@ -465,7 +465,6 @@ it("documents consolidated local-date Agenda semantics and Todo controls", () =>
 
   expect(source).toContain("server does not validate them as dates");
   expect(source).toContain("compares indexed values lexicographically");
-  expect(source).toMatch(/rewrite a different nearby\s+checkbox/);
   expect(source).toContain("Todos and dated Tasks");
   expect(source).toContain("browser’s local date");
   expect(source).toContain("**Undated**");

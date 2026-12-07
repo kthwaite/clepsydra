@@ -6,7 +6,6 @@ import type { AgendaResponse } from "#/api/tasks";
 const m = vi.hoisted(() => ({
   toggle: vi.fn(),
   openTab: vi.fn(),
-  toastError: vi.fn(),
 }));
 
 vi.mock("#/api/tasks", async () => {
@@ -19,24 +18,18 @@ vi.mock("#/api/tasks", async () => {
       });
       return {
         ...state,
-        mutate: (
-          vars: unknown,
-          opts?: { onError?: (e: Error) => void; onSuccess?: () => void },
-        ) => {
+        mutate: (vars: unknown) => {
           const outcome = m.toggle(vars);
           if (outcome === "fail") {
             setState({ isPending: false, isSuccess: false });
-            opts?.onError?.(new Error("nope"));
           } else {
             setState({ isPending: false, isSuccess: true });
-            opts?.onSuccess?.();
           }
         },
       };
     },
   };
 });
-vi.mock("sonner", () => ({ toast: { error: m.toastError } }));
 vi.mock("#/hooks/useOpenTab", () => ({ useOpenTab: () => m.openTab }));
 vi.mock("#/api/pages", () => ({
   usePages: () => ({
@@ -163,17 +156,18 @@ describe("MobileAgenda", () => {
     expect(m.toggle).toHaveBeenCalledWith({
       pagePath: "notes/a.md",
       spanStart: 2,
+      expectedContent: "Set theme-color",
+      expectedStatus: "todo",
       status: "done",
     });
   });
 
-  it("unticks and says so when checking off fails", async () => {
+  it("unticks when checking off fails", async () => {
     m.toggle.mockReturnValue("fail");
     render(<MobileAgenda agenda={agenda()} today="2026-09-25" />);
     const box = screen.getByRole("checkbox", { name: "Set theme-color" });
     await userEvent.click(box);
     expect(box).not.toBeChecked();
-    expect(m.toastError).toHaveBeenCalledWith("Couldn’t check that off");
   });
 
   it("keeps a checked-off todo ticked until it leaves the list", async () => {

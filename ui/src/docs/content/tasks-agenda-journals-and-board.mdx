@@ -53,13 +53,11 @@ is `cancelled`. Todo queries can filter by status, due or scheduled bounds,
 priority, tag, source page, and whether a due date is absent. Changing a Todo's
 status rewrites its checkbox in the source page and then reindexes it.
 
-The status mutation addresses a Todo by source path and indexed byte offset; it
-does not verify the Todo's identity at that offset. If an external edit shifts
-offsets before reindexing, the endpoint can rewrite a different nearby
-checkbox. Wait for reindexing, then reload the page, Task Board, or Agenda
-before changing status. Todos inside protected pages are visible only according
-to the protected-page index boundary and cannot be changed through the Todo
-status endpoint.
+The status mutation addresses a Todo by source path and the exact byte offset
+of its list item. The app also sends the text and status shown in the list.
+If the item has moved or either value has changed, the update is refused:
+the app shows an error and refreshes the list without retrying the write.
+Todos inside protected pages cannot be changed through this endpoint.
 
 Assign a Todo to **one PERSON page** from Folio's **Assignee (Person)** selector.
 The assignment appears in Folio and desktop/mobile Agenda as a person reference.
@@ -460,9 +458,10 @@ Cycle Markdown, or calling the API, use these persisted values:
 - Invalid Task statuses, priorities, and relevant Cycle codes are rejected, but
   malformed date strings can instead sort incorrectly. Correct the source
   value, wait for reindexing, and reload the Task Board or Agenda.
-- A Todo status update does not reject every stale span: a shifted offset can
-  select another checkbox near that byte position. Reindex and reload before
-  retrying after external edits.
+- After an external edit, check the refreshed Todo before trying again. For
+  direct API callers, `expected_status` and `expected_content` are optional;
+  a mismatch returns HTTP 409 without changing the page. Identical Todos at
+  the same offset cannot be distinguished by those fields.
 - A Todo status change returns a conflict for a protected page. Unlock and edit
   the source Folio instead; the endpoint does not decrypt it.
 - Task creation can reject a generated destination collision. Existing Task

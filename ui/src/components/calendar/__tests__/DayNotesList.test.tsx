@@ -246,6 +246,8 @@ describe("DayNotesList", () => {
       expect(mocks.toggleTodo).toHaveBeenCalledWith({
         pagePath: "notes/brew.md",
         spanStart: 4,
+        expectedContent: "Buy hops",
+        expectedStatus: "todo",
         status: "done",
       });
     });

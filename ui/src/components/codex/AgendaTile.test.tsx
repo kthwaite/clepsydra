@@ -163,6 +163,8 @@ describe("AgendaTile", () => {
     expect(agendaMocks.mutate).toHaveBeenCalledWith({
       pagePath: "projects/alpha.md",
       spanStart: 42,
+      expectedContent: "Overdue high priority",
+      expectedStatus: "todo",
       status: "done",
     });
   });

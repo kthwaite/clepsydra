@@ -81,6 +81,8 @@ describe("AgendaItemList", () => {
     expect(mocks.toggleTodo).toHaveBeenCalledWith({
       pagePath: "notes/source.md",
       spanStart: 12,
+      expectedContent: todoFixture.content,
+      expectedStatus: todoFixture.status,
       status: "done",
     });
   });

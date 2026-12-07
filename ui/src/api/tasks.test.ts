@@ -138,6 +138,8 @@ describe("useToggleTaskStatus", () => {
     await result.current.mutateAsync({
       pagePath: "notes/agenda.md",
       spanStart: 8,
+      expectedStatus: "todo",
+      expectedContent: updatedTodo.content,
       status: "done",
     });
 

@@ -41,6 +41,8 @@ describe("generated task client", () => {
     await result.current.mutateAsync({
       pagePath: task.page_path,
       spanStart: task.span_start,
+      expectedStatus: "todo",
+      expectedContent: task.content,
       status: "done",
     });
 
@@ -48,6 +50,8 @@ describe("generated task client", () => {
       body: {
         page_path: task.page_path,
         span_start: task.span_start,
+        expected_status: "todo",
+        expected_content: task.content,
         status: "done",
       },
     });

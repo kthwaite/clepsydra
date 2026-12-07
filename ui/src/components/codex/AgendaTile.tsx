@@ -126,6 +126,8 @@ function AgendaTileContent({ className }: AgendaTileProps) {
                       pagePath: task.page_path,
                       spanStart: task.span_start,
                       status: "done",
+                      expectedStatus: task.status,
+                      expectedContent: task.content,
                     })
                   }
                   isDisabled={toggle.isPending}

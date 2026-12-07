@@ -552,6 +552,8 @@ describe("CalendarScreen", () => {
       expect(mocks.toggleTodo).toHaveBeenCalledWith({
         pagePath: "notes/brew.md",
         spanStart: 0,
+        expectedContent: "Buy hops",
+        expectedStatus: "todo",
         status: "done",
       });
     });
