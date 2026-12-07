@@ -1961,6 +1961,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ensure_project"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vault/query": {
         parameters: {
             query?: never;
@@ -3995,6 +4011,9 @@ export interface components {
             region_id: string;
             selected_count: number;
             token: string;
+        };
+        ProjectSlug: {
+            slug: string;
         };
         /** @description A declared property in a base's schema. */
         PropertyDefinition: {
@@ -11165,6 +11184,66 @@ export interface operations {
                 };
             };
             /** @description Page could not be archived */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ensure_project: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectSlug"];
+            };
+        };
+        responses: {
+            /** @description Already declared; returns the existing spelling */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSlug"];
+                };
+            };
+            /** @description Project declaration created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSlug"];
+                };
+            };
+            /** @description Invalid project slug */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Page path collision */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Project lookup or creation failed */
             500: {
                 headers: {
                     [name: string]: unknown;

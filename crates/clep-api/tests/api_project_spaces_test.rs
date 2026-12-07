@@ -261,3 +261,80 @@ async fn malformed_slugs_are_still_refused() {
         );
     }
 }
+
+#[tokio::test]
+async fn concurrent_project_picks_publish_one_assignable_declaration() {
+    let fixture = ApiFixture::builder().build();
+    let slug = "Öko/field notes";
+    let body = serde_json::json!({ "slug": slug });
+    let request = || fixture.server.post("/api/vault/projects").json(&body);
+    let (first, second) = tokio::join!(async { request().await }, async { request().await });
+    let mut statuses = [first.status_code(), second.status_code()];
+    statuses.sort();
+    assert_eq!(statuses, [StatusCode::OK, StatusCode::CREATED]);
+    for response in [first, second] {
+        assert_eq!(response.json::<serde_json::Value>()["slug"], slug);
+    }
+
+    // A stale client must use the existing declaration's spelling.
+    let reused = fixture
+        .server
+        .post("/api/vault/projects")
+        .json(&serde_json::json!({ "slug": "öko/field notes" }))
+        .await;
+    reused.assert_status_ok();
+    assert_eq!(reused.json::<serde_json::Value>()["slug"], slug);
+    let pages = fixture
+        .server
+        .get("/api/vault/pages")
+        .add_query_param("kind", "PROJECT")
+        .await
+        .json::<serde_json::Value>();
+    assert_eq!(pages["total"], 1);
+    let page = &pages["items"][0];
+    assert_eq!(page["title"], slug);
+    assert_eq!(page["project"], slug);
+    let path = page["path"].as_str().unwrap();
+    assert!(path.starts_with("projects/Öko/field notes/"));
+    assert!(fixture.state.vault.root().join(path).is_file());
+    fixture
+        .server
+        .post("/api/vault/pages/notes/member.md")
+        .json(&serde_json::json!({ "kind": "NOTE", "project": slug }))
+        .await
+        .assert_status(StatusCode::CREATED);
+}
+
+#[tokio::test]
+async fn invalid_project_pick_creates_no_page() {
+    let fixture = ApiFixture::builder().build();
+    fixture
+        .server
+        .post("/api/vault/projects")
+        .json(&serde_json::json!({ "slug": "one//two" }))
+        .await
+        .assert_status_bad_request();
+    let pages = fixture.server.get("/api/vault/pages").await;
+    assert_eq!(pages.json::<serde_json::Value>()["total"], 0);
+}
+
+#[tokio::test]
+async fn project_pick_prefers_an_exact_match_among_case_variants() {
+    let fixture = ApiFixture::builder().build();
+    // Creating PROJECT *pages* remains free to declare either spelling.
+    for (path, slug) in [("projects/a.md", "Atlas"), ("projects/b.md", "atlas")] {
+        fixture
+            .server
+            .post(&format!("/api/vault/pages/{path}"))
+            .json(&serde_json::json!({ "kind": "PROJECT", "project": slug }))
+            .await
+            .assert_status(StatusCode::CREATED);
+    }
+    let response = fixture
+        .server
+        .post("/api/vault/projects")
+        .json(&serde_json::json!({ "slug": "atlas" }))
+        .await;
+    response.assert_status_ok();
+    assert_eq!(response.json::<serde_json::Value>()["slug"], "atlas");
+}

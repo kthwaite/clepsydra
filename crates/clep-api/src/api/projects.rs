@@ -5,11 +5,56 @@
 //! PROJECT page declares; the PROJECT page itself is what defines a project,
 //! so it may declare any well-formed slug.
 
+use std::sync::Arc;
+
+use axum::{Json, extract::State, http::StatusCode};
 use rusqlite::params;
+use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 
 use super::AppState;
 use super::error::ApiError;
 use crate::vault::kind::Kind;
+
+#[derive(Deserialize, Serialize, ToSchema)]
+pub struct ProjectSlug {
+    pub slug: String,
+}
+
+#[utoipa::path(
+    post, path = "/projects", context_path = "/api/vault", tag = "Pages",
+    request_body = ProjectSlug,
+    responses(
+        (status = 201, description = "Project declaration created", body = ProjectSlug),
+        (status = 200, description = "Already declared; returns the existing spelling", body = ProjectSlug),
+        (status = 400, description = "Invalid project slug", body = ApiError),
+        (status = 409, description = "Page path collision", body = ApiError),
+        (status = 500, description = "Project lookup or creation failed", body = ApiError)
+    )
+)]
+pub async fn ensure_project(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<ProjectSlug>,
+) -> Result<(StatusCode, Json<ProjectSlug>), ApiError> {
+    let (slug, created) = crate::vault::new_note::ensure_project(
+        &state.mutation_coordinator,
+        &state.vault,
+        &state.index,
+        request.slug,
+        state.clock.now(),
+        super::mutation_notifier(&state),
+    )
+    .await
+    .map_err(super::mutation_error)?;
+    Ok((
+        if created {
+            StatusCode::CREATED
+        } else {
+            StatusCode::OK
+        },
+        Json(ProjectSlug { slug }),
+    ))
+}
 
 /// Whether `slug` is declared as the `project` of at least one PROJECT page.
 pub(crate) async fn project_exists(state: &AppState, slug: &str) -> Result<bool, ApiError> {

@@ -30,7 +30,11 @@ a search without needing to clear the field first.
 
 Kind and Project accept a unique filtered match with `Enter` or `Tab`; `Tab`
 continues normal focus traversal. Their clear controls sit inside the input.
-Clearing Project returns it to None; choosing a Project never creates a new slug.
+Clearing Project returns it to None. To start a project, type a new slug and
+choose **Create project**. This saves a `PROJECT` page declaring that slug,
+then selects it. In an Inscribe or Base member draft, the project already
+exists even if you cancel the draft; the draft page is filed only when saved.
+Tabbing away from unmatched text does not create a project.
 
 Choosing Meeting adds **When** and **Attendees**. When starts at the current
 quarter-hour and remains editable. Switching away and back preserves those
@@ -90,6 +94,12 @@ Every write path checks that shape, so a slug failing it can only have been
 written by hand — and every write against the project it names is then
 refused. `clep doctor` warns about those under `projects`, alongside the
 orphans.
+
+The project overview at `/projects/<slug>` shows the hub summary and groups
+member pages by Kind. Open the hub Folio to edit it. To search or narrow the
+same set instead, open the project in Gazetteer: its **Project** filter
+matches that exact slug, not every project below it. A slug still used by
+pages but no longer declared by a hub remains findable through Gazetteer.
 
 | Kind | Canonical folder |
 | --- | --- |

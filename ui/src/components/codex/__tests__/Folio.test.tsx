@@ -191,8 +191,10 @@ vi.mock("#/api/attachments", async (importOriginal) => {
     }),
   };
 });
+const projectPick = vi.hoisted(() => ({ ensure: vi.fn(), assign: vi.fn() }));
+vi.mock("#/api/projects", () => ({ ensureProject: projectPick.ensure }));
 vi.mock("#/api/pages", () => ({
-  useAssignPage: () => ({ mutate: vi.fn() }),
+  useAssignPage: () => ({ mutate: projectPick.assign }),
 }));
 vi.mock("#/components/page-tree/PageActionsMenu", () => ({
   PageActionsMenu: (props: {
@@ -1575,6 +1577,24 @@ describe("Folio kind assignment", () => {
 describe("Folio project field", () => {
   afterEach(() => {
     projectsState.list = [];
+  });
+
+  it("assigns the durable declaration through the normal refile operation", async () => {
+    const user = userEvent.setup();
+    projectPick.ensure.mockResolvedValueOnce("River");
+    mobileLayoutState.matches = false;
+    usePageEditorMock.mockReturnValue(editableEditor());
+    useWorkspaceStore.setState({
+      tabs: [{ id: "t1", type: "page", path: "notes/alpha.md", label: "Alpha" }],
+      activeTabId: "t1",
+    });
+    render(<Folio tabId="t1" path="notes/alpha.md" />);
+    await user.type(screen.getByRole("combobox", { name: "Project" }), "river");
+    await user.click(await screen.findByRole("option", { name: /Create Project/ }));
+    expect(projectPick.assign).toHaveBeenCalledWith(
+      { params: { path: { path: "notes/alpha.md" } }, body: { project: "River" } },
+      expect.anything(),
+    );
   });
 
   it("opens the project list on click, like Kind", async () => {

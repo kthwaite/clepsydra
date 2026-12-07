@@ -68,6 +68,12 @@ export const FEATURE_INVENTORY = [
     disposition: { kind: "guide", slug: "getting-started" },
   },
   {
+    id: "/projects/$",
+    label: "Project overview",
+    surface: "route",
+    disposition: { kind: "guide", slug: "pages-and-authoring" },
+  },
+  {
     id: "/graph",
     label: "Constellation graph",
     surface: "route",

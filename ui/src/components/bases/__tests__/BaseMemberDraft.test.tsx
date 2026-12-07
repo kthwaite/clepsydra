@@ -8,6 +8,9 @@ import {
   composeMemberDraftFields,
 } from "#/components/bases/member-draft";
 
+const ensureProject = vi.hoisted(() => vi.fn());
+vi.mock("#/api/projects", () => ({ ensureProject }));
+
 const fields: BaseMemberDraftField[] = [
   {
     key: "title",
@@ -813,6 +816,26 @@ describe("BaseMemberDraft", () => {
     ).toHaveAccessibleDescription(
       "Required for the active view. Choose a reading status.",
     );
+  });
+
+  it("waits for an explicit project declaration before saving the member", async () => {
+    const user = userEvent.setup();
+    let complete!: (slug: string) => void;
+    ensureProject.mockReturnValueOnce(new Promise<string>((resolve) => {
+      complete = resolve;
+    }));
+    const onSave = vi.fn();
+    render(draftElement({ onSave }));
+    await user.type(screen.getByRole("textbox", { name: /New member — Title/ }), "Survey");
+    const project = screen.getByRole("combobox", { name: /New member — Project/ });
+    await user.type(project, "river");
+    await user.click(await screen.findByRole("option", { name: /Create Project/ }));
+    const save = screen.getByRole("button", { name: "Save new member" });
+    expect(save).toBeDisabled();
+    complete("river");
+    await screen.findByRole("button", { name: /Clear New member — Project/ });
+    await user.click(save);
+    expect(onSave.mock.calls[0][0].fields.project).toBe("river");
   });
 
   it("keeps Project controlled after assign and clear", async () => {

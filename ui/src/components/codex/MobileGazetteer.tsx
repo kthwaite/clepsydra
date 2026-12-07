@@ -8,6 +8,7 @@ import {
   ModalOverlay,
 } from "react-aria-components";
 import type { ContentEntry } from "#/api/types";
+import { ProjectOverviewLink } from "#/components/codex/ProjectOverviewLink";
 import { TagManagementButton } from "#/components/codex/TagManagement";
 import { Tick } from "#/components/codex/Tick";
 import { FilterBar } from "#/components/filters/FilterBar";
@@ -78,6 +79,7 @@ export function MobileGazetteer({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const sortHeadingId = useId();
   const selectedTags = [...(filterState.facets.tags ?? [])];
+  const project = filterState.facets.project?.[0];
 
   const activeFilterCount =
     activeFacets(filterState).reduce(
@@ -121,8 +123,9 @@ export function MobileGazetteer({
           Filters{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ""}
         </AriaButton>
       </header>
-      <div className="px-5 pt-3">
+      <div className="flex flex-wrap items-center gap-4 px-5 pt-3">
         <TagManagementButton />
+        {project && <ProjectOverviewLink project={project} />}
       </div>
 
       <div className="cl-noscroll min-h-0 flex-1 overflow-y-auto px-4 pt-[18px] pb-3">

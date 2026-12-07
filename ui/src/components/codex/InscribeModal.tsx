@@ -1,6 +1,7 @@
 import { type FormEvent, useRef, useState } from "react";
 import { useTags } from "#/api/index";
 import { useCreatePage } from "#/api/pages";
+import { ensureProject } from "#/api/projects";
 import { CodexModalShell } from "#/components/codex/CodexModalShell";
 import { KindSelect } from "#/components/codex/KindSelect";
 import { ProjectCombo } from "#/components/codex/ProjectCombo";
@@ -23,6 +24,7 @@ export function InscribeModal() {
   const onClose = useUiStore((s) => s.closeInscribe);
   const [kind, setKind] = useState<Kind>("NOTE");
   const [project, setProject] = useState<string | null>(null);
+  const [creatingProject, setCreatingProject] = useState(false);
   const [title, setTitle] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   // TagInput commits a pending draft on blur; when that blur is caused by the
@@ -78,6 +80,7 @@ export function InscribeModal() {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (creatingProject || create.isPending) return;
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
       setError("title is required");
@@ -173,6 +176,8 @@ export function InscribeModal() {
             <ProjectCombo
               value={project}
               options={projects}
+              onCreate={ensureProject}
+              onCreatingChange={setCreatingProject}
               onAssign={setProject}
               onClear={() => setProject(null)}
             />
@@ -226,7 +231,7 @@ export function InscribeModal() {
           <Button type="button" variant="secondary" onPress={dismiss}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" isDisabled={create.isPending}>
+          <Button type="submit" variant="primary" isDisabled={create.isPending || creatingProject}>
             {create.isPending ? "Inscribing…" : "Inscribe"}
           </Button>
         </div>

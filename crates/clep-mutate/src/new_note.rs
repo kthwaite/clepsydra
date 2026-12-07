@@ -1,7 +1,16 @@
+use std::sync::Arc;
+
+use clep_index::index_handle::IndexHandle;
+use clep_vault::Vault;
+use clep_vault::page::PageMeta;
 use thiserror::Error;
 
 use clep_vault::kind::Kind;
 use clep_vault::path::VaultPath;
+
+use crate::mutation_coordinator::{
+    CreatePageCommand, MutationCoordinator, MutationError, MutationNotification,
+};
 
 #[derive(Debug, Error)]
 pub enum NewNoteError {
@@ -65,6 +74,77 @@ pub fn build_projected_note_path(
     };
     VaultPath::new(&format!("{folder}/{filename}"))
         .map_err(|error| NewNoteError::InvalidPath(error.to_string()))
+}
+
+/// The picker creates a declaration only if the index still has no matching
+/// slug. Ordinary PROJECT page creation remains free to add another page.
+pub async fn ensure_project(
+    coordinator: &MutationCoordinator,
+    vault: &Vault,
+    index: &IndexHandle,
+    slug: String,
+    now: chrono::DateTime<chrono::Utc>,
+    notify: Arc<dyn Fn(MutationNotification) + Send + Sync>,
+) -> Result<(String, bool), MutationError> {
+    clep_vault::project::validate_slug(&slug)
+        .map_err(|error| MutationError::InvalidInput(error.to_string()))?;
+    let path = build_projected_note_path(
+        &slug,
+        now,
+        Kind::Project,
+        Some(&slug),
+        &clep_vault::block_id::generate_short_id(),
+    )
+    .map_err(|error| MutationError::InvalidInput(error.to_string()))?;
+    // Two pickers may have allocated different filenames for the same
+    // (case-insensitive) draft. Lock the common folder as well as the target,
+    // through durable publication AND indexing; unrelated writes proceed.
+    let folded = slug.to_lowercase();
+    let folder = VaultPath::new(&format!("projects/{folded}"))
+        .map_err(|error| MutationError::InvalidInput(error.to_string()))?;
+    let guard = coordinator.lock_paths(&[folder, path.clone()]).await;
+    let exact = slug.clone();
+    let existing = index
+        .with_index(move |index, _| {
+            // SQLite's default NOCASE folds only ASCII, unlike the picker.
+            let mut statement = index.connection().prepare(
+                "SELECT DISTINCT project FROM pages WHERE kind = 'PROJECT' AND project IS NOT NULL
+                 ORDER BY project = ?1 DESC, project",
+            )?;
+            for row in statement.query_map([exact], |row| row.get::<_, String>(0))? {
+                let candidate = row?;
+                if candidate.to_lowercase() == folded {
+                    return Ok(Some(candidate));
+                }
+            }
+            Ok::<_, rusqlite::Error>(None)
+        })
+        .await
+        .map_err(MutationError::ProjectLookup)?
+        .map_err(|error| MutationError::ProjectLookup(error.into()))?;
+    if let Some(existing) = existing {
+        return Ok((existing, false));
+    }
+    let mut meta = PageMeta::new();
+    meta.kind = Some(Kind::Project);
+    meta.title = Some(slug.clone());
+    meta.project = Some(slug.clone());
+    meta.created_at = Some(now);
+    meta.updated_at = Some(now);
+    coordinator
+        .create_page_with_guard(
+            vault,
+            index,
+            CreatePageCommand {
+                path,
+                meta,
+                body: String::new(),
+            },
+            notify,
+            guard,
+        )
+        .await?;
+    Ok((slug, true))
 }
 
 #[cfg(test)]

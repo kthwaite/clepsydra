@@ -11,6 +11,7 @@ import type {
   BaseMemberDiagnostic,
   PropertyDefinition,
 } from "#/api/bases";
+import { ensureProject } from "#/api/projects";
 import { KindSelect } from "#/components/codex/KindSelect";
 import { ProjectCombo } from "#/components/codex/ProjectCombo";
 import { buttonStyles } from "#/components/ui/button";
@@ -163,6 +164,7 @@ interface DraftFieldControlProps {
   value: CellValue | undefined;
   projects: string[];
   describedBy?: string;
+  onCreatingProject(creating: boolean): void;
   onChange(key: string, value: CellValue): void;
 }
 
@@ -171,6 +173,7 @@ function DraftFieldControl({
   value,
   projects,
   describedBy,
+  onCreatingProject,
   onChange,
 }: DraftFieldControlProps) {
   const label = `New member — ${fieldLabel(field.key)}`;
@@ -189,12 +192,14 @@ function DraftFieldControl({
 
   if (field.kind === "project") {
     return (
-      <div data-draft-editor>
+      <div data-draft-editor="project">
         <ProjectCombo
           value={typeof value === "string" ? value : null}
           options={projects}
           ariaLabel={label}
           ariaDescribedBy={describedBy}
+          onCreate={ensureProject}
+          onCreatingChange={onCreatingProject}
           onAssign={(project) => onChange(field.key, project)}
           onClear={() => onChange(field.key, null)}
         />
@@ -262,6 +267,7 @@ export function BaseMemberDraft({
   onCancel,
   onChange,
 }: BaseMemberDraftProps) {
+  const [creatingProject, setCreatingProject] = useState(false);
   const [draft, setDraft] = useState(() => {
     const initial = initialMemberDraft(
       fields,
@@ -318,7 +324,7 @@ export function BaseMemberDraft({
   };
 
   const submit = () => {
-    if (isSaving || isSaveDisabled) return;
+    if (isSaving || isSaveDisabled || creatingProject) return;
     if (draftRef.current.title.trim() === "") {
       setTitleError("Title is required.");
       focusFirstControl(fieldNodes.current.get("title") ?? null);
@@ -337,7 +343,9 @@ export function BaseMemberDraft({
     }
     active.dispatchEvent(
       new globalThis.KeyboardEvent("keydown", {
-        key: "Enter",
+        // Complete listed projects, never activate a highlighted Create row
+        // as a side effect of saving the member.
+        key: active.closest('[data-draft-editor="project"]') ? "Tab" : "Enter",
         bubbles: true,
         cancelable: true,
       }),
@@ -400,6 +408,7 @@ export function BaseMemberDraft({
                 "ml-2 rounded-lg bg-raise p-2 text-ink",
                 FOCUS_RING_NATIVE,
               )}
+              disabled={creatingProject}
               onChange={(event) => {
                 const next = initialMemberDraft(
                   fields,
@@ -481,6 +490,7 @@ export function BaseMemberDraft({
                     value={draft.fields[field.key]}
                     projects={projects}
                     describedBy={describedBy}
+                    onCreatingProject={setCreatingProject}
                     onChange={updateField}
                   />
                 )}
@@ -529,7 +539,7 @@ export function BaseMemberDraft({
             <button
               type="button"
               aria-label="Save new member"
-              disabled={isSaveDisabled}
+              disabled={isSaveDisabled || creatingProject}
               onPointerDown={handleSavePointerDown}
               onClick={submit}
               className={buttonStyles(

@@ -5,22 +5,35 @@ import { ProjectCombo } from "#/components/codex/ProjectCombo";
 
 const options = ["atlas", "clepsydra", "vessel"];
 
+function pendingSlug() {
+  let resolve!: (slug: string) => void;
+  const promise = new Promise<string>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 function renderCombo({
   value = null,
   onAssign = vi.fn(),
   onClear = vi.fn(),
+  onCreate,
+  choices = options,
 }: {
   value?: string | null;
   onAssign?: (slug: string) => void;
   onClear?: () => void;
+  onCreate?: (slug: string) => Promise<string>;
+  choices?: string[];
 } = {}) {
   const control = (nextValue: string | null) => (
     <div>
       <ProjectCombo
         value={nextValue}
-        options={options}
+        options={choices}
         onAssign={onAssign}
         onClear={onClear}
+        onCreate={onCreate}
       />
       <button type="button">Outside</button>
     </div>
@@ -28,6 +41,7 @@ function renderCombo({
   const view = render(control(value));
   return {
     outside: screen.getByRole("button", { name: "Outside" }),
+    unmount: view.unmount,
     onAssign,
     onClear,
     rerenderValue: (nextValue: string | null) =>
@@ -41,6 +55,99 @@ const combobox = () => screen.getByRole("combobox", { name: "Project" });
 const hint = () => screen.findByRole("status");
 
 describe("ProjectCombo", () => {
+  it("picks the exact spelling when distinct declarations differ only by case", async () => {
+    const user = userEvent.setup();
+    const onCreate = vi.fn();
+    const { onAssign } = renderCombo({ choices: ["Atlas", "atlas"], onCreate });
+    await user.type(combobox(), "atlas{Enter}");
+    expect(onAssign).toHaveBeenCalledExactlyOnceWith("atlas");
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
+  it.each(["pointer", "keyboard"])(
+    "assigns the server's spelling only after an explicit %s creation succeeds",
+    async (mode) => {
+      const user = userEvent.setup();
+      const result = pendingSlug();
+      const onCreate = vi.fn(() => result.promise);
+      const { onAssign } = renderCombo({ onCreate });
+      await user.type(combobox(), "öko/field notes");
+      const row = await screen.findByRole("option", {
+        name: "Create Project “öko/field notes”",
+      });
+      if (mode === "pointer") await user.click(row);
+      else await user.keyboard("{ArrowDown}{Enter}");
+      expect(onCreate).toHaveBeenCalledExactlyOnceWith("öko/field notes");
+      expect(onAssign).not.toHaveBeenCalled();
+      result.resolve("Öko/field notes");
+      await waitFor(() =>
+        expect(onAssign).toHaveBeenCalledExactlyOnceWith("Öko/field notes"),
+      );
+    },
+  );
+
+  it.each(["blur", "Tab"])(
+    "does not create even a highlighted Create Project option on %s",
+    async (exit) => {
+      const user = userEvent.setup();
+      const onCreate = vi.fn();
+      const { outside, onAssign } = renderCombo({ onCreate });
+      await user.type(combobox(), "new project");
+      await screen.findByRole("option", { name: /Create Project/ });
+      await user.keyboard("{ArrowDown}");
+      if (exit === "Tab") await user.tab();
+      else await user.click(outside);
+      expect(onCreate).not.toHaveBeenCalled();
+      expect(onAssign).not.toHaveBeenCalled();
+      expect(combobox()).toHaveValue("");
+    },
+  );
+
+  it.each<[string, RegExp]>([
+    [" field", /start or end with a space/],
+    ["a/ field", /start or end with a space/],
+    ["a//field", /empty path segment/],
+    ["a/..", /dot segments/],
+    ["field?", /only letters/],
+  ])("explains why %s cannot declare a project", async (draft, reason) => {
+    const user = userEvent.setup();
+    const onCreate = vi.fn();
+    renderCombo({ onCreate });
+    await user.type(combobox(), draft);
+    expect(await hint()).toHaveTextContent(reason);
+    expect(screen.queryByRole("option", { name: /Create Project/ })).toBeNull();
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
+  it("keeps the assignment unchanged and exposes the failure for retry", async () => {
+    const user = userEvent.setup();
+    const onCreate = vi.fn()
+      .mockRejectedValueOnce({ error: "Disk full" })
+      .mockResolvedValue("new project");
+    const { onAssign } = renderCombo({ value: "atlas", onCreate });
+    await user.clear(combobox());
+    await user.type(combobox(), "new project");
+    await user.click(await screen.findByRole("option", { name: /Create Project/ }));
+    expect(await hint()).toHaveTextContent("Disk full");
+    expect(onAssign).not.toHaveBeenCalled();
+    expect(combobox()).toHaveValue("new project");
+    await user.keyboard("{ArrowDown}");
+    await user.click(await screen.findByRole("option", { name: /Create Project/ }));
+    expect(onAssign).toHaveBeenCalledExactlyOnceWith("new project");
+  });
+
+  it("does not apply a late creation after the receiving folio leaves", async () => {
+    const user = userEvent.setup();
+    const result = pendingSlug();
+    const { onAssign, unmount } = renderCombo({ onCreate: () => result.promise });
+    await user.type(combobox(), "other");
+    await user.click(await screen.findByRole("option", { name: /Create Project/ }));
+    unmount();
+    result.resolve("other");
+    await result.promise;
+    expect(onAssign).not.toHaveBeenCalled();
+  });
+
   it("reads None when no project is set, without a glyph", () => {
     renderCombo();
 

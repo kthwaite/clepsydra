@@ -8,6 +8,7 @@ import { shortFolio } from "#/components/codex/folio-utils";
 import { KindSelect } from "#/components/codex/KindSelect";
 import { MobileGazetteer } from "#/components/codex/MobileGazetteer";
 import { ProjectCombo } from "#/components/codex/ProjectCombo";
+import { ProjectOverviewLink } from "#/components/codex/ProjectOverviewLink";
 import { TagManagementButton } from "#/components/codex/TagManagement";
 import { Tick } from "#/components/codex/Tick";
 import { FilterBar } from "#/components/filters/FilterBar";
@@ -560,6 +561,7 @@ export function Gazetteer({ filters }: Props) {
           totalCount={totalCount}
           className="min-w-0 flex-1 flex-wrap"
         />
+        {project && <ProjectOverviewLink project={project} />}
         {selected.length > 0 && (
           <div className="flex items-center gap-3.5 text-[13.5px]">
             <span className="font-medium text-accent">

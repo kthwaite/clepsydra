@@ -3,6 +3,9 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PageSummary } from "#/api/types";
 
+const ensureProject = vi.hoisted(() => vi.fn());
+vi.mock("#/api/projects", () => ({ ensureProject }));
+
 const { createMutate, createMutateAsync, openTabMock, people } = vi.hoisted(
   () => {
     const person = (path: string, title: string) => ({
@@ -214,12 +217,12 @@ describe("InscribeModal", () => {
     render(<InscribeModal />);
     await user.type(
       screen.getByRole("combobox", { name: "Project" }),
-      "ghost{Enter}",
+      "ghost!{Enter}",
     );
 
-    expect(screen.getByRole("status")).toHaveTextContent("No such project.");
+    expect(screen.getByRole("status")).toHaveTextContent(/only letters/);
     expect(screen.getByRole("combobox", { name: "Project" })).toHaveValue(
-      "ghost",
+      "ghost!",
     );
     // The intercepted Enter must not have submitted the form.
     expect(createMutate).not.toHaveBeenCalled();
@@ -231,6 +234,23 @@ describe("InscribeModal", () => {
     const [vars] = createMutate.mock.calls[0];
     expect(vars.body).not.toHaveProperty("project");
     expect(vars.params.path.path).toMatch(/^notes\/\d{8}\.orphan\./);
+  });
+
+  it("files the new folio under the project it explicitly created", async () => {
+    const user = userEvent.setup();
+    let complete!: (slug: string) => void;
+    ensureProject.mockReturnValueOnce(new Promise<string>((resolve) => {
+      complete = resolve;
+    }));
+    render(<InscribeModal />);
+    await user.type(screen.getByRole("textbox", { name: "Title" }), "Survey");
+    await user.type(screen.getByRole("combobox", { name: "Project" }), "river");
+    await user.click(await screen.findByRole("option", { name: /Create Project/ }));
+    expect(screen.getByRole("button", { name: "Inscribe" })).toBeDisabled();
+    complete("river");
+    await screen.findByText(/^notes\/river\/.*\.survey\./);
+    await user.click(screen.getByRole("button", { name: "Inscribe" }));
+    expect(createMutate.mock.calls[0][0].body.project).toBe("river");
   });
 
   it("sends a project picked from the declared list", async () => {

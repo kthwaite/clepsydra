@@ -193,6 +193,7 @@ pub(crate) fn mutation_error(
         )),
         MutationError::Filesystem { .. }
         | MutationError::FilesystemRollback { .. }
+        | MutationError::ProjectLookup(_)
         | MutationError::Index { .. }
         | MutationError::IndexRollback { .. }
         | MutationError::IndexCompensation { .. }
@@ -257,6 +258,7 @@ pub fn api_router_with_archive_limit(
         .merge(external_previews::router())
         .nest("/encryption", encryption::router())
         .nest("/pages", pages::router())
+        .route("/projects", axum::routing::post(projects::ensure_project))
         .nest("/pages-move", pages::move_router())
         .nest("/pages-assign", pages::assign_router())
         .route(

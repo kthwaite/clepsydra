@@ -28,6 +28,7 @@ import { Route as BasesIndexRouteImport } from './routes/bases.index'
 import { Route as BasesSlugRouteImport } from './routes/bases.$slug'
 import { Route as DocsSlugRouteImport } from './routes/docs.$slug'
 import { Route as PagesSplatRouteImport } from './routes/pages/$'
+import { Route as ProjectsSplatRouteImport } from './routes/projects.$'
 import { Route as BasesSlugEditRouteImport } from './routes/bases.$slug.edit'
 import { Route as ConflictsCompareSplatRouteImport } from './routes/conflicts_.compare.$'
 
@@ -126,6 +127,11 @@ const PagesSplatRoute = PagesSplatRouteImport.update({
   path: '/pages/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProjectsSplatRoute = ProjectsSplatRouteImport.update({
+  id: '/projects/$',
+  path: '/projects/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BasesSlugEditRoute = BasesSlugEditRouteImport.update({
   id: '/edit',
   path: '/edit',
@@ -156,6 +162,7 @@ export interface FileRoutesByFullPath {
   '/bases/$slug': typeof BasesSlugRouteWithChildren
   '/docs/$slug': typeof DocsSlugRoute
   '/pages/$': typeof PagesSplatRoute
+  '/projects/$': typeof ProjectsSplatRoute
   '/bases/': typeof BasesIndexRoute
   '/bases/$slug/edit': typeof BasesSlugEditRoute
   '/conflicts/compare/$': typeof ConflictsCompareSplatRoute
@@ -179,6 +186,7 @@ export interface FileRoutesByTo {
   '/bases/$slug': typeof BasesSlugRouteWithChildren
   '/docs/$slug': typeof DocsSlugRoute
   '/pages/$': typeof PagesSplatRoute
+  '/projects/$': typeof ProjectsSplatRoute
   '/bases': typeof BasesIndexRoute
   '/bases/$slug/edit': typeof BasesSlugEditRoute
   '/conflicts/compare/$': typeof ConflictsCompareSplatRoute
@@ -203,6 +211,7 @@ export interface FileRoutesById {
   '/bases/$slug': typeof BasesSlugRouteWithChildren
   '/docs/$slug': typeof DocsSlugRoute
   '/pages/$': typeof PagesSplatRoute
+  '/projects/$': typeof ProjectsSplatRoute
   '/bases/': typeof BasesIndexRoute
   '/bases/$slug/edit': typeof BasesSlugEditRoute
   '/conflicts_/compare/$': typeof ConflictsCompareSplatRoute
@@ -228,6 +237,7 @@ export interface FileRouteTypes {
     | '/bases/$slug'
     | '/docs/$slug'
     | '/pages/$'
+    | '/projects/$'
     | '/bases/'
     | '/bases/$slug/edit'
     | '/conflicts/compare/$'
@@ -251,6 +261,7 @@ export interface FileRouteTypes {
     | '/bases/$slug'
     | '/docs/$slug'
     | '/pages/$'
+    | '/projects/$'
     | '/bases'
     | '/bases/$slug/edit'
     | '/conflicts/compare/$'
@@ -274,6 +285,7 @@ export interface FileRouteTypes {
     | '/bases/$slug'
     | '/docs/$slug'
     | '/pages/$'
+    | '/projects/$'
     | '/bases/'
     | '/bases/$slug/edit'
     | '/conflicts_/compare/$'
@@ -297,6 +309,7 @@ export interface RootRouteChildren {
   ArchiveSplatRoute: typeof ArchiveSplatRoute
   BasesSlugRoute: typeof BasesSlugRouteWithChildren
   PagesSplatRoute: typeof PagesSplatRoute
+  ProjectsSplatRoute: typeof ProjectsSplatRoute
   BasesIndexRoute: typeof BasesIndexRoute
   ConflictsCompareSplatRoute: typeof ConflictsCompareSplatRoute
 }
@@ -436,6 +449,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PagesSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/projects/$': {
+      id: '/projects/$'
+      path: '/projects/$'
+      fullPath: '/projects/$'
+      preLoaderRoute: typeof ProjectsSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/bases/$slug/edit': {
       id: '/bases/$slug/edit'
       path: '/edit'
@@ -493,6 +513,7 @@ const rootRouteChildren: RootRouteChildren = {
   ArchiveSplatRoute: ArchiveSplatRoute,
   BasesSlugRoute: BasesSlugRouteWithChildren,
   PagesSplatRoute: PagesSplatRoute,
+  ProjectsSplatRoute: ProjectsSplatRoute,
   BasesIndexRoute: BasesIndexRoute,
   ConflictsCompareSplatRoute: ConflictsCompareSplatRoute,
 }

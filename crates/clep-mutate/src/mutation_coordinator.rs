@@ -246,6 +246,8 @@ pub enum MutationError {
         removal: Box<RubbishStoreError>,
         catalog_reconcile: IndexError,
     },
+    #[error("could not look up the project declaration: {0}")]
+    ProjectLookup(#[source] IndexError),
     #[error("mutation conflict: {0}")]
     Conflict(String),
     #[error("stale page content: {0}")]
@@ -358,6 +360,7 @@ impl MutationError {
             Self::IndexCompensation { .. }
             | Self::BatchPrepare { .. }
             | Self::BatchPublish { .. }
+            | Self::ProjectLookup(_)
             | Self::InvalidInput(_)
             | Self::NotFound(_)
             | Self::RubbishItemNotFound(_)
@@ -1339,14 +1342,26 @@ impl MutationCoordinator {
         &self,
         vault: &Vault,
         index: &IndexHandle,
+        command: CreatePageCommand,
+        notify: Arc<dyn Fn(MutationNotification) + Send + Sync>,
+    ) -> Result<Page, MutationError> {
+        let guard = self.lock_paths(std::slice::from_ref(&command.path)).await;
+        self.create_page_with_guard(vault, index, command, notify, guard)
+            .await
+    }
+
+    pub(crate) async fn create_page_with_guard(
+        &self,
+        vault: &Vault,
+        index: &IndexHandle,
         mut command: CreatePageCommand,
         notify: Arc<dyn Fn(MutationNotification) + Send + Sync>,
+        guard: MutationGuard,
     ) -> Result<Page, MutationError> {
         if command.meta.kind == Some(clep_vault::kind::Kind::Task) {
             initialize_task_history(&mut command.meta);
         }
         strip_redundant_computed_tag(&command.path, &mut command.meta);
-        let guard = self.lock_paths(std::slice::from_ref(&command.path)).await;
         let absolute = vault.resolve(&command.path);
         let index = index.clone();
         let create_publication_hook = self.create_publication_hook.lock().clone();

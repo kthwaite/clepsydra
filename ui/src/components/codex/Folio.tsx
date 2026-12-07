@@ -26,6 +26,7 @@ import {
 } from "#/api/index";
 import { useJournalEditorOptions } from "#/api/journal";
 import { type ArchivedPage, useAssignPage } from "#/api/pages";
+import { ensureProject } from "#/api/projects";
 import type { PageMeta } from "#/api/types";
 import {
   PageAttachmentGallery,
@@ -58,6 +59,7 @@ import { LockedFolio } from "#/components/codex/LockedFolio";
 import { MeetingHistory } from "#/components/codex/MeetingHistory";
 import { MobileFolioLayout } from "#/components/codex/MobileFolioLayout";
 import { ProjectCombo } from "#/components/codex/ProjectCombo";
+import { ProjectOverviewLink } from "#/components/codex/ProjectOverviewLink";
 import { RawMarkdownEditor } from "#/components/codex/RawMarkdownEditor";
 import { ReadingColumnResizer } from "#/components/codex/ReadingColumnResizer";
 import { useSetReadingProgress } from "#/components/codex/ReadingProgressContext";
@@ -639,6 +641,11 @@ export function Folio({ tabId, path }: FolioProps) {
           />
         </div>
       )}
+      {kind === "PROJECT" && project && (
+        <div className="mb-4">
+          <ProjectOverviewLink project={project} />
+        </div>
+      )}
       {headerExtras}
       {folioProperties}
       {isAiConversation ? (
@@ -832,10 +839,11 @@ export function Folio({ tabId, path }: FolioProps) {
             </span>
           ) : (
             <ProjectCombo
-              key={project ?? ""}
+              key={JSON.stringify([editor.pageId, path, project])}
               value={project}
               options={projects}
               menuTrigger="focus"
+              onCreate={ensureProject}
               onAssign={(slug) =>
                 assign.mutate(
                   { params: { path: { path } }, body: { project: slug } },
