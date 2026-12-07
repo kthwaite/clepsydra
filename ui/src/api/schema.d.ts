@@ -875,6 +875,22 @@ export interface paths {
         patch: operations["patch_task"];
         trace?: never;
     };
+    "/api/vault/bookmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create_bookmark"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vault/cas/{hash}": {
         parameters: {
             query?: never;
@@ -3080,6 +3096,13 @@ export interface components {
             definition: components["schemas"]["BaseFilePayload"];
             slug: string;
         };
+        CreateBookmarkRequest: {
+            annotation?: string | null;
+            tags?: string[];
+            title?: string | null;
+            /** @description An absolute HTTP(S) URL. Its query and fragment are retained verbatim. */
+            url: string;
+        };
         /** @description POST /board/cycles request body. */
         CreateCycleRequest: {
             /**
@@ -3532,7 +3555,7 @@ export interface components {
          *     vocabulary instead of hardcoding it.
          * @enum {string}
          */
-        Kind: "NOTE" | "PROJECT" | "JOURNAL" | "TODO" | "QUOTE" | "BOOK" | "CAPTURE" | "CODE" | "ADR" | "PERSON" | "TASK" | "CYCLE" | "RECIPE" | "MEETING" | "ARCHIVE" | "AI_CONVERSATION" | "AI_JOURNAL";
+        Kind: "NOTE" | "PROJECT" | "JOURNAL" | "TODO" | "QUOTE" | "BOOK" | "BOOKMARK" | "CAPTURE" | "CODE" | "ADR" | "PERSON" | "TASK" | "CYCLE" | "RECIPE" | "MEETING" | "ARCHIVE" | "AI_CONVERSATION" | "AI_JOURNAL";
         LetterCountDto: {
             /** Format: int64 */
             count: number;
@@ -7717,6 +7740,57 @@ export interface operations {
                 };
             };
             /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    create_bookmark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBookmarkRequest"];
+            };
+        };
+        responses: {
+            /** @description Bookmark Folio created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageDetailResponse"];
+                };
+            };
+            /** @description Invalid bookmark URL */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Page path collision */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Could not publish bookmark */
             500: {
                 headers: {
                     [name: string]: unknown;

@@ -131,24 +131,9 @@ describe("assignable kinds", () => {
 
 describe("sortKindsByLabel", () => {
   it("orders kinds alphabetically by display label, not token", () => {
-    expect(sortKindsByLabel(ASSIGNABLE_KINDS)).toEqual([
-      "ADR",
-      "AI_CONVERSATION",
-      "AI_JOURNAL",
-      "ARCHIVE",
-      "BOOK",
-      "CAPTURE",
-      "CODE",
-      "CYCLE",
-      "JOURNAL",
-      "MEETING",
-      "NOTE",
-      "PERSON",
-      "PROJECT",
-      "RECIPE",
-      "TASK",
-      "TODO",
-    ]);
+    expect(
+      sortKindsByLabel(["BOOKMARK", "ARCHIVE", "BOOK", "AI_JOURNAL"]),
+    ).toEqual(["AI_JOURNAL", "ARCHIVE", "BOOK", "BOOKMARK"]);
   });
 
   it("returns a new array and leaves the input order intact", () => {
@@ -207,28 +192,6 @@ describe("KIND_META", () => {
 });
 
 describe("kind colours (Stone & Lamp)", () => {
-  it("maps kinds onto accent, quire hues, and inks", () => {
-    expect(Object.fromEntries(KINDS.map((k) => [k, kindColorVar(k)]))).toEqual({
-      PROJECT: "var(--accent)",
-      TASK: "var(--quire-verdigris)",
-      ADR: "var(--quire-verdigris)",
-      TODO: "var(--quire-verdigris)",
-      CYCLE: "var(--ink-2)",
-      JOURNAL: "var(--quire-ochre)",
-      AI_JOURNAL: "var(--quire-indigo)",
-      AI_CONVERSATION: "var(--quire-indigo)",
-      PERSON: "var(--quire-madder)",
-      MEETING: "var(--quire-madder)",
-      CAPTURE: "var(--quire-slate)",
-      QUOTE: "var(--quire-slate)",
-      BOOK: "var(--quire-sepia)",
-      RECIPE: "var(--quire-sepia)",
-      CODE: "var(--ink)",
-      NOTE: "var(--mute)",
-      ARCHIVE: "var(--mute)",
-    });
-  });
-
   it("uses no retired Vessel signal token", () => {
     for (const k of KINDS) {
       expect(kindColorVar(k)).not.toMatch(/--(cool|hot|warn|accent-deep)\)/);

@@ -192,7 +192,7 @@
 <body>
   <header class="rail rail-top">
     <div class="wordmark">Clepsydra</div>
-    <div class="rail-label">Web archive</div>
+    <div class="rail-label">Save to vault</div>
   </header>
   <main class="body">
     <div class="captured-indicator panel" id="captured-indicator" hidden></div>
@@ -206,8 +206,14 @@
              placeholder="research, reading" aria-describedby="additional-tags-help">
       <ul id="tag-suggestions" class="tag-suggestions" role="listbox" hidden></ul>
       <div id="suggested-tags" class="tag-list" role="group" aria-label="Suggested from this page" hidden></div>
-      <p id="additional-tags-help" class="field-help">Applies only to this capture. Type to search vault tags. Suggested tags come from this page.</p>
+      <p id="additional-tags-help" class="field-help">Tags apply to this capture or bookmark.</p>
+      <button id="suggest-from-page" type="button" hidden>Read page for tag suggestions</button>
     </section>
+    <label class="field-label" for="bookmark-annotation">Bookmark annotation (optional)</label>
+    <textarea id="bookmark-annotation" rows="2"></textarea>
+    <button type="button" id="bookmark-btn" disabled>Bookmark this page</button>
+    <div id="bookmark-status" role="status" aria-live="polite" aria-atomic="true"></div>
+    <a class="capture-link" id="bookmark-link" hidden target="_blank" rel="noopener">Open bookmark Folio</a>
     <button id="capture-btn" class="btn-primary">Capture this page</button>
     <div class="capture-progress" id="capture-progress" hidden
          role="progressbar" aria-label="Capture progress"

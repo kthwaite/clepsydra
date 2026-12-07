@@ -50,6 +50,26 @@ describe("ClepsydraClient", () => {
 		fetchSpy.mockRestore();
 	});
 
+	it("posts bookmark metadata and survives popup closure", async () => {
+		const input = {
+			url: "https://example.org/article",
+			annotation: "Read later",
+		};
+		fetchSpy.mockResolvedValueOnce(
+			Response.json({ path: "bookmarks/new.md" }, { status: 201 }),
+		);
+		expect(await client.createBookmark(input)).toBe("bookmarks/new.md");
+		expect(fetchSpy).toHaveBeenCalledExactlyOnceWith(
+			`${BASE_URL}/api/vault/bookmarks`,
+			{
+				method: "POST",
+				keepalive: true,
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(input),
+			},
+		);
+	});
+
 	describe("ingestArchive", () => {
 		it("returns response on 201", async () => {
 			const archiveResponse: ArchiveResponse = {

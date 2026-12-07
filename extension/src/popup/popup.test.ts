@@ -19,6 +19,7 @@ function keyEvent(key: string): Event {
 }
 
 const client = vi.hoisted(() => ({
+	createBookmark: vi.fn(async (_input: unknown) => "bookmarks/A B.md"),
 	isReachable: vi.fn(async () => true),
 	lookupArchive: vi.fn(
 		async (): Promise<ArchiveLookupResponse> => ({ status: "none" }),
@@ -28,6 +29,7 @@ const client = vi.hoisted(() => ({
 
 vi.mock("#/lib/api-client", () => ({
 	ClepsydraClient: class {
+		createBookmark = client.createBookmark;
 		isReachable = client.isReachable;
 		lookupArchive = client.lookupArchive;
 		suggestTags = vi.fn().mockResolvedValue([]);
@@ -202,6 +204,12 @@ async function openRealPopup(
 
 	await import("./popup");
 	await settle();
+	if (options.scriptingResult || options.scriptingRejects) {
+		parsed.document
+			.querySelector<HTMLButtonElement>("#suggest-from-page")
+			?.click();
+		await settle();
+	}
 	return {
 		document: parsed.document,
 		storageSet,
@@ -238,6 +246,11 @@ async function openPopup(options: PopupOptions = {}): Promise<PopupHarness> {
 		"status-dot",
 		"status-text",
 		"error-msg",
+		"bookmark-btn",
+		"bookmark-annotation",
+		"bookmark-status",
+		"bookmark-link",
+		"suggest-from-page",
 		"capture-btn",
 		"capture-status",
 		"capture-progress",
@@ -354,7 +367,7 @@ describe("popup tag controls", () => {
 		expect(input?.getAttribute("type")).toBe("text");
 		expect(input?.hasAttribute("disabled")).toBe(false);
 		expect(inputLabel?.textContent).toBe("Additional tags");
-		expect(document.body.textContent).toMatch(/only to this capture/i);
+		expect(document.body.textContent).toMatch(/capture or bookmark/i);
 	});
 
 	it("ships the tag picker's combobox and listbox markup in the real popup", () => {
@@ -665,9 +678,6 @@ describe("popup capture feedback", () => {
 
 	it("starts capture through the worker and keeps the popup open", async () => {
 		const popup = await openPopup();
-		// Suggested-tag collection already called scripting.executeScript during
-		// init; capture itself must not trigger another call — injection is the
-		// background worker's job (executeCaptureScript), not the popup's.
 		const scriptingCallsBeforeCapture = popup.scripting.mock.calls.length;
 
 		await popup.elements["capture-btn"].emit("click");
@@ -809,7 +819,7 @@ describe("popup capture feedback", () => {
 
 		expect(popup.elements["status-dot"].classes).toContain("disconnected");
 		expect(popup.elements["status-text"].textContent).toBe(
-			"Server unreachable",
+			"Archive status unavailable",
 		);
 		expect(popup.elements["capture-btn"].disabled).toBe(false);
 		expect(popup.elements["error-msg"].style.display).not.toBe("block");
@@ -1383,5 +1393,72 @@ describe("popup suggested tags", () => {
 		const suggested =
 			popup.document.querySelector<HTMLElement>("#suggested-tags");
 		expect(suggested?.hidden).toBe(true);
+	});
+});
+
+describe("bookmark this tab", () => {
+	beforeEach(() => {
+		client.createBookmark.mockClear();
+	});
+
+	it("saves typed notes and tags without reading the page or starting a capture", async () => {
+		const popup = await openPopup();
+		popup.elements["bookmark-annotation"].value = "Keep **this**.";
+		popup.elements["additional-tags"].value = "research";
+		const save = popup.elements["bookmark-btn"];
+		await Promise.all([save.emit("click"), save.emit("click")]);
+		await save.emit("click");
+		expect(client.createBookmark).toHaveBeenCalledExactlyOnceWith({
+			url: "https://example.com/article",
+			annotation: "Keep **this**.",
+			tags: ["research"],
+		});
+		expect(popup.scripting).not.toHaveBeenCalled();
+		expect(popup.messages).not.toContainEqual(
+			expect.objectContaining({ type: "capture_start" }),
+		);
+		expect(popup.elements["bookmark-link"].href).toBe(
+			"http://localhost:3000/pages/bookmarks/A%20B.md",
+		);
+		expect(popup.close).not.toHaveBeenCalled();
+	});
+
+	it("keeps the annotation for retry after an error", async () => {
+		client.createBookmark.mockRejectedValueOnce(new Error("Unavailable"));
+		const popup = await openPopup();
+		popup.elements["bookmark-annotation"].value = "draft";
+		await popup.elements["bookmark-btn"].emit("click");
+		expect(popup.elements["bookmark-status"].textContent).toContain(
+			"Unavailable",
+		);
+		expect(popup.elements["bookmark-btn"].disabled).toBe(false);
+		await popup.elements["bookmark-btn"].emit("click");
+		expect(client.createBookmark).toHaveBeenLastCalledWith(
+			expect.objectContaining({ annotation: "draft" }),
+		);
+	});
+
+	it.each([
+		"about:blank",
+		"file:///private",
+		"https://user:secret@example.org/",
+		"https://example.org/a b",
+	])("rejects an unsuitable tab %s", async (url) => {
+		const popup = await openPopup({ tabs: [[{ id: 7, url }]] });
+		await popup.elements["bookmark-btn"].emit("click");
+		expect(popup.elements["bookmark-btn"].disabled).toBe(true);
+		expect(client.createBookmark).not.toHaveBeenCalled();
+	});
+
+	it("does not transfer the annotation to another page after navigation", async () => {
+		const popup = await openPopup({
+			tabs: [
+				[{ id: 7, url: "https://example.org/a" }],
+				[{ id: 7, url: "https://example.org/b" }],
+			],
+		});
+		await popup.elements["bookmark-btn"].emit("click");
+		expect(popup.elements["bookmark-status"].textContent).toMatch(/reopen/i);
+		expect(client.createBookmark).not.toHaveBeenCalled();
 	});
 });

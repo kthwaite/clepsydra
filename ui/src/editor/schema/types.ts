@@ -15,6 +15,7 @@ export interface ParagraphElement {
   /** Editor-only caret escape synthesized after a terminal generated region. */
   generatedRegionTrailingSentinel?: true;
   searchEmbedTrailingSentinel?: true;
+  bookmarkTrailingSentinel?: true;
   properties?: Record<string, string>;
   children: Descendant[];
 }
@@ -30,6 +31,8 @@ export interface HeadingElement {
 export interface CodeBlockElement {
   type: "code-block";
   language?: string;
+  /** The text includes the delimiters of a bookmark fence we could not parse. */
+  literalFence?: true;
   blockId?: string;
   properties?: Record<string, string>;
   children: CustomText[];
@@ -227,6 +230,12 @@ export type GeneratedRegionElement =
   | ValidGeneratedRegionElement
   | InvalidGeneratedRegionElement;
 
+export interface BookmarkElement {
+  type: "bookmark";
+  url: string;
+  children: [{ text: "" }];
+}
+
 export type SearchEmbedElement = {
   type: "search-embed";
   children: [{ text: "" }];
@@ -259,6 +268,7 @@ export type CustomElement =
   | TableRowElement
   | TableCellElement
   | BaseEmbedElement
+  | BookmarkElement
   | SearchEmbedElement
   | GeneratedRegionElement;
 

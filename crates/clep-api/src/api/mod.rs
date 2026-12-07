@@ -12,6 +12,7 @@ pub mod bases;
 pub mod bcl;
 pub mod blocks;
 pub mod board;
+pub mod bookmarks;
 pub mod calendar;
 pub mod conversations;
 pub mod deeplink;
@@ -258,6 +259,7 @@ pub fn api_router_with_archive_limit(
         .merge(external_previews::router())
         .nest("/encryption", encryption::router())
         .nest("/pages", pages::router())
+        .route("/bookmarks", axum::routing::post(bookmarks::create))
         .route("/projects", axum::routing::post(projects::ensure_project))
         .nest("/pages-move", pages::move_router())
         .nest("/pages-assign", pages::assign_router())

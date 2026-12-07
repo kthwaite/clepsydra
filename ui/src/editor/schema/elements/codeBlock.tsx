@@ -6,6 +6,7 @@ import {
   Element as SlateElement,
   Transforms,
 } from "slate";
+import { rawFence } from "#/editor/convert/rawFence";
 import { CodeBlockElement } from "#/editor/elements/CodeBlockElement";
 import type { CreateProps, ElementDescriptor } from "../descriptor";
 import type {
@@ -64,7 +65,9 @@ export const codeBlockDescriptor: ElementDescriptor<CodeBlockElementType> = {
     children,
     ...rest,
   }),
-  render: (props) => (
+  render: (props) => props.element.literalFence ? (
+    <pre {...props.attributes} className="overflow-x-auto rounded-xl bg-sink p-4"><code>{props.children}</code></pre>
+  ) : (
     <CodeBlockElement
       {...props}
       attributes={
@@ -79,6 +82,7 @@ export const codeBlockDescriptor: ElementDescriptor<CodeBlockElementType> = {
   normalize: normalizeCodeBlock,
   toMdast: (node) => {
     const text = node.children.map((c) => (c as CustomText).text).join("");
+    if (node.literalFence) return rawFence(text);
     const value = node.blockId
       ? `${text}${text.endsWith("\n") ? "" : "\n"}^${node.blockId}`
       : text;

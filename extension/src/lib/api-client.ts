@@ -8,6 +8,33 @@ import type {
 export class ClepsydraClient {
 	constructor(private baseUrl: string) {}
 
+	async createBookmark(input: {
+		url: string;
+		title?: string;
+		annotation?: string;
+		tags?: string[];
+	}): Promise<string> {
+		const body = JSON.stringify(input);
+		const response = await fetch(`${this.baseUrl}/api/vault/bookmarks`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body,
+			// Small saves survive closing the popup. Fetch rejects keepalive bodies
+			// over 64 KiB; a UTF-16 code unit uses at most three UTF-8 bytes.
+			keepalive: body.length <= (64 * 1024) / 3,
+		});
+		if (!response.ok) {
+			throw new Error(
+				`Server returned ${response.status}: ${await response.text()}`,
+			);
+		}
+		const page = await response.json();
+		if (typeof page?.path !== "string" || !page.path) {
+			throw new Error("Server returned no Folio path.");
+		}
+		return page.path;
+	}
+
 	async ingestArchive(manifest: ArchiveManifest): Promise<ArchiveResponse> {
 		const res = await fetch(`${this.baseUrl}/api/vault/archive`, {
 			method: "POST",

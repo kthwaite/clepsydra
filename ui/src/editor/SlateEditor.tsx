@@ -78,6 +78,7 @@ import { SelectionBubbleMenu } from "./SelectionBubbleMenu";
 import { SlashCombobox, type SlashCommand } from "./SlashCombobox";
 import { makeBaseEmbed } from "./schema/elements/baseEmbed";
 import { makeBlockRef } from "./schema/elements/blockRef";
+import { makeBookmark } from "./schema/elements/bookmark";
 import { makeSearchEmbed } from "./schema/elements/searchEmbed";
 import { makeWikilink } from "./schema/elements/wikilink";
 import { withSchema } from "./schema/withSchema";
@@ -152,6 +153,11 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     id: "search",
     label: "Search embed",
     description: "Insert live results from a note-local search",
+  },
+  {
+    id: "bookmark",
+    label: "Bookmark",
+    description: "Insert a web link with room for notes",
   },
   {
     id: "table",
@@ -299,8 +305,8 @@ export function SlateEditor({
   );
   const baseRendering = useBaseRendering();
   const online = useOnlineStatus();
-  const searchReadOnly =
-    readOnly || baseRendering?.readonly === true || !online;
+  const bookmarkReadOnly = readOnly || baseRendering?.readonly === true;
+  const searchReadOnly = bookmarkReadOnly || !online;
   const inlineSourceEditing = useInlineSourceEditingController(
     editor,
     INLINE_SOURCE_ADAPTERS,
@@ -539,13 +545,16 @@ export function SlateEditor({
   };
 
   const slashCommands = searchReadOnly
-    ? SLASH_COMMANDS.filter((command) => command.id !== "search")
+    ? SLASH_COMMANDS.filter(
+        ({ id }) => id !== "search" && (!bookmarkReadOnly || id !== "bookmark"),
+      )
     : SLASH_COMMANDS;
 
   const executeSlashCommand = useCallback(
     (cmd: SlashCommand) => {
       if (!slashTrigger) return;
       if (cmd.id === "search" && searchReadOnly) return;
+      if (cmd.id === "bookmark" && bookmarkReadOnly) return;
       const { selection } = editor;
       if (!selection) return;
 
@@ -558,9 +567,13 @@ export function SlateEditor({
         return;
       }
 
-      if (cmd.id === "base" || cmd.id === "search") {
+      if (cmd.id === "base" || cmd.id === "search" || cmd.id === "bookmark") {
         let bookmark: RangeRef | undefined;
-        const node = cmd.id === "search" ? makeSearchEmbed() : makeBaseEmbed();
+        const node = cmd.id === "bookmark"
+          ? makeBookmark()
+          : cmd.id === "search"
+            ? makeSearchEmbed()
+            : makeBaseEmbed();
         Editor.withoutNormalizing(editor, () => {
           Transforms.delete(editor, {
             at: { anchor: slashTrigger.anchor, focus: selection.focus },
@@ -576,9 +589,16 @@ export function SlateEditor({
           });
           Transforms.select(editor, entry[1]);
         });
-        baseEmbedEditing.begin(entry[1], {
-          ...(bookmark ? { insertionBookmark: bookmark } : {}),
-        });
+        // A task can gain a required lead paragraph before the new block.
+        // Slate rebases the selection, but not the original entry path.
+        if (editor.selection) {
+          const [, insertedPath] = Editor.parent(editor, editor.selection.anchor);
+          baseEmbedEditing.begin(insertedPath, {
+            ...(bookmark ? { insertionBookmark: bookmark } : {}),
+          });
+        } else {
+          bookmark?.unref();
+        }
         setSlashTrigger(null);
         return;
       }
@@ -611,7 +631,7 @@ export function SlateEditor({
       });
       setSlashTrigger(null);
     },
-    [baseEmbedEditing, slashTrigger, editor, searchReadOnly],
+    [baseEmbedEditing, slashTrigger, editor, searchReadOnly, bookmarkReadOnly],
   );
 
   const dismissSlash = useCallback(() => {
@@ -651,6 +671,7 @@ export function SlateEditor({
         match: (node) =>
           SlateElement.isElement(node) &&
           (node.type === "base-embed" ||
+            node.type === "bookmark" ||
             node.type === "generated-region" ||
             node.type === "search-embed"),
         mode: "lowest",
@@ -675,6 +696,7 @@ export function SlateEditor({
         match: (node) =>
           SlateElement.isElement(node) &&
           (node.type === "base-embed" ||
+            node.type === "bookmark" ||
             node.type === "generated-region" ||
             node.type === "search-embed"),
         mode: "lowest",
@@ -687,8 +709,8 @@ export function SlateEditor({
         event.preventDefault();
         if (
           SlateElement.isElement(selectedBase[0]) &&
-          selectedBase[0].type === "search-embed" &&
-          searchReadOnly
+          ((selectedBase[0].type === "search-embed" && searchReadOnly) ||
+            (selectedBase[0].type === "bookmark" && bookmarkReadOnly))
         )
           return;
         baseEmbedEditing.remove(selectedBase[1], selectedBase[0]);

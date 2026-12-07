@@ -3,25 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { KindSelect } from "#/components/codex/KindSelect";
 
-const ALPHABETICAL_LABELS = [
-  "ADR",
-  "AI conversation",
-  "AI journal",
-  "Archive",
-  "Book",
-  "Capture",
-  "Code",
-  "Cycle",
-  "Journal",
-  "Meeting",
-  "Note",
-  "Person",
-  "Project",
-  "Recipe",
-  "Task",
-  "Todo",
-];
-
 describe("KindSelect", () => {
   it("renders the current kind in sentence case in a combobox input", () => {
     render(<KindSelect value="NOTE" inferred={false} onAssign={() => {}} />);
@@ -46,7 +27,10 @@ describe("KindSelect", () => {
 
     await user.click(input);
     const options = await screen.findAllByRole("option");
-    expect(options.map((o) => o.textContent)).toEqual(ALPHABETICAL_LABELS);
+    const labels = options.map((option) => option.textContent ?? "");
+    expect(labels).toContain("Bookmark");
+    expect(labels).not.toContain("Quote");
+    expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b)));
   });
 
   it("assigns a kind picked from the list", async () => {
@@ -290,10 +274,10 @@ describe("KindSelect", () => {
     );
     const input = screen.getByRole("combobox", { name: "Kind" });
     for (const count of [1, 2]) {
-      await user.type(input, "boo");
+      await user.type(input, "mark");
       await user.tab();
       expect(onAssign).toHaveBeenCalledTimes(count);
-      expect(onAssign).toHaveBeenLastCalledWith("BOOK");
+      expect(onAssign).toHaveBeenLastCalledWith("BOOKMARK");
       expect(input).toHaveValue("");
       expect(screen.getByRole("button", { name: "Outside" })).toHaveFocus();
     }

@@ -2,6 +2,7 @@ import type { ElementDescriptor } from "./descriptor";
 import { baseEmbedDescriptor } from "./elements/baseEmbed";
 import { blockquoteDescriptor } from "./elements/blockquote";
 import { blockRefDescriptor } from "./elements/blockRef";
+import { bookmarkDescriptor } from "./elements/bookmark";
 import { codeBlockDescriptor } from "./elements/codeBlock";
 import { conversationTurnDescriptor } from "./elements/conversationTurn";
 import { footnoteDefDescriptor } from "./elements/footnoteDef";
@@ -51,6 +52,7 @@ const ALL: ElementDescriptor[] = [
   tableRowDescriptor,
   tableCellDescriptor,
   baseEmbedDescriptor,
+  bookmarkDescriptor,
   searchEmbedDescriptor,
   generatedRegionDescriptor,
 ];

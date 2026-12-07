@@ -51,6 +51,7 @@ function ensureTrailingParagraph(editor: Editor): boolean {
     !SlateElement.isElement(last) ||
     (last.type !== "base-embed" &&
       last.type !== "search-embed" &&
+      last.type !== "bookmark" &&
       last.type !== "generated-region" &&
       last.type !== "code-block" &&
       last.type !== "journal-time" &&
@@ -68,6 +69,9 @@ function ensureTrailingParagraph(editor: Editor): boolean {
         : {}),
       ...(last.type === "search-embed"
         ? { searchEmbedTrailingSentinel: true }
+        : {}),
+      ...(last.type === "bookmark" || (last.type === "code-block" && last.literalFence)
+        ? { bookmarkTrailingSentinel: true }
         : {}),
       ...(last.type === "generated-region"
         ? { generatedRegionTrailingSentinel: true }

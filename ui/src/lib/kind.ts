@@ -10,6 +10,7 @@
 
 import {
   Archive,
+  Bookmark,
   BookOpen,
   Bot,
   Calendar,
@@ -45,6 +46,7 @@ export const KINDS = [
   "TODO",
   "QUOTE",
   "BOOK",
+  "BOOKMARK",
   "CAPTURE",
   "CODE",
   "ADR",
@@ -93,6 +95,7 @@ export const KIND_META: Record<Kind, KindMeta> = {
   ADR: { label: "ADR", color: "var(--quire-verdigris)", icon: Split },
   PERSON: { label: "PERSON", color: "var(--quire-madder)", icon: User },
   CAPTURE: { label: "CAPTURE", color: "var(--quire-slate)", icon: Inbox },
+  BOOKMARK: { label: "BOOKMARK", color: "var(--quire-slate)", icon: Bookmark },
   NOTE: { label: "NOTE", color: "var(--mute)", icon: FileText },
   TASK: {
     label: "TASK",
@@ -162,6 +165,8 @@ const FOLDER_KIND: Record<string, Kind> = {
   book: "BOOK",
   reading: "BOOK",
   library: "BOOK",
+  bookmarks: "BOOKMARK",
+  bookmark: "BOOKMARK",
   captures: "CAPTURE",
   capture: "CAPTURE",
   inbox: "CAPTURE",

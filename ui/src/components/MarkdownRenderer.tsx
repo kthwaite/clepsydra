@@ -17,6 +17,8 @@ import { MathExpression } from "#/components/MathExpression";
 import { MermaidCodeBlock } from "#/components/MermaidCodeBlock";
 import { RenderedWikilink } from "#/components/RenderedWikilink";
 import { CopyButton } from "#/components/ui/CopyButton";
+import { remarkBookmarks } from "#/editor/convert/remarkBookmarks";
+import { BookmarkLink } from "#/editor/elements/BookmarkLink";
 import { expandPrefixedUrl } from "#/editor/prefixedExternalLinks";
 import { useOpenTab } from "#/hooks/useOpenTab";
 import { isDictUrl, parseDictUrl } from "#/lib/dictionaryLinks";
@@ -92,6 +94,7 @@ function MarkdownCodeBlock({ children }: { children?: ReactNode }) {
 
 const remarkPlugins: PluggableList = [
   remarkFolioMath,
+  remarkBookmarks,
   remarkGfm,
   remarkBlockReferences,
   ...remarkWikilinks,
@@ -221,6 +224,10 @@ function MarkdownBody({
             return <span {...props}>{children}</span>;
           },
           div: ({ children, node, ...props }) => {
+            const bookmark = node?.properties["data-bookmark-url"];
+            if (typeof bookmark === "string") {
+              return <div {...props}><BookmarkLink url={bookmark} /></div>;
+            }
             const tex = node?.properties["data-tex"];
             const delimiter = node?.properties["data-delimiter"];
             if (

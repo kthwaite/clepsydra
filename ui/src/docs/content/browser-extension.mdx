@@ -4,16 +4,17 @@ export const meta = {
   description: "Install, trust, and recover Clepsydra browser capture."
 }
 
-The Clepsydra Web Archive extension captures the current HTTP or HTTPS page and
-sends an archive manifest to a running Clepsydra server.
+The extension can save a reference to the current HTTP(S) page, or capture a
+copy of it. Only capture sends an archive manifest to the Clepsydra server.
 
 The runtime selects a native `browser` WebExtension namespace when present and otherwise uses `chrome`. Clepsydra currently builds and verifies Chromium MV3 and Firefox MV2 packages. Safari conversion, signing, packaging, and runtime support are not provided.
 
 ## Prerequisites
 
 - Install [Bun](https://bun.sh/) and put `clep` on `PATH`.
-- Start the intended local server with `clep serve`. The extension requires
-  `GET /api/vault/archive/status` and `POST /api/vault/archive`.
+- Start the intended local server with `clep serve`. Bookmarks use
+  `POST /api/vault/bookmarks`. Capturing requires `GET /api/vault/archive/status`
+  and `POST /api/vault/archive`.
 - Review the requested site and server permissions before loading the bundle.
   The extension can read the active page and fetch HTTP/HTTPS resources.
 - Confirm archive/CAS limits in [Configuration](/docs/configuration). Captured
@@ -98,12 +99,20 @@ profile to diagnose a certificate warning. Do not configure an `http://` URL
 for an HTTPS port or accept an unexpected certificate. TLS encrypts transport
 but does not add user authentication.
 
+### Save a bookmark instead of a copy
+
+Choose **Bookmark this page** to save the current tab's URL and title. An optional
+annotation becomes editable Markdown below the source link. Open the returned
+Folio to add notes later. A bookmark works with archiving disabled: there is
+no extracted article, screenshot, or SingleFile snapshot. Query strings and
+fragments are saved, so check the URL for private tokens before bookmarking.
+
 ### Capture a page
 
 Open a normal `http://` or `https://` page and choose **Capture This Page**, or
 use `Ctrl+Shift+S` (Windows/Linux) or `Command+Shift+S` (macOS).
 
-Configured default tags are always included. The popup's Additional tags field applies only to the capture you are starting and does not change Settings. After capture, ordinary tags can be added or removed from the archived Folio; its captured body and snapshot remain protected.
+Configured default tags are included in captures and bookmarks. **Additional tags** applies to this save only. **Read page for tag suggestions** is optional; it reads page metadata but does not start a capture. After capture, ordinary tags can be added or removed from the archived Folio; its captured body and snapshot remain protected.
 
 The injected content script runs [SingleFile](https://github.com/gildas-lormeau/single-file-core)
 over the live DOM, inlining every resource it can reach as a `data:` URI, then

@@ -13,6 +13,7 @@ cargo run -- serve
 
 The extension expects these endpoints to be available:
 
+- `POST /api/vault/bookmarks` (save the current tab's URL and optional notes without archiving)
 - `GET /api/vault/archive/status`
 - `POST /api/vault/archive`
 - `GET /api/vault/archive/lookup` (pre-capture check)
@@ -218,7 +219,7 @@ extension](https://developer.apple.com/documentation/safariservices/distributing
   - Windows/Linux: `Ctrl+Shift+S`
   - macOS: `Command+Shift+S`
 
-Configured default tags are always included. The popup's Additional tags field applies only to the capture you are starting and does not change Settings. After capture, ordinary tags can be added or removed from the archived Folio; its captured body and snapshot remain protected.
+Configured default tags are included in captures and bookmarks. **Additional tags** applies to this save only; **Read page for tag suggestions** is optional. Choose **Bookmark this page** to save the URL, title and any annotation without capturing the tab. After capture, ordinary tags can be added or removed from the archived Folio; its captured body and snapshot remain protected.
 
 ## Dev workflow notes
 

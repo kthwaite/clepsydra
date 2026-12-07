@@ -21,12 +21,14 @@ import {
 import { ReactEditor } from "slate-react";
 import type {
   BaseEmbedElement,
+  BookmarkElement,
   GeneratedRegionElement,
   SearchEmbedElement,
 } from "#/editor/schema/types";
 
 type AtomicBaseElement =
   | BaseEmbedElement
+  | BookmarkElement
   | GeneratedRegionElement
   | SearchEmbedElement;
 
@@ -206,6 +208,7 @@ export function useBaseEmbedEditingController(
       if (
         !SlateElement.isElement(node) ||
         (node.type !== "base-embed" &&
+          node.type !== "bookmark" &&
           node.type !== "generated-region" &&
           node.type !== "search-embed")
       ) {
@@ -228,6 +231,7 @@ export function useBaseEmbedEditingController(
         if (
           !SlateElement.isElement(node) ||
           (node.type !== "base-embed" &&
+            node.type !== "bookmark" &&
             node.type !== "generated-region" &&
             node.type !== "search-embed")
         )

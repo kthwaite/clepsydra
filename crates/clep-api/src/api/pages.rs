@@ -611,23 +611,15 @@ pub async fn create_default_page(
     meta.created_at = Some(created);
     meta.updated_at = Some(created);
 
-    let notify = super::mutation_notifier(state.as_ref());
-    let result = state
-        .mutation_coordinator
-        .create_page(
-            &state.vault,
-            &state.index,
-            CreatePageCommand {
-                path: vault_path,
-                meta,
-                body: body.body.unwrap_or_default(),
-            },
-            notify,
-        )
-        .await
-        .map_err(super::mutation_error)?;
-
-    Ok((StatusCode::CREATED, Json(page_detail(result))).into_response())
+    publish_page(
+        &state,
+        CreatePageCommand {
+            path: vault_path,
+            meta,
+            body: body.body.unwrap_or_default(),
+        },
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -790,25 +782,34 @@ pub async fn create_page(
     }
 
     let page_body = body.body.unwrap_or_default();
-    // Only an explicitly declared recipe needs section headings for its codec.
-    let page_body = if meta.kind == Some(Kind::Recipe) && page_body.trim().is_empty() {
-        RECIPE_SCAFFOLD.to_string()
-    } else {
-        page_body
+    let page_body = match meta.kind {
+        Some(Kind::Recipe) if page_body.trim().is_empty() => RECIPE_SCAFFOLD.into(),
+        Some(Kind::Bookmark) if page_body.trim().is_empty() => super::bookmarks::EMPTY_BLOCK.into(),
+        _ => page_body,
     };
 
-    let notify = super::mutation_notifier(state.as_ref());
+    publish_page(
+        &state,
+        CreatePageCommand {
+            path: vault_path,
+            meta,
+            body: page_body,
+        },
+    )
+    .await
+}
+
+pub(super) async fn publish_page(
+    state: &AppState,
+    command: CreatePageCommand,
+) -> Result<Response, ApiError> {
     let result = state
         .mutation_coordinator
         .create_page(
             &state.vault,
             &state.index,
-            CreatePageCommand {
-                path: vault_path,
-                meta,
-                body: page_body,
-            },
-            notify,
+            command,
+            super::mutation_notifier(state),
         )
         .await
         .map_err(super::mutation_error)?;

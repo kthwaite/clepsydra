@@ -26,7 +26,7 @@ import type {
   FolioMathMdast,
   WikiLinkMdast,
 } from "./mdastTypes";
-import { searchFenceToMarkdown } from "./searchEmbedMarkdown";
+import { rawFenceToMarkdown } from "./rawFence";
 
 // ---------------------------------------------------------------------------
 // toMarkdown extension for wikilinks
@@ -527,16 +527,15 @@ function withoutAtomicTrailingSentinel(nodes: Descendant[]): Descendant[] {
   const sentinel = nodes[nodes.length - 1];
   if (
     SlateText.isText(base) ||
-    (base.type !== "base-embed" &&
-      base.type !== "generated-region" &&
-      base.type !== "search-embed") ||
     SlateText.isText(sentinel) ||
     sentinel.type !== "paragraph" ||
-    (base.type === "base-embed"
-      ? sentinel.baseEmbedTrailingSentinel !== true
-      : base.type === "search-embed"
-        ? sentinel.searchEmbedTrailingSentinel !== true
-        : sentinel.generatedRegionTrailingSentinel !== true) ||
+    !(
+      ((base.type === "bookmark" || (base.type === "code-block" && base.literalFence)) &&
+        sentinel.bookmarkTrailingSentinel) ||
+      (base.type === "base-embed" && sentinel.baseEmbedTrailingSentinel) ||
+      (base.type === "search-embed" && sentinel.searchEmbedTrailingSentinel) ||
+      (base.type === "generated-region" && sentinel.generatedRegionTrailingSentinel)
+    ) ||
     Object.keys(sentinel).length !== 3 ||
     sentinel.children.length !== 1
   ) {
@@ -610,7 +609,7 @@ export function slateToMdast(nodes: Descendant[]): string {
     join: [separateUnsafeNeighbours],
     extensions: [
       baseFenceToMarkdown(),
-      searchFenceToMarkdown(),
+      rawFenceToMarkdown(),
       generatedRegionToMarkdown(),
       folioMathToMarkdown(),
       gfmToMarkdownWithEmptyTasks(),
@@ -622,12 +621,12 @@ export function slateToMdast(nodes: Descendant[]): string {
   const last = root.children.at(-1) as unknown as
     | BaseFenceMdast
     | { type: "generatedRegion"; rawBlock: string }
-    | { type: "searchFence"; rawBlock: string }
+    | { type: "rawFence"; rawBlock: string }
     | undefined;
   if (
     (last?.type === "baseFence" ||
       last?.type === "generatedRegion" ||
-      last?.type === "searchFence") &&
+      last?.type === "rawFence") &&
     !/[\r\n]$/.test(last.rawBlock)
   ) {
     return markdown.slice(0, -1);

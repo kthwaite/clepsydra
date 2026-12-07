@@ -13,6 +13,7 @@ export const KIND_FOLDER: Record<Kind, string> = {
   TODO: "todos",
   QUOTE: "quotes",
   BOOK: "books",
+  BOOKMARK: "bookmarks",
   CAPTURE: "captures",
   CODE: "code",
   ADR: "adrs",

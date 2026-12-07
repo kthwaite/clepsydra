@@ -215,6 +215,19 @@ describe("MarkdownRenderer", () => {
       screen.queryByRole("button", { name: "Open image: Bottle" }),
     ).toBeNull();
   });
+  it("shows a bookmark as a plain outbound link, including in compact restricted previews", () => {
+    const url = "https://example.org/archive/article";
+    const view = render(
+      <MarkdownRenderer compact restricted content={`\`\`\`bookmark\n${url}\n\`\`\`\n\nRead again.`} />,
+    );
+    expect(screen.getByRole("link", { name: url })).toHaveAttribute("href", url);
+    expect(screen.getByText("Read again.")).toBeVisible();
+    expect(view.container.querySelector("iframe, img, object, embed")).toBeNull();
+    view.rerender(<MarkdownRenderer content={`\`\`\`bookmark future\n${url}\n\`\`\``} />);
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(view.container.querySelector("code")).toHaveTextContent(url);
+  });
+
   it("renders a mermaid fence as a toggleable diagram", async () => {
     const user = userEvent.setup();
     const { container } = render(

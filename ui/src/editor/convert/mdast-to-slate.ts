@@ -29,6 +29,7 @@ import type {
 } from "#/editor/types";
 import { remarkFolioMath } from "#/lib/markdown/folioMath";
 import { baseEmbedFromCode } from "./baseEmbedMarkdown";
+import { parseBookmarkFence } from "./bookmarkFence";
 import { generatedRegionBlocks } from "./generatedRegionMarkdown";
 import type { FolioInlineMathMdast, FolioMathMdast } from "./mdastTypes";
 import { searchEmbedFromCode } from "./searchEmbedMarkdown";
@@ -116,6 +117,12 @@ export function mdastToSlate(markdown: string): Descendant[] {
     return [{ type: "paragraph", children: [{ text: "" }] }];
   }
 
+  // Slate does not normalize its initial value. Make the annotation line
+  // reachable on the first open, even before the author edits the URL.
+  const last = result.at(-1);
+  if (last && "type" in last && last.type === "bookmark") {
+    result.push({ type: "paragraph", bookmarkTrailingSentinel: true, children: [{ text: "" }] });
+  }
   return result.map(withInlineBoundaries);
 }
 
@@ -283,6 +290,12 @@ function convertBlockNode(
     }
 
     case "code": {
+      const bookmark = parseBookmarkFence(node, source);
+      if (bookmark) {
+        return "literal" in bookmark
+          ? { type: "code-block", literalFence: true, children: [{ text: bookmark.literal }] }
+          : { type: "bookmark", url: bookmark.url, children: [{ text: "" }] };
+      }
       const baseEmbed = baseEmbedFromCode(node, source);
       if (baseEmbed) return baseEmbed;
       const searchEmbed = searchEmbedFromCode(node, source);

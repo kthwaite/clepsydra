@@ -146,6 +146,20 @@ async function collectPageSignals(
 	}
 }
 
+function isBookmarkUrl(url: string | undefined): url is string {
+	if (!url || !/^https?:\/\//i.test(url) || /\s/u.test(url)) return false;
+	for (const char of url) {
+		const code = char.charCodeAt(0);
+		if (code < 32 || (code >= 127 && code <= 159)) return false;
+	}
+	try {
+		const parsed = new URL(url);
+		return Boolean(parsed.hostname && !parsed.username && !parsed.password);
+	} catch {
+		return false;
+	}
+}
+
 function init(): void {
 	const dot = document.getElementById("status-dot") as HTMLElement;
 	const text = document.getElementById("status-text") as HTMLElement;
@@ -177,6 +191,21 @@ function init(): void {
 		"suggested-tags",
 	) as HTMLElement;
 
+	const bookmark = document.getElementById("bookmark-btn") as HTMLButtonElement;
+	const annotation = document.getElementById(
+		"bookmark-annotation",
+	) as HTMLTextAreaElement;
+	const bookmarkStatus = document.getElementById(
+		"bookmark-status",
+	) as HTMLElement;
+	const bookmarkLink = document.getElementById(
+		"bookmark-link",
+	) as HTMLAnchorElement;
+	const suggest = document.getElementById(
+		"suggest-from-page",
+	) as HTMLButtonElement;
+	let bookmarkTab: { id: number; url: string } | undefined;
+	bookmark.disabled = true;
 	let stopped = false;
 	let startPending = false;
 	let captureUiGeneration = 0;
@@ -401,6 +430,46 @@ function init(): void {
 			startPending = false;
 		}
 	});
+	bookmark.addEventListener("click", async () => {
+		if (!bookmarkTab || stopped || bookmark.disabled) return;
+		bookmark.disabled = true;
+		annotation.disabled = true;
+		picker.commitInput();
+		const tags = normalizeCaptureTags([
+			...settings.default_tags,
+			...picker.getTags(),
+		]);
+		const note = annotation.value;
+		bookmarkStatus.textContent = "Saving bookmark…";
+		try {
+			const tab = await activeTab();
+			if (stopped) return;
+			if (
+				tab?.id !== bookmarkTab.id ||
+				tab.url !== bookmarkTab.url ||
+				(tab.pendingUrl && tab.pendingUrl !== tab.url)
+			) {
+				bookmarkStatus.textContent =
+					"The tab changed. Reopen the popup to bookmark the current page.";
+				return;
+			}
+			const path = await client.createBookmark({
+				url: bookmarkTab.url,
+				title: tab.title || undefined,
+				annotation: note.trim() ? note : undefined,
+				tags,
+			});
+			if (stopped) return;
+			bookmarkLink.href = pageUrl(settings.server_url, path);
+			bookmarkLink.hidden = false;
+			bookmarkStatus.textContent = "Bookmark saved.";
+		} catch (err) {
+			if (stopped) return;
+			bookmarkStatus.textContent = `Bookmark failed: ${err instanceof Error ? err.message : String(err)}. Try again.`;
+			bookmark.disabled = false;
+			annotation.disabled = false;
+		}
+	});
 	optionsLink.addEventListener("click", (event) => {
 		event?.preventDefault();
 		webext.runtime.openOptionsPage();
@@ -435,12 +504,23 @@ function init(): void {
 				dot.classList.add(reachable ? "connected" : "disconnected");
 				text.textContent = reachable
 					? `Connected to ${settings.server_url}`
-					: "Server unreachable";
+					: "Archive status unavailable";
 			});
 
+		const tab = await activeTab().catch(() => undefined);
+		if (stopped) return;
+		if (
+			tab?.id !== undefined &&
+			isBookmarkUrl(tab.url) &&
+			!isRestrictedUrl(tab.url)
+		) {
+			bookmarkTab = { id: tab.id, url: tab.url };
+			bookmark.disabled = false;
+		} else {
+			bookmarkStatus.textContent =
+				"Open an unrestricted HTTP or HTTPS page without credentials to bookmark it.";
+		}
 		if (captureUiGeneration !== openingGeneration) return;
-		const tab = await activeTab();
-		if (stopped || captureUiGeneration !== openingGeneration) return;
 		if (isRestrictedUrl(tab?.url)) {
 			button.disabled = true;
 			showError(describeInjectionFailure(tab?.url));
@@ -448,7 +528,7 @@ function init(): void {
 		}
 		if (tab?.id === undefined) return;
 
-		if (tab.url && /^https?:/i.test(tab.url)) {
+		if (isBookmarkUrl(tab.url)) {
 			void client
 				.lookupArchive(tab.url)
 				.then((lookup) => {
@@ -461,12 +541,20 @@ function init(): void {
 
 			const tabId = tab.id;
 			const tabUrl = tab.url;
-			void Promise.all([
-				collectPageSignals(tabId, tab.title ?? ""),
-				client.listTags(),
-			])
-				.then(([signals, vaultTags]) => {
-					if (stopped || captureUiGeneration !== openingGeneration) return;
+			suggest.hidden = false;
+			suggest.addEventListener("click", async () => {
+				if (stopped || suggest.disabled) return;
+				const generation = captureUiGeneration;
+				suggest.disabled = true;
+				try {
+					const current = await activeTab();
+					if (stopped || current?.id !== tabId || current.url !== tabUrl)
+						return;
+					const [signals, vaultTags] = await Promise.all([
+						collectPageSignals(tabId, tab.title ?? ""),
+						client.listTags(),
+					]);
+					if (stopped || captureUiGeneration !== generation) return;
 					const implicit = new Set(
 						normalizeCaptureTags([
 							"archive",
@@ -482,10 +570,12 @@ function init(): void {
 							new Set([...implicit, ...picker.getTags()]),
 						),
 					);
-				})
-				.catch(() => {
+				} catch {
 					// Suggestions are best-effort; capture stays available.
-				});
+				} finally {
+					if (!stopped) suggest.disabled = false;
+				}
+			});
 		}
 
 		try {

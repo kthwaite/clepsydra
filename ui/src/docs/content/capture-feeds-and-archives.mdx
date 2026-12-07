@@ -4,11 +4,10 @@ export const meta = {
   description: "Capture web pages, read private feeds, retain archive blobs, and back up their shipped state."
 }
 
-Clepsydra has two separate inbound-web workflows. The browser extension creates
-Markdown archive Folios and stores captured resources in content-addressed
-storage (CAS). The feed reader keeps subscriptions in `feeds.md` and fetched
-entry state in a private local SQLite database. Neither workflow publishes a
-website or exposes a public feed.
+A bookmark saves a URL and your notes about it. An archive saves a copy of the
+page and its resources in content-addressed storage (CAS). The feed reader
+tracks subscriptions in `feeds.md` and keeps fetched entries in a private
+local SQLite database. None of these publishes your vault or exposes a feed.
 
 External editor links also support optional disposable hover previews. Unlike an
 archive capture, a preview creates no Folio and is not a permanent snapshot.
@@ -33,7 +32,7 @@ and scheduler without deleting `feeds.md`, other Markdown data, or
 
 - Start the Clepsydra server and open `/feeds` for the private reader.
 - Follow the [Browser Extension](/docs/browser-extension) guide to build and
-  connect the capture client. Archiving must be enabled.
+  connect the extension. Archiving must be enabled for captures, not bookmarks.
 - Review `[archive]` settings, especially `cas_path`, path prefix, and request
   limits. The default CAS is `.clepsydra/cas`, inside the vault (ADR 0005); a
   vault created before 2026-08-28 keeps its blobs in the old external store
@@ -41,6 +40,20 @@ and scheduler without deleting `feeds.md`, other Markdown data, or
 - Keep enough storage for vault pages, `.clepsydra/feeds.db`, and CAS blobs.
 
 ## Workflow
+
+### Annotate a web reference
+
+Inscribe a **Bookmark** Folio, use `/bookmark` in another editable Folio, or
+bookmark a tab through the extension. The bookmark block holds the source
+URL; write your comments immediately below it as ordinary Markdown. Saving
+or displaying the block does not fetch its target. Opening the link visits
+the live site, which can change or disappear.
+
+The underlying Markdown is a fenced `bookmark` block with the URL on one
+line. Keep annotations in an authored Folio, not in captured bytes: to
+comment on an existing archive, link to its Folio in your notes and leave
+the captured article intact. An annotation here is prose, not a highlight
+attached to a position in the remote page.
 
 ### Capture a browser page
 
@@ -52,7 +65,7 @@ inlined as a `data:` URI) to `POST /api/vault/archive`. The server
 deconstructs the snapshot and stores its resources in the CAS; the extension
 does not hash, split, or upload resources itself.
 
-Configured default tags are always included. The popup's Additional tags field applies only to the capture you are starting and does not change Settings. After capture, ordinary tags can be added or removed from the archived Folio; its captured body and snapshot remain protected.
+Configured default tags are included in captures and bookmarks. **Additional tags** applies to this save only and does not change Settings. After capture, ordinary tags can be added or removed from the archived Folio; its captured body and snapshot remain protected.
 
 The Chromium manifest requests `activeTab`, `storage`, `notifications`, and
 `scripting`, plus host access for `http://*/*` and `https://*/*`. The Firefox
