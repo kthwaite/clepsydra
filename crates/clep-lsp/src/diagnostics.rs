@@ -152,6 +152,21 @@ pub fn compute_property_diagnostics(
             };
 
             match def.property_type {
+                PropertyType::Rating => {
+                    let max = def.rating_max();
+                    if !value
+                        .as_integer()
+                        .is_some_and(|n| (1..=i64::from(max)).contains(&n))
+                    {
+                        diagnostics.push(warn(
+                            "property-type",
+                            format!(
+                                "`{key}` must be an integer from 1 to {max} in base `{}`",
+                                base.slug
+                            ),
+                        ));
+                    }
+                }
                 PropertyType::Number => {
                     for el in &elements {
                         if !matches!(el, toml::Value::Integer(_) | toml::Value::Float(_)) {
@@ -202,19 +217,25 @@ pub fn compute_property_diagnostics(
                         }
                     }
                 }
-                PropertyType::Select | PropertyType::MultiSelect => {
+                PropertyType::Status if value.as_str().is_none() => {
+                    diagnostics.push(warn(
+                        "property-type",
+                        format!("`{key}` must be a status string in base `{}`", base.slug),
+                    ));
+                }
+                PropertyType::Select | PropertyType::MultiSelect | PropertyType::Status => {
                     // Empty options = open vocabulary: novel values are fine.
                     if !def.options.is_empty() {
                         for el in &elements {
                             if let toml::Value::String(s) = el
-                                && !def.options.iter().any(|o| o == s)
+                                && !def.options.iter().any(|o| o.value() == s)
                             {
                                 diagnostics.push(warn(
                                     "select-violation",
                                     format!(
                                         "`{s}` is not an option of `{key}` in base `{}` ({})",
                                         base.slug,
-                                        def.options.join(", ")
+                                        def.option_labels()
                                     ),
                                 ));
                                 break;
@@ -381,6 +402,28 @@ mod tests {
         let doc = Document::from_text(text, 1);
         let registry = registry_with(TYPED_BASE);
         compute_property_diagnostics(&doc, &registry, "book.md", names)
+    }
+
+    #[test]
+    fn status_and_rating_diagnostics_use_the_option_value_and_declared_scale() {
+        let registry = registry_with(
+            "name = 'Flow'\n[properties]\nphase = {type='status', options=['Held', {value='Sent', group='complete'}]}\nstars = {type='rating', max=3}\n",
+        );
+        let check = |phase, stars| {
+            let doc =
+                Document::from_text(&format!("+++\nphase = {phase}\nstars = {stars}\n+++\n"), 1);
+            compute_property_diagnostics(&doc, &registry, "note.md", &HashMap::new())
+        };
+        assert!(check("'Sent'", "3").is_empty());
+        for (phase, stars) in [("'complete'", "4"), ("['Sent']", "1.5")] {
+            let warnings = check(phase, stars);
+            assert!(warnings.iter().any(|d| d.message.contains("phase")));
+            assert!(
+                warnings
+                    .iter()
+                    .any(|d| d.message.contains("stars") && d.message.contains("1 to 3"))
+            );
+        }
     }
 
     #[test]

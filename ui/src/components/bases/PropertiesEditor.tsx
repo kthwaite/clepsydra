@@ -13,6 +13,7 @@ import type {
 import type { BaseDraft, DraftProperty } from "./definition-model";
 import { changePropertyReferences, moveItem } from "./definition-model";
 import {
+  PROPERTY_TYPE_LABELS as TYPE_LABELS,
   PROPERTY_TYPES,
   PropertyDefinitionEditor,
 } from "./PropertyDefinitionEditor";
@@ -49,18 +50,6 @@ const RESERVED_PROPERTY_FIELDS: Record<
   journal_date: true,
   word_count: true,
   body: true,
-};
-
-const TYPE_LABELS: Record<PropertyType, string> = {
-  text: "Text",
-  number: "Number",
-  bool: "Boolean",
-  date: "Date",
-  datetime: "Date and time",
-  select: "Select",
-  multi_select: "Multi-select",
-  url: "URL",
-  relation: "Relation",
 };
 
 export interface PropertiesEditorProps {

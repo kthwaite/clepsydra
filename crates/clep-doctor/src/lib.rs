@@ -1698,7 +1698,7 @@ fn check_bases(vault: &Vault, report: &mut Report) {
     for base in &registry.bases {
         for (key, def) in base.effective_properties() {
             let column = match def.property_type {
-                PropertyType::Number => "value_num",
+                PropertyType::Number | PropertyType::Rating => "value_num",
                 PropertyType::Date | PropertyType::Datetime => "value_date",
                 PropertyType::Bool => "value_bool",
                 _ => continue,

@@ -14,6 +14,10 @@ pub enum PropertyValueError {
     DuplicateValue { key: String },
     #[error("{key} must be a TOML-representable number")]
     NumberOutOfRange { key: String },
+    #[error("{key} must be an integer from 1 to {max}")]
+    InvalidRating { key: String, max: u8 },
+    #[error("{key} declares an invalid rating maximum {max}; expected 1 to 10")]
+    InvalidRatingMax { key: String, max: u8 },
 }
 
 impl PropertyValueError {
@@ -27,7 +31,7 @@ impl PropertyValueError {
     fn unknown_option(key: &str, definition: &PropertyDefinition) -> Self {
         Self::UnknownOption {
             key: key.to_string(),
-            options: definition.options.join(", "),
+            options: definition.option_labels(),
         }
     }
 }
@@ -40,9 +44,15 @@ pub fn coerce_property_value(
     match definition.property_type {
         PropertyType::Text | PropertyType::Url => string_value(key, value).map(toml::Value::String),
         PropertyType::Relation => relation_value(key, value),
-        PropertyType::Select => select_value(key, value, definition),
+        PropertyType::Select | PropertyType::Status => {
+            selection_label(key, value, Some(definition))
+                .map(|label| toml::Value::String(label.to_owned()))
+        }
         PropertyType::MultiSelect => multi_select_value(key, value, definition),
         PropertyType::Number => number_value(key, value),
+        PropertyType::Rating => {
+            rating_integer(key, value, definition.rating_max()).map(toml::Value::Integer)
+        }
         PropertyType::Bool => value
             .as_bool()
             .map(toml::Value::Boolean)
@@ -79,16 +89,38 @@ fn relation_value(key: &str, value: &serde_json::Value) -> Result<toml::Value, P
     }
 }
 
-fn select_value(
+pub fn selection_label<'a>(
     key: &str,
-    value: &serde_json::Value,
-    definition: &PropertyDefinition,
-) -> Result<toml::Value, PropertyValueError> {
+    value: &'a serde_json::Value,
+    definition: Option<&PropertyDefinition>,
+) -> Result<&'a str, PropertyValueError> {
     let value = value
         .as_str()
         .ok_or_else(|| PropertyValueError::shape(key, "a string"))?;
-    validate_option(key, value, definition)?;
-    Ok(toml::Value::String(value.to_string()))
+    if let Some(definition) = definition {
+        validate_option(key, value, definition)?;
+    }
+    Ok(value)
+}
+
+pub fn rating_integer(
+    key: &str,
+    value: &serde_json::Value,
+    max: u8,
+) -> Result<i64, PropertyValueError> {
+    if !(1..=10).contains(&max) {
+        return Err(PropertyValueError::InvalidRatingMax {
+            key: key.into(),
+            max,
+        });
+    }
+    value
+        .as_i64()
+        .filter(|n| (1..=i64::from(max)).contains(n))
+        .ok_or_else(|| PropertyValueError::InvalidRating {
+            key: key.into(),
+            max,
+        })
 }
 
 fn multi_select_value(
@@ -123,7 +155,12 @@ fn validate_option(
     value: &str,
     definition: &PropertyDefinition,
 ) -> Result<(), PropertyValueError> {
-    if definition.options.is_empty() || definition.options.iter().any(|option| option == value) {
+    if definition.options.is_empty()
+        || definition
+            .options
+            .iter()
+            .any(|option| option.value() == value)
+    {
         Ok(())
     } else {
         Err(PropertyValueError::unknown_option(key, definition))
@@ -201,6 +238,7 @@ mod tests {
         PropertyDefinition {
             property_type,
             options: Vec::new(),
+            max: None,
             many: None,
             description: None,
             default: None,
@@ -213,29 +251,15 @@ mod tests {
 
     fn select(options: &[&str]) -> PropertyDefinition {
         PropertyDefinition {
-            property_type: PropertyType::Select,
-            options: options.iter().map(|option| (*option).to_string()).collect(),
-            many: None,
-            description: None,
-            default: None,
-            format: None,
-            currency: None,
-            display: None,
-            target: None,
+            options: options.iter().map(|&option| option.into()).collect(),
+            ..property(PropertyType::Select)
         }
     }
 
     fn multi_select(options: &[&str]) -> PropertyDefinition {
         PropertyDefinition {
-            property_type: PropertyType::MultiSelect,
-            options: options.iter().map(|option| (*option).to_string()).collect(),
-            many: None,
-            description: None,
-            default: None,
-            format: None,
-            currency: None,
-            display: None,
-            target: None,
+            options: options.iter().map(|&option| option.into()).collect(),
+            ..property(PropertyType::MultiSelect)
         }
     }
 
@@ -243,6 +267,7 @@ mod tests {
         PropertyDefinition {
             property_type: PropertyType::Relation,
             options: Vec::new(),
+            max: None,
             many,
             description: None,
             default: None,
@@ -250,6 +275,31 @@ mod tests {
             currency: None,
             display: None,
             target: None,
+        }
+    }
+
+    #[test]
+    fn status_and_rating_write_only_plain_scalars_in_the_declared_domain() {
+        let status = serde_json::from_value(json!({
+            "type": "status", "options": ["Paused", {"value": "Sent", "group": "complete"}]
+        }))
+        .unwrap();
+        for value in ["Paused", "Sent"] {
+            assert_eq!(
+                coerce_property_value("phase", &json!(value), &status).unwrap(),
+                toml::Value::String(value.into())
+            );
+        }
+        assert!(coerce_property_value("phase", &json!("complete"), &status).is_err());
+        let rating = serde_json::from_value(json!({"type": "rating", "max": 8})).unwrap();
+        for value in [1, 8] {
+            assert_eq!(
+                coerce_property_value("stars", &json!(value), &rating).unwrap(),
+                toml::Value::Integer(value)
+            );
+        }
+        for invalid in [json!(0), json!(9), json!(1.5), json!("2")] {
+            assert!(coerce_property_value("stars", &invalid, &rating).is_err());
         }
     }
 

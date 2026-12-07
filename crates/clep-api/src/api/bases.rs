@@ -1016,7 +1016,7 @@ mod tests {
                     views: vec![ViewDefinition {
                         name: "Configured View".to_string(),
                         labels: Default::default(),
-                        layout: "table".to_string(),
+                        layout: Default::default(),
                         filter: None,
                         sort: Vec::new(),
                         group_by: None,

@@ -9,7 +9,7 @@ import type {
   PropertyType,
   SortKey,
 } from "#/api/bases";
-import { RELATIVE_DATE_OPERATORS } from "./operator-labels";
+import { RELATIVE_DATE_OPERATORS, STATUS_OPERATORS } from "./operator-labels";
 
 export type { BaseFilter } from "#/api/bases";
 
@@ -364,6 +364,7 @@ export function operatorsFor(
       return ["contains", "not_contains", "in", "is_empty", "not_empty"];
     case "multi_select":
     case "select":
+    case "status":
       return [
         "eq",
         "ne",
@@ -372,8 +373,10 @@ export function operatorsFor(
         "in",
         "is_empty",
         "not_empty",
+        ...(type === "status" ? STATUS_OPERATORS : []),
       ];
     case "number":
+    case "rating":
       return ["eq", "ne", "lt", "lte", "gt", "gte"];
     case "date":
     case "datetime":
@@ -417,6 +420,8 @@ export function canSort(
     type === "word_count" ||
     type === "text" ||
     type === "number" ||
+    type === "rating" ||
+    type === "status" ||
     type === "bool" ||
     type === "date" ||
     type === "datetime" ||
@@ -426,7 +431,7 @@ export function canSort(
 }
 
 export function canGroup(type: PropertyType | undefined) {
-  return !(type === "number" || type === "multi_select");
+  return !(type === "number" || type === "rating" || type === "multi_select");
 }
 
 export const GROUPABLE_SYSTEM_FIELDS: Record<string, true> = {
@@ -441,6 +446,29 @@ export const GROUPABLE_SYSTEM_FIELDS: Record<string, true> = {
   encryption: true,
   word_count: true,
 };
+
+export function knownViewLayout(layout: string) {
+  return layout === "table" || layout === "board";
+}
+
+/** Writable columns first. Scalar system fields are explicit read-only choices. */
+export function boardPropertyFields(properties: readonly DraftProperty[]) {
+  return properties.flatMap(({ key, definition }) => {
+    if (
+      !key ||
+      key === "body" ||
+      (definition.type !== "select" && definition.type !== "status")
+    )
+      return [];
+    return [
+      Object.hasOwn(SYSTEM_REFERENCE_FIELDS, key) ||
+      key.startsWith("prop.") ||
+      key.startsWith("sys.")
+        ? `prop.${key}`
+        : key,
+    ];
+  });
+}
 
 const COUNT_FAMILY: readonly AggregateFunction[] = [
   "count",
@@ -470,6 +498,7 @@ export function aggregateFunctions(
   if (type === "system-multi") return ["count"];
   if (
     type === "number" ||
+    type === "rating" ||
     type === "date" ||
     type === "datetime" ||
     type === "word_count"

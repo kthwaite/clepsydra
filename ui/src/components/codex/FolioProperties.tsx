@@ -9,11 +9,14 @@ import {
   usePropertyCommit,
 } from "#/api/bases";
 import { formatApiError, isApiConflict, isApiError } from "#/api/error";
+import { RatingDisplay } from "#/components/bases/cells/RatingCell";
 import {
   type CellValue,
   formatCellValue,
 } from "#/components/bases/cells/types";
 import { EditableCell } from "#/components/bases/EditableCell";
+import { STATUS_GROUP_LABELS } from "#/components/bases/property-options";
+import { DEFAULT_RATING_MAX } from "#/components/bases/rating";
 import { Tick } from "#/components/codex/Tick";
 import { Button } from "#/components/ui/button";
 import { cn } from "#/lib/cn";
@@ -44,7 +47,12 @@ function formatBaseNames(
 }
 
 function describeDefinition(definition: PropertyDefinition): string {
-  const options = definition.options ?? [];
+  const options =
+    definition.options?.map((option) =>
+      typeof option === "string"
+        ? option
+        : `${option.value} (${STATUS_GROUP_LABELS[option.group]})`,
+    ) ?? [];
   const optionDetail = options.length > 0 ? ` [${options.join(", ")}]` : "";
   const relationDetail =
     definition.type === "relation" && definition.many != null
@@ -52,7 +60,11 @@ function describeDefinition(definition: PropertyDefinition): string {
         ? " (many)"
         : " (one)"
       : "";
-  return `${definition.type}${optionDetail}${relationDetail}${definition.description ? ` — ${definition.description}` : ""}`;
+  const ratingDetail =
+    definition.type === "rating"
+      ? ` (1–${definition.max ?? DEFAULT_RATING_MAX} stars)`
+      : "";
+  return `${definition.type}${optionDetail}${relationDetail}${ratingDetail}${definition.description ? ` — ${definition.description}` : ""}`;
 }
 
 interface PropertyGroup {
@@ -150,10 +162,17 @@ function isEditableProperty(property: PageBaseProperty): boolean {
   );
 }
 
-function displayPropertyValue(property: PageBaseProperty): string {
+function displayPropertyValue(property: PageBaseProperty) {
   if (property.blockers.includes("reserved_key")) return "Not exposed";
   if (!property.present) return "Not set";
   if (property.value === null) return "null";
+  if (property.definition?.type === "rating")
+    return (
+      <RatingDisplay
+        definition={property.definition}
+        value={property.value as CellValue}
+      />
+    );
   const formatted = formatCellValue(property.value as CellValue);
   return formatted === "" ? "Empty value" : formatted;
 }

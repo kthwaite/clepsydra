@@ -128,8 +128,14 @@ vi.mock("#/components/bases/BaseTableView", async (importOriginal) => {
       adapterState.tableProps = props;
       React.useImperativeHandle(ref, () => ({ focusEntry: () => false }));
       const { model } = props;
-      // Only the grid is mocked; the messages that replace it are real.
-      if (model.status !== "ready") return <actual.BaseTableView {...props} />;
+      // Use the real renderer for layout dispatch; table adapter tests below
+      // substitute their own controls to exercise Slate's command boundary.
+      if (
+        model.status !== "ready" ||
+        model.definition.views?.some((view) => view.layout !== "table")
+      ) {
+        return <actual.BaseTableView {...props} />;
+      }
       const { query, rowActions } = model;
       return (
         <section aria-label="Mock Base table view">
@@ -237,6 +243,8 @@ function controllerModel(
     rowActions: {
       onOpenPage: vi.fn(),
       onCommitCell: vi.fn(),
+      onMoveCard: vi.fn(),
+      onAddGroup: vi.fn(),
       onOpenPageInNewTab: vi.fn(),
       onCopyWikilink: vi.fn(),
       onCopyValue: vi.fn(),
@@ -319,6 +327,33 @@ beforeEach(() => {
 });
 
 describe("BaseEmbedElement presentation", () => {
+  it("renders a board inside the fence, including empty columns, without a table fallback", () => {
+    const model = controllerModel({ output: { shape: "grouped", groups: [] } });
+    model.definition.properties = [
+      { key: "shelf", definition: { type: "select", options: ["To read"] } },
+    ];
+    model.definition.views = [
+      { name: "All", layout: "board", group_by: "shelf", columns: ["title"] },
+    ];
+    // The isolated document has no router; the inspector remains available.
+    renderConfigured({ ...model, configureSlug: "" });
+    expect(screen.getByRole("region", { name: "To read" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Unset" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Edit embed" })).toBeVisible();
+    expect(screen.queryByRole("grid")).toBeNull();
+  });
+
+  it("preserves the embed inspector but hides row controls for a newer layout", () => {
+    const model = controllerModel();
+    model.definition.views = [
+      { name: "All", layout: "timeline", columns: ["title"] },
+    ];
+    renderConfigured(model);
+    expect(screen.getByText(/newer client required.*timeline/i)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Edit embed" })).toBeVisible();
+    expect(screen.queryByRole("grid")).toBeNull();
+  });
+
   it("folds its own chrome into the table toolbar by default", () => {
     renderConfigured();
 

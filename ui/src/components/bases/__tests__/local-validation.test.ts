@@ -26,6 +26,39 @@ function draft(overrides: Partial<BaseDraft> = {}): BaseDraft {
 }
 
 describe("validateBaseDraftStructure", () => {
+  it("distinguishes rating limits from stored ratings and checks grouped status defaults by name", () => {
+    const value = draft({
+      properties: [
+        {
+          id: "a",
+          key: "score",
+          definition: { type: "rating", max: 3, default: 4 },
+        },
+        { id: "b", key: "stars", definition: { type: "rating", max: 12 } },
+        {
+          id: "c",
+          key: "phase",
+          definition: {
+            type: "status",
+            options: [{ value: "Filed", group: "complete" }],
+            default: "Filed",
+          },
+        },
+      ],
+      templates: [
+        { name: "New", id: "t", fields: { score: 1.5, phase: "complete" } },
+      ],
+    });
+    expect(
+      validateBaseDraftStructure("books", value).map(({ path }) => path),
+    ).toEqual([
+      "properties.score.default",
+      "properties.stars.max",
+      "templates[0].fields.score",
+      "templates[0].fields.phase",
+    ]);
+  });
+
   it("reports retained incompatible defaults, presentation, and template values after a type change", () => {
     const value = draft({
       properties: [
@@ -125,7 +158,7 @@ describe("validateBaseDraftStructure", () => {
     ]);
   });
 
-  it("reports unsupported layouts at the exact layout control", () => {
+  it("requires a group field for a board", () => {
     const diagnostics = validateBaseDraftStructure(
       "reading-log",
       draft({
@@ -141,7 +174,7 @@ describe("validateBaseDraftStructure", () => {
     expect(diagnostics).toEqual([
       expect.objectContaining({
         severity: "error",
-        path: "views[0].layout",
+        path: "views[0].group_by",
       }),
     ]);
   });

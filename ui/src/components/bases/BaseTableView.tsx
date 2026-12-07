@@ -34,6 +34,7 @@ import { useTableCompact } from "#/hooks/useTableCompact";
 import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 import { ArchiveRowDialog } from "./ArchiveRowDialog";
+import { BaseBoard, boardGroups } from "./BaseBoard";
 import { BaseBulkActions } from "./BaseBulkActions";
 import { BaseCsvActions } from "./BaseCsvActions";
 import { BaseHeaderMenu } from "./BaseHeaderMenu";
@@ -67,6 +68,7 @@ import { FieldsPopover } from "./FieldsPopover";
 import { groupCollapseKey, groupIdentity } from "./group-collapse";
 import { asciiCaseFold, presentationFieldIdentity } from "./local-validation";
 import { useIdentifiedRows } from "./ordered-list";
+import { orderedOptions } from "./property-options";
 import {
   builtInFieldLabel,
   effectiveProperties,
@@ -356,6 +358,8 @@ const ReadyBaseTableView = forwardRef<
     rowActions: {
       onOpenPage,
       onCommitCell,
+      onMoveCard,
+      onAddGroup,
       onOpenPageInNewTab,
       onCopyWikilink,
       onCopyValue,
@@ -400,6 +404,10 @@ const ReadyBaseTableView = forwardRef<
   } = model.overrides ?? NO_OVERRIDES;
   const [templateTarget, setTemplateTarget] = useState<QueryRow | null>(null);
   const [initialTemplate, setInitialTemplate] = useState<string>();
+  const [initialGroup, setInitialGroup] = useState<{
+    key: string;
+    value: CellValue;
+  }>();
   const totalsLabelId = useId();
   const compact = chrome === "compact";
   // Embeds are always dense (user ruling); the screen follows its switch.
@@ -409,6 +417,7 @@ const ReadyBaseTableView = forwardRef<
   const view = definition.views?.find(
     (candidate) => asciiCaseFold(candidate.name) === equivalentActiveView,
   );
+  const board = view?.layout === "board";
   const { rows: displayAggregateRows } = useIdentifiedRows(
     view?.aggregates ?? EMPTY_AGGREGATES,
     "table-aggregate",
@@ -1270,8 +1279,21 @@ const ReadyBaseTableView = forwardRef<
     return <div className="overflow-x-auto overflow-y-hidden">{table}</div>;
   };
 
-  const groups: GroupResult[] | null =
-    output?.shape === "grouped" ? output.groups : null;
+  const boardField =
+    effectiveGroup &&
+    presentationFieldIdentity(effectiveGroup)?.startsWith("property:")
+      ? properties.get(propertyKey(effectiveGroup))
+      : undefined;
+  const groups = useMemo<GroupResult[] | null>(() => {
+    if (output?.shape !== "grouped") return null;
+    return board
+      ? boardGroups(
+          output.groups,
+          boardField ? orderedOptions(boardField) : [],
+          view?.aggregates ?? [],
+        )
+      : output.groups;
+  }, [output, board, boardField, view?.aggregates]);
   // A row that is about to take focus must be on screen, so its group is
   // rendered open and the stored fold is dropped.
   const forcedOpenRowIds = [focusCreatedId, archiveFocus?.nextRowId].filter(
@@ -1470,6 +1492,7 @@ const ReadyBaseTableView = forwardRef<
           aria-describedby={memberBlocker ? memberBlockerId : undefined}
           onPress={() => {
             setInitialTemplate(undefined);
+            setInitialGroup(undefined);
             onAddMember?.();
           }}
         >
@@ -1492,6 +1515,7 @@ const ReadyBaseTableView = forwardRef<
                   id={template.name}
                   onAction={() => {
                     setInitialTemplate(template.name);
+                    setInitialGroup(undefined);
                     onAddMember?.();
                   }}
                 >
@@ -1509,11 +1533,32 @@ const ReadyBaseTableView = forwardRef<
       </>
     ) : null;
   const pickerColumns = columns.map(pickerColumn);
+  const draftGroup = effectiveGroup
+    ? memberDraftFields.find(
+        (field) =>
+          presentationFieldIdentity(field.key) ===
+          presentationFieldIdentity(effectiveGroup),
+      )
+    : undefined;
+  if (view?.layout != null && view.layout !== "table" && !board) {
+    return (
+      <section ref={viewRootRef} tabIndex={-1} className="grid gap-3">
+        {viewsNav}
+        <p
+          role="status"
+          className="rounded-xl bg-sink px-4 py-3 text-sm text-ink-2"
+        >
+          Newer client required to display the “{view.layout}” layout.
+        </p>
+        {toolbarActions}
+      </section>
+    );
+  }
 
   return (
     <section
       ref={viewRootRef}
-      aria-label={`${definition.name} table view`}
+      aria-label={`${definition.name} ${board ? "board" : "table"} view`}
       tabIndex={-1}
       className="flex flex-col gap-3"
     >
@@ -1547,9 +1592,11 @@ const ReadyBaseTableView = forwardRef<
               </span>
             ) : null}
             <div className="flex-1" />
-            <Switch isSelected={compactRows} onChange={setCompactRows}>
-              Compact
-            </Switch>
+            {!board && (
+              <Switch isSelected={compactRows} onChange={setCompactRows}>
+                Compact
+              </Switch>
+            )}
             {configureLink}
             {addMemberButton("primary")}
             {toolbarActions}
@@ -1570,13 +1617,15 @@ const ReadyBaseTableView = forwardRef<
                     overridden={sort !== undefined}
                     onSortChange={onSortChange}
                   />
-                  <GroupPicker
-                    columns={pickerColumns}
-                    group={effectiveGroup}
-                    savedGroup={view?.group_by ?? undefined}
-                    overridden={overrides.group !== undefined}
-                    onSetGroup={onSetGroup ?? noop}
-                  />
+                  {!board && (
+                    <GroupPicker
+                      columns={pickerColumns}
+                      group={effectiveGroup}
+                      savedGroup={view?.group_by ?? undefined}
+                      overridden={overrides.group !== undefined}
+                      onSetGroup={onSetGroup ?? noop}
+                    />
+                  )}
                 </>
               ) : null}
               {fieldsPopover}
@@ -1720,6 +1769,7 @@ const ReadyBaseTableView = forwardRef<
           titleTemplate={memberTitleTemplate}
           templates={definition.templates}
           initialTemplate={initialTemplate}
+          initialGroup={initialGroup}
           projects={projects}
           isSaving={memberSaving}
           isSaveDisabled={memberCapability?.enabled !== true}
@@ -1799,7 +1849,62 @@ const ReadyBaseTableView = forwardRef<
             autofill={!anyGroupCollapsed}
             onApproachEnd={approachEnd}
           >
-            {groups ? (
+            {board ? (
+              groups &&
+              effectiveGroup && (
+                <BaseBoard
+                  key={`${definition.slug}:${activeView}:${effectiveGroup}`}
+                  groups={groups}
+                  field={effectiveGroup}
+                  columns={visibleColumns}
+                  labelFor={displayLabelForColumn}
+                  renderCell={cellFor}
+                  renderAggregates={(values) => (
+                    <AggregateChips
+                      values={values}
+                      definition={definition}
+                      viewName={activeView}
+                      rows={displayAggregateRows}
+                    />
+                  )}
+                  expanded={isGroupExpanded}
+                  toggle={readOnly ? undefined : groupCollapse.toggle}
+                  move={
+                    !readOnly && boardField && onMoveCard
+                      ? (row, from, to) =>
+                          onMoveCard(
+                            row,
+                            effectiveGroup,
+                            from,
+                            to,
+                            boardField.type,
+                          )
+                      : undefined
+                  }
+                  addGroup={
+                    !readOnly && boardField && onAddGroup
+                      ? (option) => onAddGroup(effectiveGroup, option)
+                      : undefined
+                  }
+                  canAdd={(key) =>
+                    !memberAddDisabled &&
+                    (draftGroup?.implied?.kind === "fixed"
+                      ? draftGroup.implied.value === key
+                      : draftGroup?.implied?.kind !== "choice" ||
+                        draftGroup.implied.values.includes(key))
+                  }
+                  addMember={
+                    readOnly || !draftGroup || !onAddMember
+                      ? undefined
+                      : (value) => {
+                          setInitialTemplate(undefined);
+                          setInitialGroup({ key: draftGroup.key, value });
+                          onAddMember();
+                        }
+                  }
+                />
+              )
+            ) : groups ? (
               <div className="flex flex-col gap-1">
                 {groups.map((group, index) => {
                   const key =
@@ -1909,7 +2014,11 @@ const ReadyBaseTableView = forwardRef<
           ) : null}
         </>
       ) : null}
-      {shouldRenderGrid && !readOnly && !memberDraftOpen && onAddMember ? (
+      {shouldRenderGrid &&
+      !board &&
+      !readOnly &&
+      !memberDraftOpen &&
+      onAddMember ? (
         <Button
           variant="ghost"
           // The row reads as "+ Add member…"; its name stays plain for
@@ -1920,6 +2029,7 @@ const ReadyBaseTableView = forwardRef<
           aria-describedby={memberBlocker ? memberBlockerId : undefined}
           onPress={() => {
             setInitialTemplate(undefined);
+            setInitialGroup(undefined);
             onAddMember?.();
           }}
         >

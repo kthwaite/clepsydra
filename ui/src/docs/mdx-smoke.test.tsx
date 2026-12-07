@@ -656,7 +656,6 @@ it("documents Bases as non-owning saved views with safe property mutation", () =
   const source = registeredGuideSource("bases");
 
   expect(source).toContain("saved, non-owning view");
-  expect(source).toContain("does not move, copy, or own");
   expect(source).toContain("preserving untouched keys and comments");
   expect(source).toContain("stale edit is rejected");
   expect(source).toContain("many = false");

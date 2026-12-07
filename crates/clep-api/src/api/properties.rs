@@ -197,13 +197,16 @@ fn page_base_identity(base: &BaseDefinition) -> PageBaseIdentity {
 
 fn normalized_property_definition(definition: &PropertyDefinition) -> PropertyDefinition {
     let (options, many) = match definition.property_type {
-        PropertyType::Select | PropertyType::MultiSelect => (definition.options.clone(), None),
+        PropertyType::Select | PropertyType::MultiSelect | PropertyType::Status => {
+            (definition.options.clone(), None)
+        }
         PropertyType::Relation => (Vec::new(), Some(definition.many.unwrap_or(true))),
         _ => (Vec::new(), None),
     };
     PropertyDefinition {
         property_type: definition.property_type,
         options,
+        max: (definition.property_type == PropertyType::Rating).then(|| definition.rating_max()),
         many,
         description: definition.description.clone(),
         default: definition.default.clone(),
@@ -216,8 +219,14 @@ fn normalized_property_definition(definition: &PropertyDefinition) -> PropertyDe
 
 fn same_editor_semantics(left: &PropertyDefinition, right: &PropertyDefinition) -> bool {
     left.property_type == right.property_type
-        && left.options == right.options
-        && left.many == right.many
+        && match left.property_type {
+            PropertyType::Status | PropertyType::Select | PropertyType::MultiSelect => {
+                left.options == right.options
+            }
+            PropertyType::Rating => left.rating_max() == right.rating_max(),
+            PropertyType::Relation => left.many.unwrap_or(true) == right.many.unwrap_or(true),
+            _ => true,
+        }
 }
 
 fn is_reserved_property_key(key: &str) -> bool {
@@ -270,14 +279,14 @@ fn project_matching_bases(
     let properties = declarations
         .into_iter()
         .map(|(key, declarations)| {
-            let mut normalized = declarations
+            let candidate = &declarations
+                .first()
+                .expect("grouped declarations are never empty")
+                .definition;
+            let compatible = declarations
                 .iter()
-                .map(|declaration| normalized_property_definition(&declaration.definition));
-            let candidate = normalized
-                .next()
-                .expect("grouped declarations are never empty");
-            let compatible =
-                normalized.all(|definition| same_editor_semantics(&candidate, &definition));
+                .skip(1)
+                .all(|other| same_editor_semantics(candidate, &other.definition));
             let reserved = is_reserved_property_key(&key);
             let current = (!reserved).then(|| page.meta.extra.get(&key)).flatten();
             let mut blockers = Vec::with_capacity(usize::from(!compatible) + usize::from(reserved));
@@ -296,7 +305,7 @@ fn project_matching_bases(
                 } else {
                     PagePropertyCompatibility::Conflict
                 },
-                definition: compatible.then_some(candidate),
+                definition: compatible.then(|| normalized_property_definition(candidate)),
                 declarations,
                 patchable: compatible && !reserved,
                 blockers,
@@ -489,9 +498,30 @@ pub async fn get_page_base_properties(
     let path = page.path.as_str().to_string();
 
     let bases = BaseRegistry::load(state.vault.root()).bases;
-    let membership_id = page_id.clone();
+    let mut matching = matching_bases(&state, page_id.clone(), bases).await?;
+    let revision = page_revision(&page.raw_content);
+    let encrypted = page.meta.encryption.is_some();
+    matching.sort_by(|left, right| left.slug.cmp(&right.slug));
+    let (matching_bases, properties) = project_matching_bases(&matching, &page);
+    let preview = project_page_preview(&matching, &page, &properties);
+    Ok(Json(PageBasePropertiesResponse {
+        id: page_id,
+        path,
+        revision,
+        encrypted,
+        matching_bases,
+        properties,
+        preview,
+    }))
+}
+
+async fn matching_bases(
+    state: &AppState,
+    membership_id: String,
+    bases: Vec<BaseDefinition>,
+) -> Result<Vec<BaseDefinition>, ApiError> {
     let today = state.clock.now().date_naive();
-    let matching = state
+    state
         .index
         .with_index(move |index, _vault| {
             bases
@@ -537,23 +567,7 @@ pub async fn get_page_base_properties(
         })
         .await
         .map_err(|error| ApiError::internal(format!("index error: {error}")))?
-        .map_err(ApiError::internal)?;
-
-    let revision = page_revision(&page.raw_content);
-    let encrypted = page.meta.encryption.is_some();
-    let mut matching = matching;
-    matching.sort_by(|left, right| left.slug.cmp(&right.slug));
-    let (matching_bases, properties) = project_matching_bases(&matching, &page);
-    let preview = project_page_preview(&matching, &page, &properties);
-    Ok(Json(PageBasePropertiesResponse {
-        id: page_id,
-        path,
-        revision,
-        encrypted,
-        matching_bases,
-        properties,
-        preview,
-    }))
+        .map_err(ApiError::internal)
 }
 
 /// Apply a property patch to the page with the given id.
@@ -594,7 +608,7 @@ pub async fn patch_properties(
         &page_id,
         None,
         || ApiError::not_found(format!("no page with id {page_id}")),
-        |vault_path| patch_properties_at(&state, vault_path, &request),
+        |vault_path| patch_properties_at(&state, &page_id, vault_path, &request),
     )
     .await?;
     let path = vault_path.as_str().to_string();
@@ -622,6 +636,7 @@ pub async fn patch_properties(
 /// the revision, splice, validate, replace. Returns the committed content.
 async fn patch_properties_at(
     state: &AppState,
+    page_id: &str,
     vault_path: VaultPath,
     request: &PropertyPatchRequest,
 ) -> Result<(VaultPath, String), AttemptError> {
@@ -643,6 +658,8 @@ async fn patch_properties_at(
         )
         .into());
     }
+
+    validate_typed_patch(state, page_id, request).await?;
 
     let mut edits = FrontmatterEdits {
         updated_at: Some(state.clock.now()),
@@ -710,4 +727,62 @@ async fn patch_properties_at(
         .await
         .map_err(|error| AttemptError::vanished_if_not_found(super::mutation_error(error)))?;
     Ok((vault_path, replacement.content))
+}
+
+/// Untyped edits are intentionally free-form. An explicit status/rating hint,
+/// however, asks for the editor semantics of matching Base declarations.
+async fn validate_typed_patch(
+    state: &AppState,
+    page_id: &str,
+    request: &PropertyPatchRequest,
+) -> Result<(), ApiError> {
+    use crate::vault::property_value::{rating_integer, selection_label};
+
+    let typed_values = || {
+        request
+            .set
+            .iter()
+            .filter_map(|(key, value)| match request.types.get(key) {
+                Some(ty @ (PropertyType::Status | PropertyType::Rating)) => Some((key, value, *ty)),
+                _ => None,
+            })
+    };
+    if typed_values().next().is_none() {
+        return Ok(());
+    }
+    let mut relevant = BaseRegistry::load(state.vault.root()).bases;
+    relevant.retain(|base| typed_values().any(|(key, _, _)| base.property(key).is_some()));
+    let matching = if relevant.is_empty() {
+        relevant
+    } else {
+        matching_bases(state, page_id.into(), relevant).await?
+    };
+    for (key, value, ty) in typed_values() {
+        let mut declarations = matching.iter().filter_map(|base| base.property(key));
+        let definition = declarations.next();
+        if let Some(first) = definition {
+            if declarations.any(|other| !same_editor_semantics(first, other)) {
+                return Err(ApiError::conflict(format!(
+                    "matching Bases disagree on the schema for `{key}`"
+                )));
+            }
+            if first.property_type != ty {
+                return Err(ApiError::bad_request(format!(
+                    "type hint for `{key}` does not match its Base declaration"
+                )));
+            }
+        }
+        match ty {
+            PropertyType::Rating => rating_integer(
+                key,
+                value,
+                definition.map_or(10, PropertyDefinition::rating_max),
+            )
+            .map(|_| ()),
+            PropertyType::Status => selection_label(key, value, definition).map(|_| ()),
+            _ => unreachable!("only status and rating hints selected"),
+        }
+        .map_err(|error| ApiError::bad_request(error.to_string()))?;
+    }
+    Ok(())
 }

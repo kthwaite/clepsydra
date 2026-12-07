@@ -1,4 +1,11 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -25,6 +32,8 @@ vi.mock("@tanstack/react-router", () => ({
 const mocks = vi.hoisted(() => ({
   createMember: vi.fn(),
   commit: vi.fn().mockResolvedValue(undefined),
+  get: vi.fn(),
+  updateBase: vi.fn(),
   refetchBase: vi.fn(),
   refetchView: vi.fn(),
   useBase: vi.fn(),
@@ -105,6 +114,33 @@ const definition: BaseDetailResponse = {
   ],
 };
 
+const shelves: BaseDetailResponse = {
+  ...definition,
+  slug: "shelves",
+  properties: [
+    {
+      key: "stage",
+      definition: {
+        type: "status",
+        options: ["queued", { value: "reading", group: "in_progress" }],
+      },
+    },
+    ...(definition.properties ?? []),
+  ],
+  views: [
+    {
+      name: "By shelf",
+      layout: "board",
+      group_by: "stage",
+      columns: ["title", "rating"],
+      aggregates: [{ fn: "count" }],
+    },
+  ],
+  member_creation: [
+    { view: "By shelf", enabled: true, fields: [], blockers: [] },
+  ],
+};
+
 vi.mock("#/api/bases", async (importOriginal) => {
   const actual = await importOriginal<typeof BasesApi>();
   return {
@@ -112,7 +148,7 @@ vi.mock("#/api/bases", async (importOriginal) => {
     useBase: (slug: string) => {
       mocks.useBase(slug);
       return {
-        data: definition,
+        data: slug === "shelves" ? shelves : definition,
         error: null,
         isLoading: false,
         refetch: mocks.refetchBase,
@@ -147,7 +183,7 @@ vi.mock("#/api/bases", async (importOriginal) => {
       isPending: false,
     }),
     useUpdateBase: () => ({
-      mutateAsync: vi.fn(),
+      mutateAsync: mocks.updateBase,
       isPending: false,
     }),
     usePropertyCommit: () => mocks.commit,
@@ -162,7 +198,7 @@ vi.mock("#/api/pages", () => ({
   useArchivePage: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdatePage: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
-vi.mock("#/api/client", () => ({ fetchClient: { GET: vi.fn() } }));
+vi.mock("#/api/client", () => ({ fetchClient: { GET: mocks.get } }));
 vi.mock("#/lib/useProjects", () => ({ useProjects: () => ["clepsydra"] }));
 vi.mock("#/components/bases/BaseCsvActions", () => ({
   BaseCsvActions: () => null,
@@ -690,5 +726,156 @@ describe("BaseTable view restore", () => {
         expect.anything(),
       ),
     );
+  });
+});
+
+describe("Base board", () => {
+  function showBoard() {
+    mocks.viewState.data = {
+      shape: "grouped",
+      groups: [
+        { key: "reading", rows: [existingRow], total: 9, aggregates: [9] },
+      ],
+    };
+    mocks.viewState.error = null;
+    return render(<BaseTable slug="shelves" />);
+  }
+
+  it("keeps empty shelves in option order, collapses a shelf, and prefills its member even when grouping is not a card field", async () => {
+    const user = userEvent.setup();
+    showBoard();
+    const board = screen.getByRole("region", { name: "Board columns" });
+    expect(
+      within(board)
+        .getAllByRole("region")
+        .map((region) => region.getAttribute("aria-label")),
+    ).toEqual(["queued", "reading", "Unset"]);
+    const reading = within(board).getByRole("region", { name: "reading" });
+    expect(within(reading).getByText("count 9")).toBeVisible();
+    await user.click(within(reading).getByRole("button", { name: "reading" }));
+    expect(within(reading).queryByRole("article")).toBeNull();
+    await user.click(
+      within(board).getByRole("button", { name: "Add member to queued" }),
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: "New member — Title" }),
+      "Bearing Notes",
+    );
+    mocks.createMember.mockRejectedValueOnce(
+      new Error("Test rejected creation"),
+    );
+    await user.click(screen.getByRole("button", { name: "Save new member" }));
+    expect(mocks.createMember).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          title: "Bearing Notes",
+          fields: { stage: "queued" },
+        }),
+      }),
+    );
+  });
+
+  it.each(["drag", "keyboard"])(
+    "moves via %s before the guarded write completes, then restores the card on conflict",
+    async (method) => {
+      const user = userEvent.setup();
+      showBoard();
+      const source = screen.getByRole("region", { name: "reading" });
+      const target = screen.getByRole("region", { name: "Unset" });
+      const card = within(source).getByRole("article");
+      mocks.get.mockResolvedValueOnce({
+        data: {
+          revision: "page-r2",
+          properties: [{ key: "stage", value: "reading", patchable: true }],
+        },
+      });
+      let reject!: (reason: unknown) => void;
+      mocks.commit.mockImplementationOnce(
+        () =>
+          new Promise((_, r) => {
+            reject = r;
+          }),
+      );
+      if (method === "drag") {
+        const dataTransfer = { setData: vi.fn() };
+        fireEvent.dragStart(card, { dataTransfer });
+        fireEvent.drop(target, { dataTransfer });
+      } else {
+        await user.selectOptions(within(card).getByRole("combobox"), "null");
+      }
+      expect(
+        within(target).getByRole("article", { name: existingRow.title }),
+      ).toBeVisible();
+      await waitFor(() =>
+        expect(mocks.commit).toHaveBeenCalledWith(
+          existingRow,
+          "stage",
+          null,
+          "status",
+          "page-r2",
+          { quiet: true },
+        ),
+      );
+      await act(async () => reject({ status: 409, error: "Stale revision" }));
+      expect(screen.getByRole("alert")).toHaveTextContent("changed elsewhere");
+      expect(
+        within(source).getByRole("article", { name: existingRow.title }),
+      ).toBeVisible();
+      expect(within(target).queryByRole("article")).toBeNull();
+    },
+  );
+
+  it("does not write over an earlier move discovered by the property read", async () => {
+    const user = userEvent.setup();
+    showBoard();
+    mocks.commit.mockClear();
+    mocks.get.mockResolvedValueOnce({
+      data: {
+        revision: "new",
+        properties: [{ key: "stage", value: "queued", patchable: true }],
+      },
+    });
+    await user.selectOptions(
+      screen.getByRole("combobox", {
+        name: `Move ${existingRow.title} to group`,
+      }),
+      "null",
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "group was not changed",
+    );
+    expect(mocks.commit).not.toHaveBeenCalled();
+  });
+
+  it("adds an option without dropping the existing schema or changing member pages", async () => {
+    const user = userEvent.setup();
+    showBoard();
+    await user.type(
+      screen.getByRole("textbox", { name: "New group" }),
+      "finished",
+    );
+    await user.click(screen.getByRole("button", { name: "Add group" }));
+    expect(mocks.updateBase).toHaveBeenCalledWith({
+      params: { path: { slug: "shelves" } },
+      body: expect.objectContaining({
+        expected_revision: "base-rev-1",
+        definition: expect.objectContaining({
+          properties: [
+            {
+              key: "stage",
+              definition: {
+                type: "status",
+                options: [
+                  "queued",
+                  { value: "reading", group: "in_progress" },
+                  { value: "finished", group: "todo" },
+                ],
+              },
+            },
+            ...(definition.properties ?? []),
+          ],
+        }),
+      }),
+    });
   });
 });

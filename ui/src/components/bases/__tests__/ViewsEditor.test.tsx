@@ -1033,17 +1033,16 @@ describe("ViewsEditor", () => {
     });
   });
 
-  it("renders an accessible diagnostic for an unsupported layout", () => {
-    const unsupported = { ...view(), layout: "board" } as unknown as DraftView;
-    renderViews({ views: [unsupported] });
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      /unsupported layout.*board.*only table/i,
-    );
-    // Hot text keeps AA only over a faint hot wash, never on sink.
-    expect(screen.getByRole("alert")).toHaveClass("bg-hot/5");
-    expect(
-      screen.getByRole("button", { name: selectTriggerName("Layout") }),
-    ).toHaveTextContent("board");
+  it("selects the first compatible property for a board, including a shadowed name", async () => {
+    const user = userEvent.setup();
+    const onChange = renderViews({
+      properties: [property("notes", "text"), property("kind", "select")],
+    });
+    await chooseSelectOption(user, "Layout", "Board");
+    expect(latest<DraftView[]>(onChange)[0]).toMatchObject({
+      layout: "board",
+      group_by: "prop.kind",
+    });
   });
 
   it("lists view diagnostics on a hot wash, never warn text on sink", () => {
@@ -1062,7 +1061,7 @@ describe("ViewsEditor", () => {
     expect(list).not.toHaveClass("bg-sink");
   });
 
-  it("registers unsupported layout and nested diagnostics to exact controls", () => {
+  it("registers layout and nested diagnostics to exact controls", () => {
     const targets = new Map<string, HTMLElement>();
     const unsupported = view({
       id: "diagnostic-view",

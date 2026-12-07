@@ -36,7 +36,7 @@ export function BaseBulkActions({
   const [result, setResult] = useState<BaseBulkResult>();
   const [error, setError] = useState<string>();
   const choices = properties.filter((property) =>
-    ["select", "multi_select", "bool", "relation"].includes(
+    ["select", "multi_select", "bool", "relation", "rating", "status"].includes(
       property.definition.type,
     ),
   );

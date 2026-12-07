@@ -38,6 +38,7 @@ export function TabPreviewCard({ path, rect }: TabPreviewCardProps) {
         page={page}
         backlinks={backlinks}
         preview={projection.data?.preview}
+        properties={projection.data?.properties}
         previewPending={projection.isPending}
         previewError={projection.isError}
         showTags={false}

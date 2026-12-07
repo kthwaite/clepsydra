@@ -2481,6 +2481,8 @@ mod tests {
                     "datetime_value": {"type": "datetime", "value": "2026-10-24T12:34:56Z"},
                     "local_datetime": {"type": "datetime", "value": "2026-10-24T12:34:56"},
                     "selection": {"type": "select", "value": "reading"},
+                    "phase": {"type": "status", "value": "Filed"},
+                    "stars": {"type": "rating", "value": 7},
                     "selections": {"type": "multi_select", "value": ["one", "two"]},
                     "url_value": {"type": "url", "value": "https://example.com/a"},
                     "relation_one": {"type": "relation", "value": "[[Beta]]"},
@@ -2498,6 +2500,8 @@ mod tests {
         assert_eq!(values["negative_value"], json!(-9223372036854775808_i64));
         assert_eq!(values["bool_value"], false);
         assert_eq!(values["selection"], "reading");
+        assert_eq!(values["phase"], "Filed");
+        assert_eq!(values["stars"], 7);
         assert_eq!(values["selections"], json!(["one", "two"]));
         assert_eq!(values["url_value"], "https://example.com/a");
         assert_eq!(values["relation_one"], "[[Beta]]");
@@ -2661,6 +2665,8 @@ mod tests {
             json!({"set": {"x": {"type": "datetime", "value": "12:00:00"}}}),
             json!({"set": {"x": {"type": "datetime", "value": "not a datetime"}}}),
             json!({"set": {"x": {"type": "select", "value": ["one"]}}}),
+            json!({"set": {"x": {"type": "status", "value": {"value":"Filed", "group":"complete"}}}}),
+            json!({"set": {"x": {"type": "rating", "value": 11}}}),
             json!({"set": {"x": {"type": "multi_select", "value": ["one", 2]}}}),
             json!({"set": {"x": {"type": "url", "value": false}}}),
             json!({"set": {"x": {"type": "relation", "value": [2]}}}),

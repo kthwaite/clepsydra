@@ -91,6 +91,39 @@ function renderComparison(initial: BaseFilter) {
 }
 
 describe("FilterComparisonEditor", () => {
+  it("switches from a named status to a lifecycle predicate without retaining an option value", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <Harness
+        initial={{ field: "stage", op: "eq", value: "Filed" }}
+        declaredProperties={[
+          {
+            id: "stage",
+            key: "stage",
+            definition: {
+              type: "status",
+              options: [{ value: "Filed", group: "complete" }],
+            },
+          },
+        ]}
+        onChange={onChange}
+      />,
+    );
+    await chooseSelectOption(
+      user,
+      "Operator for condition 1",
+      "is in the complete group",
+    );
+    expect(onChange).toHaveBeenLastCalledWith({
+      field: "stage",
+      op: "is_complete",
+    });
+    expect(
+      screen.queryByLabelText("Value for condition 1"),
+    ).not.toBeInTheDocument();
+  });
+
   it("emits a valueless comparison and hides the value input for a relative-date operator", async () => {
     const user = userEvent.setup();
     const { onChange } = renderComparison({

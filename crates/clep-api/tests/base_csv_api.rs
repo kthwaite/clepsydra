@@ -34,6 +34,41 @@ async fn revision(f: &ApiFixture) -> String {
 }
 
 #[tokio::test]
+async fn import_preserves_status_values_and_refuses_invalid_ratings() {
+    let f = ApiFixture::builder()
+        .pre_index_seed(|root| {
+            fs::create_dir_all(root.join("bases")).unwrap();
+            fs::write(
+                root.join("bases/csv.base.toml"),
+                r#"
+name = "Reviews"
+[properties]
+stage = { type = "status", options = [{ value = "Filed", group = "complete" }] }
+stars = { type = "rating", max = 3 }
+[[views]]
+name = "All"
+columns = ["title", "stage", "stars"]
+"#,
+            )
+            .unwrap();
+        })
+        .build();
+    let response = f.server.post("/api/vault/bases/csv/views/All/import/preview")
+        .json(&json!({"base_revision": revision(&f).await, "csv": "Title,stage,stars\nGood,Filed,3\nHigh,Filed,4\nFraction,Filed,1.5\nEmpty,Filed,\n"})).await;
+    response.assert_status_ok();
+    let preview: Value = response.json();
+    let rows = &preview["rows"];
+    assert_eq!(rows[0]["diagnostics"], json!([]));
+    assert_eq!(rows[0]["fields"]["stage"], "Filed");
+    assert_eq!(rows[0]["fields"]["stars"], 3);
+    for i in [1, 2] {
+        assert_eq!(rows[i]["diagnostics"][0]["field"], "stars", "{preview}");
+    }
+    assert_eq!(rows[3]["diagnostics"], json!([]));
+    assert_eq!(rows[3]["fields"]["stars"], Value::Null);
+}
+
+#[tokio::test]
 async fn new_base_preview_is_read_only_until_approved_and_only_imports_its_members() {
     let f = fixture();
     let existing_revision = revision(&f).await;

@@ -29,7 +29,7 @@ export interface CellEditorProps {
   suggestions?: string[];
   /**
    * Commit the edited value. `null` clears the key. `hint` carries the
-   * declared type when the wire value needs disambiguation (dates).
+   * declared type for native dates or declaration-checked statuses and ratings.
    */
   onCommit: (value: CellValue, hint?: PropertyType) => void;
   /** Commit and advance. Absent: Tab is left to the browser. */
@@ -44,6 +44,19 @@ export interface CellEditorProps {
 }
 
 export type CellEditorComponent = (props: CellEditorProps) => React.ReactNode;
+
+/** Ask the server to check constrained values against the current declaration. */
+export function commitSelection(
+  submit: CellEditorProps["onCommit"],
+  value: CellValue,
+  type: PropertyType,
+): void {
+  if (value !== null && (type === "rating" || type === "status")) {
+    submit(value, type);
+  } else {
+    submit(value);
+  }
+}
 
 /** Shared styling for inline cell inputs: a raised field inside a cobalt ring. */
 export const CELL_INPUT_CLASS =

@@ -86,6 +86,14 @@ export interface BaseTableRowActions {
     value: CellValue,
     hint?: PropertyType,
   ): void;
+  onMoveCard(
+    row: QueryRow,
+    field: string,
+    from: unknown,
+    to: string | null,
+    type: PropertyType,
+  ): Promise<void>;
+  onAddGroup(field: string, option: string): Promise<void>;
   onOpenPageInNewTab(path: string): void;
   onCopyWikilink(row: QueryRow): void;
   onCopyValue(value: CellValue): void;

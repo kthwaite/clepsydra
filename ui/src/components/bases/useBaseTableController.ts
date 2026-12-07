@@ -36,6 +36,7 @@ import {
   type BaseMemberDraftValue,
   composeMemberDraftFields,
 } from "./member-draft";
+import { appendOption } from "./property-options";
 import { propertyKey } from "./property-schema";
 import { outputContains } from "./query-output";
 import { useBaseBulkActions } from "./useBaseBulkActions";
@@ -976,6 +977,50 @@ export function useBaseTableController(
     rowActions: {
       onOpenPage: handleOpenPage,
       onCommitCell: handleCommitCell,
+      async onMoveCard(row, field, from, to, type) {
+        const key = propertyKey(field);
+        const { data, error } = await fetchClient.GET(
+          "/api/vault/pages/by-id/{uuid}/properties",
+          {
+            params: { path: { uuid: row.id } },
+          },
+        );
+        if (error) throw error;
+        const property = data.properties.find((item) => item.key === key);
+        if (!property?.patchable || property.value !== from) {
+          void refetchRowActionsView().catch(() => undefined);
+          throw new Error(
+            "This card changed or can no longer be edited. Its group was not changed.",
+          );
+        }
+        await commit(row, key, to, type, data.revision, { quiet: true });
+        await refetchRowActionsView();
+      },
+      async onAddGroup(field, option) {
+        const current = detail.data;
+        if (!current || !activeViewDefinition)
+          throw new Error("The definition is unavailable.");
+        const payload = definitionPayload(current, activeViewDefinition);
+        payload.properties = payload.properties?.map((property) =>
+          property.key === propertyKey(field)
+            ? {
+                ...property,
+                definition: appendOption(property.definition, option),
+              }
+            : property,
+        );
+        await updateBaseAsync({
+          params: { path: { slug } },
+          body: {
+            expected_revision: current.revision,
+            definition: payload,
+            view_origins: (current.views ?? []).map(({ name }) => ({
+              kind: "existing",
+              name,
+            })),
+          },
+        });
+      },
       onOpenPageInNewTab: rowActions.openInNewTab,
       onCopyWikilink: rowActions.copyWikilink,
       onCopyValue: rowActions.copyValue,

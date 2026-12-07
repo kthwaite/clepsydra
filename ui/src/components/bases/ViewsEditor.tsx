@@ -10,7 +10,7 @@ import type {
   RegisterFocusTarget,
 } from "./BaseDefinitionWorkspace";
 import type { DraftProperty, DraftView } from "./definition-model";
-import { moveItem } from "./definition-model";
+import { knownViewLayout, moveItem } from "./definition-model";
 import { asciiCaseFold } from "./local-validation";
 import {
   MoveButtons,
@@ -25,7 +25,7 @@ interface ViewsEditorProps {
   views: DraftView[];
   properties: DraftProperty[];
   diagnostics: BaseDiagnostic[];
-  onChange(views: DraftView[]): void;
+  onChange(views: DraftView[], addedProperty?: DraftProperty): void;
   registerFocus: RegisterFocusTarget;
   selectedViewId?: string;
   onSelectedViewChange?(id: string | undefined): void;
@@ -163,12 +163,12 @@ export function ViewsEditor({
     }
   }
 
-  function replace(replacement: DraftView) {
-    onChange(
-      views.map((current) =>
-        current.id === replacement.id ? replacement : current,
-      ),
+  function replace(replacement: DraftView, addedProperty?: DraftProperty) {
+    const next = views.map((current) =>
+      current.id === replacement.id ? replacement : current,
     );
+    if (addedProperty) onChange(next, addedProperty);
+    else onChange(next);
   }
 
   return (
@@ -262,6 +262,7 @@ export function ViewsEditor({
                     />
                     <IconButton
                       aria-label={`Duplicate ${item.name}`}
+                      isDisabled={!knownViewLayout(item.layout)}
                       variant="ghost"
                       onPress={() => duplicate(item)}
                     >

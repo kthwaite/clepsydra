@@ -349,7 +349,7 @@ fn collect_fields_in(
                 return;
             };
             let implied = if forcing {
-                implication_of(filter)
+                implication_of(base, &identity, filter)
             } else {
                 None
             };
@@ -378,10 +378,33 @@ fn collect_fields_in(
 }
 
 /// The value one comparison forces, if any.
-fn implication_of(filter: &Filter) -> Option<BaseMemberImplication> {
+fn implication_of(
+    base: &BaseDefinition,
+    identity: &FieldIdentity,
+    filter: &Filter,
+) -> Option<BaseMemberImplication> {
     let Filter::Cmp { op, value, .. } = filter else {
         return None;
     };
+    if let Some(group) = op.status_group() {
+        let FieldIdentity::Property(key) = identity else {
+            return None;
+        };
+        let mut options = base.property(key)?.group_values(group);
+        let first = options.next()?;
+        return Some(match options.next() {
+            None => BaseMemberImplication::Fixed {
+                value: first.into(),
+            },
+            Some(second) => BaseMemberImplication::Choice {
+                values: [first, second]
+                    .into_iter()
+                    .chain(options)
+                    .map(Into::into)
+                    .collect(),
+            },
+        });
+    }
     if value.is_null() {
         return None;
     }

@@ -10,7 +10,7 @@ import { Button } from "#/components/ui/button";
 import { BaseTableView } from "./BaseTableView";
 import { readOnlyModel } from "./base-table-model";
 import { DefinitionSectionHeading } from "./DefinitionHeader";
-import { type BaseDraft, toWire } from "./definition-model";
+import { type BaseDraft, knownViewLayout, toWire } from "./definition-model";
 import { diagnosticRows } from "./diagnostic-rows";
 
 const MEMBERSHIP_SCOPE = "__membership__";
@@ -206,7 +206,12 @@ export function BasePreview({
           </div>
         ) : null}
 
-        {!loading && output && !empty && errorMessages.length === 0 ? (
+        {previewView && !knownViewLayout(previewView.layout) ? (
+          <p className="mt-4 text-mute">This view requires a newer client.</p>
+        ) : !loading &&
+          output &&
+          (!empty || previewView?.layout === "board") &&
+          errorMessages.length === 0 ? (
           <div className="mt-4 overflow-x-auto">
             <BaseTableView
               model={readOnlyModel({

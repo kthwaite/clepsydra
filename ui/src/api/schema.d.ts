@@ -3713,7 +3713,7 @@ export interface components {
          * @description Comparison operators for filter predicates.
          * @enum {string}
          */
-        Op: "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "contains" | "not_contains" | "starts_with" | "ends_with" | "in" | "links_to" | "is_empty" | "not_empty" | "is_today" | "is_this_week" | "is_past_week" | "is_next_week" | "is_this_month";
+        Op: "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "contains" | "not_contains" | "starts_with" | "ends_with" | "in" | "links_to" | "is_empty" | "not_empty" | "is_todo" | "is_in_progress" | "is_complete" | "is_today" | "is_this_week" | "is_past_week" | "is_next_week" | "is_this_month";
         OutlinkEntry: {
             kind: string;
             source_field?: string | null;
@@ -4009,14 +4009,22 @@ export interface components {
              */
             many?: boolean | null;
             /**
-             * @description Options for `select` / `multi_select`. An empty list means open
-             *     vocabulary: completion offers observed values, no diagnostics for
-             *     novel ones.
+             * Format: int32
+             * @description Inclusive upper bound for a rating, default 5. Valid only for ratings.
              */
-            options?: string[];
+            max?: number | null;
+            /**
+             * @description An empty selection vocabulary is open. Only status options may carry
+             *     a lifecycle group; a plain status string belongs to no group.
+             */
+            options?: components["schemas"]["PropertyOption"][];
             /** Format: double */
             target?: number | null;
             type: components["schemas"]["PropertyType"];
+        };
+        PropertyOption: string | {
+            group: components["schemas"]["StatusGroup"];
+            value: string;
         };
         PropertyPatchRequest: {
             /** @description Keys to remove. */
@@ -4052,7 +4060,7 @@ export interface components {
          * @description Closed set of declarable property types (v1).
          * @enum {string}
          */
-        PropertyType: "text" | "number" | "bool" | "date" | "datetime" | "select" | "multi_select" | "url" | "relation";
+        PropertyType: "text" | "number" | "rating" | "bool" | "date" | "datetime" | "select" | "status" | "multi_select" | "url" | "relation";
         ProtectPageRequest: {
             body: string;
             encryption: components["schemas"]["EncryptionMetaResponse"];
@@ -4336,6 +4344,8 @@ export interface components {
             quote?: string | null;
             rect?: number[] | null;
         };
+        /** @enum {string} */
+        StatusGroup: "todo" | "in_progress" | "complete";
         SubscribeFeedRequest: {
             expected_revision: string;
             group?: string | null;
@@ -4650,6 +4660,7 @@ export interface components {
             labels?: {
                 [key: string]: string;
             };
+            /** @description `table` (default), `board`, or a layout supplied by a newer client. */
             layout?: string;
             metrics?: components["schemas"]["MetricDefinition"][];
             name: string;

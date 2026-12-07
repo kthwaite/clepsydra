@@ -14,6 +14,7 @@ import {
 } from "./FilterValuePicker";
 import type { FilterDiagnosticScope } from "./filter-diagnostics";
 import { OPERATOR_LABELS, VALUELESS_OPERATORS } from "./operator-labels";
+import { optionValue } from "./property-options";
 import {
   builtInFieldLabel,
   effectiveProperties,
@@ -182,7 +183,7 @@ export function FilterComparisonEditor({
       key: property.key,
       label: builtInFieldLabel(property.key),
       type: property.definition.type,
-      options: property.definition.options,
+      options: property.definition.options?.map(optionValue),
     }));
   const fields = [...SYSTEM_FIELDS, ...declaredFields];
   const filterValue =
@@ -282,7 +283,7 @@ export function FilterComparisonEditor({
     FOCUS_RING_NATIVE,
   );
   const inputType =
-    capability.type === "number"
+    capability.type === "number" || capability.type === "rating"
       ? "number"
       : capability.type === "date"
         ? "date"
@@ -297,7 +298,7 @@ export function FilterComparisonEditor({
             .split(",")
             .map((item) => item.trim())
             .filter(Boolean)
-        : capability.type === "number"
+        : capability.type === "number" || capability.type === "rating"
           ? rawValue === ""
             ? ""
             : Number(rawValue)
@@ -551,6 +552,7 @@ export function FilterComparisonEditor({
                   valueDiagnostics.length > 0 ? valueErrorId : undefined
                 }
                 type={inputType}
+                step={inputType === "number" ? "any" : undefined}
                 list={
                   capability.type === "relation" ? relationListId : undefined
                 }

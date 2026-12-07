@@ -26,6 +26,7 @@ import {
   initialMemberDraft,
   SYSTEM_FIELDS,
 } from "./member-draft";
+import { optionValue } from "./property-options";
 import { builtInFieldLabel } from "./property-schema";
 
 export interface BaseMemberDraftProps {
@@ -34,6 +35,7 @@ export interface BaseMemberDraftProps {
   titleTemplate?: string;
   templates?: BaseFile["templates"];
   initialTemplate?: string;
+  initialGroup?: { key: string; value: CellValue };
   projects: string[];
   isSaving: boolean;
   isSaveDisabled: boolean;
@@ -143,13 +145,16 @@ function narrowedDefinition(
   definition: PropertyDefinition,
 ): PropertyDefinition {
   if (field.implied?.kind !== "choice") return definition;
-  if (definition.options === undefined) return definition;
+  const declared = definition.options;
+  if (!declared?.length && definition.type !== "status") return definition;
   const allowed = new Set(
     field.implied.values.filter(
       (value): value is string => typeof value === "string",
     ),
   );
-  const options = definition.options.filter((option) => allowed.has(option));
+  const options = declared?.length
+    ? declared.filter((option) => allowed.has(optionValue(option)))
+    : [...allowed];
   return options.length > 0 ? { ...definition, options } : definition;
 }
 
@@ -252,6 +257,7 @@ export function BaseMemberDraft({
   titleTemplate,
   templates,
   initialTemplate,
+  initialGroup,
   onSave,
   onCancel,
   onChange,
@@ -260,6 +266,7 @@ export function BaseMemberDraft({
     const initial = initialMemberDraft(
       fields,
       templates?.find(({ name }) => name === initialTemplate),
+      initialGroup,
     );
     if (!initial.title && titleTemplate)
       initial.title = resolveTitleTemplate(titleTemplate, initial.fields);
@@ -272,6 +279,7 @@ export function BaseMemberDraft({
       initialMemberDraft(
         fields,
         templates?.find(({ name }) => name === initialTemplate),
+        initialGroup,
       ).title,
     ),
   );
@@ -396,6 +404,7 @@ export function BaseMemberDraft({
                 const next = initialMemberDraft(
                   fields,
                   templates?.find(({ name }) => name === event.target.value),
+                  initialGroup,
                 );
                 setTitleAuthored(Boolean(next.title));
                 if (!next.title && titleTemplate)

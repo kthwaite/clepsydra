@@ -121,6 +121,7 @@ export function composeMemberDraftFields(
   const ordered = [
     "title",
     ...(view?.columns ?? []),
+    ...(view?.layout === "board" && view.group_by ? [view.group_by] : []),
     ...capability.fields.map((item) => item.field),
     ...(definition.properties ?? [])
       .filter(({ definition }) => definition.default != null)
@@ -214,6 +215,7 @@ function prefill(field: BaseMemberDraftField): CellValue | undefined {
 export function initialMemberDraft(
   fields: readonly BaseMemberDraftField[],
   template?: NonNullable<BaseDetailResponse["templates"]>[number],
+  group?: { key: string; value: CellValue },
 ): BaseMemberDraftValue {
   const values: Record<string, CellValue> = {};
   let title = "";
@@ -235,8 +237,11 @@ export function initialMemberDraft(
           : field.key;
     const candidate =
       prefill(field) ??
-      template?.fields?.[templateKey] ??
-      field.definition?.default;
+      (group?.key === field.key
+        ? group.value
+        : (template?.fields?.[templateKey] ?? field.definition?.default));
+    if (candidate === null && group?.key === field.key)
+      values[field.key] = null;
     if (
       candidate !== undefined &&
       candidate !== null &&

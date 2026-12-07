@@ -109,7 +109,7 @@ pub fn render_base(
         metrics: Vec::new(),
         name: String::new(),
         labels: BTreeMap::new(),
-        layout: "table".into(),
+        layout: Default::default(),
         filter: None,
         sort: Vec::new(),
         group_by: None,

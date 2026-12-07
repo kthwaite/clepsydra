@@ -97,6 +97,81 @@ async fn patch_is_a_lossless_splice() {
 }
 
 #[tokio::test]
+async fn typed_status_and_rating_patch_respects_the_matching_base_and_writes_plain_values() {
+    let (server, tmp) = ApiFixture::builder()
+        .pre_index_seed(|root| {
+            seed(root);
+            fs::write(
+                root.join("bases/reading.base.toml"),
+                r#"name = "Reading"
+[properties]
+status = { type = "status", options = ["queued", {value = "sent", group = "complete"}] }
+rating = { type = "rating", max = 3 }
+"#,
+            )
+            .unwrap();
+        })
+        .build()
+        .into_server_and_temp();
+    let revision = revision_of(&server, "book.md").await;
+    let endpoint = format!("/api/vault/pages/by-id/{PAGE_ID}/properties");
+    for (key, value) in [
+        ("rating", serde_json::json!(4)),
+        ("rating", serde_json::json!(1.5)),
+        ("status", serde_json::json!("complete")),
+    ] {
+        server
+            .patch(&endpoint)
+            .json(&serde_json::json!({
+                "set": {(key): value}, "types": {(key): key}, "expected_revision": revision
+            }))
+            .await
+            .assert_status_bad_request();
+    }
+    server
+        .patch(&endpoint)
+        .json(&serde_json::json!({
+            "set": {"status": "sent", "rating": 2}, "types": {"status":"status","rating":"rating"},
+            "expected_revision": revision
+        }))
+        .await
+        .assert_status_ok();
+    let on_disk = fs::read_to_string(tmp.path().join("vault/book.md")).unwrap();
+    assert!(on_disk.contains("status = \"sent\"\n"));
+    assert!(on_disk.contains("rating = 2\n"));
+}
+
+#[tokio::test]
+async fn incompatible_status_groups_or_rating_scales_block_typed_but_not_raw_edits() {
+    let (server, _tmp) = ApiFixture::builder().pre_index_seed(|root| {
+        seed(root);
+        for (slug, group, max) in [("reading", "todo", 3), ("queue", "in_progress", 8)] {
+            fs::write(root.join(format!("bases/{slug}.base.toml")), format!(
+                "name='{slug}'\n[properties]\nphase={{type='status', options=[{{value='Waiting',group='{group}'}}]}}\nstars={{type='rating',max={max}}}\n"
+            )).unwrap();
+        }
+    }).build().into_server_and_temp();
+    let endpoint = format!("/api/vault/pages/by-id/{PAGE_ID}/properties");
+    let projection: serde_json::Value = server.get(&endpoint).await.json();
+    for (key, ty, value) in [
+        ("phase", "status", serde_json::json!("Waiting")),
+        ("stars", "rating", serde_json::json!(2)),
+    ] {
+        assert_eq!(projection_property(&projection, key)["patchable"], false);
+        server.patch(&endpoint).json(&serde_json::json!({
+            "expected_revision": projection["revision"], "types": {(key):ty}, "set": {(key):value}
+        })).await.assert_status(axum::http::StatusCode::CONFLICT);
+    }
+    server
+        .patch(&endpoint)
+        .json(&serde_json::json!({
+            "expected_revision": projection["revision"], "set": {"phase":"external", "stars":42}
+        }))
+        .await
+        .assert_status_ok();
+}
+
+#[tokio::test]
 async fn hinted_date_value_lands_as_native_toml_date() {
     let (server, tmp) = ApiFixture::builder()
         .pre_index_seed(seed)

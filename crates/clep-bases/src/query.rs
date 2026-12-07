@@ -164,6 +164,7 @@ pub(crate) fn is_groupable(resolved: &ResolvedField) -> bool {
         ResolvedField::Prop { ty, .. } => matches!(
             ty,
             PropertyType::Select
+                | PropertyType::Status
                 | PropertyType::Text
                 | PropertyType::Bool
                 | PropertyType::Date
@@ -235,7 +236,7 @@ pub enum QueryError {
     #[error("invalid value for field `{field}`: {reason}")]
     InvalidValue { field: String, reason: String },
     #[error(
-        "`group_by` field `{0}` cannot group (requires a scalar system field or a declared select/text/bool/date/datetime/url/relation property)"
+        "`group_by` field `{0}` cannot group (requires a scalar system field or a declared select/status/text/bool/date/datetime/url/relation property)"
     )]
     Ungroupable(String),
     #[error("aggregate `{0:?}` requires a numeric or date field")]
@@ -430,7 +431,7 @@ pub struct SqlFilter {
 /// The typed `page_properties` column for a declared property type.
 fn typed_column(ty: PropertyType) -> &'static str {
     match ty {
-        PropertyType::Number => "value_num",
+        PropertyType::Number | PropertyType::Rating => "value_num",
         PropertyType::Date | PropertyType::Datetime => "value_date",
         PropertyType::Bool => "value_bool",
         _ => "value_text",
@@ -448,7 +449,7 @@ fn bind_value(
         reason: reason.to_string(),
     };
     match ty {
-        PropertyType::Number => match value {
+        PropertyType::Number | PropertyType::Rating => match value {
             serde_json::Value::Number(n) => Ok(SqlValue::Real(
                 n.as_f64().ok_or_else(|| fail("number out of range"))?,
             )),
@@ -566,7 +567,41 @@ fn compile_cmp(
     ctx: &QueryContext,
     params: &mut Vec<SqlValue>,
 ) -> Result<String, QueryError> {
-    match resolve_field(field, ctx)? {
+    let resolved = resolve_field(field, ctx)?;
+    if let Some(group) = op.status_group() {
+        let invalid = || QueryError::InvalidOp {
+            field: field.to_owned(),
+            op,
+        };
+        let ResolvedField::Prop {
+            key,
+            ty: PropertyType::Status,
+        } = resolved
+        else {
+            return Err(invalid());
+        };
+        let definition = ctx
+            .base
+            .and_then(|base| base.property(&key))
+            .ok_or_else(invalid)?;
+        let mut labels = definition.group_values(group).peekable();
+        if labels.peek().is_none() {
+            return Ok("0".into());
+        }
+        params.push(SqlValue::Text(key));
+        let mut holes = String::new();
+        for label in labels {
+            if !holes.is_empty() {
+                holes.push_str(", ");
+            }
+            holes.push('?');
+            params.push(SqlValue::Text(label.to_owned()));
+        }
+        return Ok(format!(
+            "EXISTS (SELECT 1 FROM page_properties pp WHERE pp.page_id = p.id AND pp.key = ? AND pp.value_text IN ({holes}))"
+        ));
+    }
+    match resolved {
         ResolvedField::Sys(SysField::Tags) => compile_membership(
             field,
             op,
@@ -813,7 +848,10 @@ fn compile_prop(
             params.push(SqlValue::Text(key.to_string()));
             if matches!(
                 ty,
-                PropertyType::MultiSelect | PropertyType::Select | PropertyType::Relation
+                PropertyType::MultiSelect
+                    | PropertyType::Select
+                    | PropertyType::Status
+                    | PropertyType::Relation
             ) {
                 params.push(bind_value(field, ty, value)?);
                 // Membership on multi-valued: any element matches exactly.
@@ -844,7 +882,10 @@ fn compile_prop(
             params.push(SqlValue::Text(key.to_string()));
             let predicate = if matches!(
                 ty,
-                PropertyType::MultiSelect | PropertyType::Select | PropertyType::Relation
+                PropertyType::MultiSelect
+                    | PropertyType::Select
+                    | PropertyType::Status
+                    | PropertyType::Relation
             ) {
                 params.push(bind_value(field, ty, value)?);
                 format!("pp.{column} = ?")
@@ -1049,6 +1090,7 @@ fn search_clause(
                         PropertyType::Text
                             | PropertyType::Url
                             | PropertyType::Select
+                            | PropertyType::Status
                             | PropertyType::MultiSelect
                     ) =>
             {
@@ -1490,7 +1532,9 @@ pub(crate) fn validate_metric(metric: &MetricDefinition, ctx: &QueryContext) -> 
             let numeric = match resolve_field(metric.field.as_deref().unwrap_or_default(), ctx)
                 .map_err(|error| error.to_string())?
             {
-                ResolvedField::Prop { ty, .. } => ty == PropertyType::Number,
+                ResolvedField::Prop { ty, .. } => {
+                    matches!(ty, PropertyType::Number | PropertyType::Rating)
+                }
                 ResolvedField::Sys(sys) => sys.property_type() == PropertyType::Number,
             };
             if !numeric {
@@ -1551,17 +1595,12 @@ fn plan_aggregates<'a>(
                 (column.to_string(), ty, String::new(), Vec::new())
             }
         };
-        if function.is_fold()
-            && !matches!(
-                ty,
-                PropertyType::Number | PropertyType::Date | PropertyType::Datetime
-            )
-        {
+        if function.is_fold() && !ty.is_ordered() {
             return Err(QueryError::InvalidAggregate(function));
         }
         plan.joins.push_str(&join);
         plan.params.extend(join_params.iter().cloned());
-        let numeric = ty == PropertyType::Number;
+        let numeric = matches!(ty, PropertyType::Number | PropertyType::Rating);
         plan.exprs.push(match function {
             AggregateFn::Count => unreachable!("handled above"),
             AggregateFn::CountFilled => Some(format!("COUNT({column})")),

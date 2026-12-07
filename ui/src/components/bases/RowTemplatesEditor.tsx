@@ -8,6 +8,7 @@ import { DefinitionSectionHeading } from "./DefinitionHeader";
 import type { BaseDraft } from "./definition-model";
 import { EditableCell } from "./EditableCell";
 import { presentationFieldIdentity } from "./local-validation";
+import { optionValue } from "./property-options";
 
 type RowTemplate = NonNullable<BaseDraft["templates"]>[number];
 const SYSTEM_TEMPLATE_FIELDS: Record<string, PropertyDefinition> = {
@@ -159,11 +160,15 @@ function TemplateEditor({
               definition.default ??
               (definition.type === "bool"
                 ? false
-                : definition.type === "number"
-                  ? 0
-                  : definition.type === "multi_select"
-                    ? []
-                    : "");
+                : definition.type === "rating"
+                  ? 1
+                  : definition.type === "status" && definition.options?.length
+                    ? optionValue(definition.options[0])
+                    : definition.type === "number"
+                      ? 0
+                      : definition.type === "multi_select"
+                        ? []
+                        : "");
             onChange({
               ...template,
               fields: { ...template.fields, [newField]: value },

@@ -36,6 +36,31 @@ function projection(
 }
 
 describe("PreviewBody", () => {
+  it("renders declared ratings as stars without treating ordinary numbers as ratings", () => {
+    render(
+      <PreviewBody
+        path="notes/values.md"
+        page={page}
+        showContent={false}
+        preview={projection([
+          field("score", { value: 6 }),
+          field("copies", { value: 6 }),
+        ])}
+        properties={[
+          {
+            key: "score",
+            definition: { type: "rating", max: 8 },
+            blockers: [],
+          },
+        ]}
+      />,
+    );
+    expect(
+      screen.getByRole("img", { name: "6 of 8 stars" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("6")).toBeInTheDocument();
+  });
+
   it("keeps metadata but omits the compact excerpt in a reader", () => {
     render(
       <PreviewBody

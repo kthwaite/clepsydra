@@ -324,6 +324,7 @@ function PagePreviewWindow(props: WindowProps & { win: PW & PreviewTarget }) {
             page={unavailable ? undefined : page}
             backlinks={backlinks}
             preview={projection.data?.preview}
+            properties={projection.data?.properties}
             previewPending={projection.isPending}
             previewError={projection.isError}
             showContent={win.mode === "peek" && !unavailable}

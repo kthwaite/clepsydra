@@ -51,10 +51,12 @@ pub(crate) fn is_body_field_reference(field: &str) -> bool {
 pub enum PropertyType {
     Text,
     Number,
+    Rating,
     Bool,
     Date,
     Datetime,
     Select,
+    Status,
     MultiSelect,
     Url,
     Relation,
@@ -66,14 +68,20 @@ impl PropertyType {
     pub fn is_ordered(self) -> bool {
         matches!(
             self,
-            PropertyType::Number | PropertyType::Date | PropertyType::Datetime
+            PropertyType::Number
+                | PropertyType::Rating
+                | PropertyType::Date
+                | PropertyType::Datetime
         )
     }
 
     /// Whether `contains` is defined for the type. Text-like values use
     /// literal substring matching; categorical values use exact membership.
     pub fn supports_contains(self) -> bool {
-        !matches!(self, PropertyType::Number | PropertyType::Bool)
+        !matches!(
+            self,
+            PropertyType::Number | PropertyType::Rating | PropertyType::Bool
+        )
     }
 
     /// Whether `links_to` can be evaluated through the links index.
@@ -100,16 +108,55 @@ impl PropertyType {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StatusGroup {
+    Todo,
+    InProgress,
+    Complete,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(untagged)]
+pub enum PropertyOption {
+    Plain(String),
+    Grouped { value: String, group: StatusGroup },
+}
+
+impl PropertyOption {
+    pub fn value(&self) -> &str {
+        match self {
+            Self::Plain(value) | Self::Grouped { value, .. } => value,
+        }
+    }
+
+    fn group(&self) -> Option<StatusGroup> {
+        match self {
+            Self::Plain(_) => None,
+            Self::Grouped { group, .. } => Some(*group),
+        }
+    }
+}
+
+impl From<&str> for PropertyOption {
+    fn from(value: &str) -> Self {
+        Self::Plain(value.into())
+    }
+}
+
 /// A declared property in a base's schema.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct PropertyDefinition {
     #[serde(rename = "type")]
     pub property_type: PropertyType,
-    /// Options for `select` / `multi_select`. An empty list means open
-    /// vocabulary: completion offers observed values, no diagnostics for
-    /// novel ones.
+    /// An empty selection vocabulary is open. Only status options may carry
+    /// a lifecycle group; a plain status string belongs to no group.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub options: Vec<String>,
+    pub options: Vec<PropertyOption>,
+    /// Inclusive upper bound for a rating, default 5. Valid only for ratings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(minimum = 1, maximum = 10)]
+    pub max: Option<u8>,
     /// Advisory single-value constraint for `relation` (diagnostic, never
     /// enforcement).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -126,6 +173,27 @@ pub struct PropertyDefinition {
     pub display: Option<NumberDisplay>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<f64>,
+}
+
+impl PropertyDefinition {
+    pub fn rating_max(&self) -> u8 {
+        self.max.unwrap_or(5)
+    }
+
+    pub fn option_labels(&self) -> String {
+        self.options
+            .iter()
+            .map(PropertyOption::value)
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
+    pub(crate) fn group_values(&self, group: StatusGroup) -> impl Iterator<Item = &str> {
+        self.options
+            .iter()
+            .filter(move |option| option.group() == Some(group))
+            .map(PropertyOption::value)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -163,6 +231,7 @@ static BUILTIN_PROPERTIES: &[(&str, PropertyDefinition)] = &[
         PropertyDefinition {
             property_type: PropertyType::Datetime,
             options: Vec::new(),
+            max: None,
             many: None,
             description: None,
             default: None,
@@ -177,6 +246,7 @@ static BUILTIN_PROPERTIES: &[(&str, PropertyDefinition)] = &[
         PropertyDefinition {
             property_type: PropertyType::Relation,
             options: Vec::new(),
+            max: None,
             many: Some(true),
             description: None,
             default: None,
@@ -219,6 +289,9 @@ pub enum Op {
     LinksTo,
     IsEmpty,
     NotEmpty,
+    IsTodo,
+    IsInProgress,
+    IsComplete,
     /// Value-less relative-date predicates anchored on the evaluation date.
     IsToday,
     IsThisWeek,
@@ -239,9 +312,20 @@ impl Op {
         )
     }
 
+    pub fn status_group(self) -> Option<StatusGroup> {
+        match self {
+            Self::IsTodo => Some(StatusGroup::Todo),
+            Self::IsInProgress => Some(StatusGroup::InProgress),
+            Self::IsComplete => Some(StatusGroup::Complete),
+            _ => None,
+        }
+    }
+
     /// Operators that take no `value`.
     pub fn is_valueless(self) -> bool {
-        matches!(self, Op::IsEmpty | Op::NotEmpty) || self.is_relative_date()
+        matches!(self, Op::IsEmpty | Op::NotEmpty)
+            || self.is_relative_date()
+            || self.status_group().is_some()
     }
 
     /// `starts_with` / `ends_with`: substring-shaped, never membership.
@@ -266,6 +350,9 @@ impl Op {
             Op::LinksTo => "links_to",
             Op::IsEmpty => "is_empty",
             Op::NotEmpty => "not_empty",
+            Op::IsTodo => "is_todo",
+            Op::IsInProgress => "is_in_progress",
+            Op::IsComplete => "is_complete",
             Op::IsToday => "is_today",
             Op::IsThisWeek => "is_this_week",
             Op::IsPastWeek => "is_past_week",
@@ -499,6 +586,18 @@ pub struct MetricDefinition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<f64>,
 }
+
+/// Keep unrecognized layout names intact when a vault syncs from a newer client.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ViewLayout {
+    #[default]
+    Table,
+    Board,
+    #[serde(untagged)]
+    Unknown(String),
+}
+
 /// A saved view: layout, optional extra filter, sort, grouping, columns.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct ViewDefinition {
@@ -506,8 +605,10 @@ pub struct ViewDefinition {
     /// Per-field display labels. A sorted map makes wire serialization stable.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub labels: BTreeMap<String, String>,
-    #[serde(default = "default_layout")]
-    pub layout: String,
+    /// `table` (default), `board`, or a layout supplied by a newer client.
+    #[serde(default)]
+    #[schema(value_type = String)]
+    pub layout: ViewLayout,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filter: Option<Filter>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -522,10 +623,6 @@ pub struct ViewDefinition {
     pub metrics: Vec<MetricDefinition>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub columns: Vec<String>,
-}
-
-fn default_layout() -> String {
-    "table".to_string()
 }
 
 /// The parsed model of a `.base.toml` file.
@@ -835,6 +932,11 @@ pub(crate) fn fixed_candidate_comparison_matches(
 
     let context = QueryContext::for_base(base);
     let resolved = resolve_field(field, &context).ok()?;
+    if let Some(group) = op.status_group() {
+        let possible = matches!(&resolved, ResolvedField::Prop { key, ty: PropertyType::Status }
+            if base.property(key).is_some_and(|definition| definition.group_values(group).next().is_some()));
+        return (!possible).then_some(false);
+    }
     if op == Op::LinksTo
         && (!matches!(
             &resolved,
@@ -902,6 +1004,29 @@ fn cmp_matches_meta(
     let Ok(resolved) = resolve_field(field, &query_context) else {
         return false;
     };
+    if let Some(group) = op.status_group() {
+        let ResolvedField::Prop {
+            key,
+            ty: PropertyType::Status,
+        } = resolved
+        else {
+            return false;
+        };
+        let Some(definition) = context.base.property(&key) else {
+            return false;
+        };
+        let matches = |item: &toml::Value| {
+            let Some(Comparable::Text(label)) = current_scalar(item, PropertyType::Status) else {
+                return false;
+            };
+            definition.group_values(group).any(|value| value == label)
+        };
+        return match context.meta.extra.get(&key) {
+            Some(toml::Value::Array(items)) => items.iter().any(matches),
+            Some(item) => matches(item),
+            None => false,
+        };
+    }
     match resolved {
         ResolvedField::Sys(SysField::Tags) => {
             let kind = clep_vault::kind::resolve(context.path, context.meta.kind).0;
@@ -1108,7 +1233,10 @@ fn property_scalar_matches(
         value,
         matches!(
             property_type,
-            PropertyType::Select | PropertyType::MultiSelect | PropertyType::Relation
+            PropertyType::Select
+                | PropertyType::Status
+                | PropertyType::MultiSelect
+                | PropertyType::Relation
         ),
         today,
     )
@@ -1135,7 +1263,7 @@ fn toml_scalar_is_empty(value: &toml::Value) -> bool {
 
 fn current_scalar(current: &toml::Value, property_type: PropertyType) -> Option<Comparable<'_>> {
     match property_type {
-        PropertyType::Number => match current {
+        PropertyType::Number | PropertyType::Rating => match current {
             toml::Value::Integer(value) => Some(Comparable::Number(*value as f64)),
             toml::Value::Float(value) => Some(Comparable::Number(*value)),
             _ => None,
@@ -1166,7 +1294,7 @@ fn expected_scalar(
     value: &serde_json::Value,
 ) -> Option<Comparable<'_>> {
     match property_type {
-        PropertyType::Number => value.as_f64().map(Comparable::Number),
+        PropertyType::Number | PropertyType::Rating => value.as_f64().map(Comparable::Number),
         PropertyType::Bool => value.as_bool().map(Comparable::Bool),
         _ => match value {
             serde_json::Value::String(value) => Some(Comparable::Text(Cow::Borrowed(value))),
@@ -1631,6 +1759,38 @@ fn validate(base: &BaseDefinition, diagnostics: &mut Vec<BaseDiagnostic>) {
     }
     for (key, definition) in &base.file.properties {
         let path = format!("properties.{key}");
+        if let Some(max) = definition.max
+            && (definition.property_type != PropertyType::Rating || !(1..=10).contains(&max))
+        {
+            push(
+                BaseDiagnosticSeverity::Error,
+                Some(format!("{path}.max")),
+                "max must be from 1 to 10 and is only valid for rating properties".into(),
+            );
+        }
+        if definition.property_type == PropertyType::Status {
+            let mut values = HashSet::new();
+            for option in &definition.options {
+                if option.value().trim().is_empty() || !values.insert(option.value()) {
+                    push(
+                        BaseDiagnosticSeverity::Error,
+                        Some(format!("{path}.options")),
+                        "status option values must be nonempty and unique".into(),
+                    );
+                    break;
+                }
+            }
+        } else if definition
+            .options
+            .iter()
+            .any(|option| option.group().is_some())
+        {
+            push(
+                BaseDiagnosticSeverity::Error,
+                Some(format!("{path}.options")),
+                "grouped options are only valid for status properties".into(),
+            );
+        }
         if definition.default.is_some() && !is_creation_property_writable(key) {
             push(
                 BaseDiagnosticSeverity::Error,
@@ -1766,15 +1926,30 @@ fn validate(base: &BaseDefinition, diagnostics: &mut Vec<BaseDiagnostic>) {
                 format!("duplicate view name `{}`", view.name),
             );
         }
-        if view.layout != "table" {
-            push(
-                BaseDiagnosticSeverity::Error,
-                Some(format!("views[{view_index}].layout")),
-                format!(
-                    "view `{}` uses unsupported layout `{}` (v1 supports `table`)",
-                    view.name, view.layout
-                ),
-            );
+        match &view.layout {
+            ViewLayout::Unknown(_) => continue, // Layout-specific settings belong to the newer client.
+            ViewLayout::Board => {
+                use crate::query::{QueryContext, ResolvedField, is_groupable, resolve_field};
+                let field = view
+                    .group_by
+                    .as_deref()
+                    .and_then(|field| resolve_field(field, &QueryContext::for_base(base)).ok());
+                let compatible = match field {
+                    Some(field @ ResolvedField::Sys(_)) => is_groupable(&field),
+                    Some(ResolvedField::Prop { ty, .. }) => {
+                        matches!(ty, PropertyType::Select | PropertyType::Status)
+                    }
+                    None => false,
+                };
+                if !compatible {
+                    push(
+                        BaseDiagnosticSeverity::Error,
+                        Some(format!("views[{view_index}].group_by")),
+                        "board group_by must name a select or status property, or a scalar system field".into(),
+                    );
+                }
+            }
+            ViewLayout::Table => {}
         }
         for (field, label) in &view.labels {
             let path = format!("views[{view_index}].labels.{field}");
@@ -1881,7 +2056,10 @@ fn validate(base: &BaseDefinition, diagnostics: &mut Vec<BaseDiagnostic>) {
             && let Some(def) = base.property(group_by)
             && matches!(
                 def.property_type,
-                PropertyType::Number | PropertyType::Relation | PropertyType::MultiSelect
+                PropertyType::Number
+                    | PropertyType::Rating
+                    | PropertyType::Relation
+                    | PropertyType::MultiSelect
             )
         {
             push(
@@ -1952,10 +2130,7 @@ fn validate(base: &BaseDefinition, diagnostics: &mut Vec<BaseDiagnostic>) {
                         crate::query::ResolvedField::Prop { ty, .. } => ty,
                         crate::query::ResolvedField::Sys(sys) => sys.property_type(),
                     };
-                    if !matches!(
-                        ty,
-                        PropertyType::Number | PropertyType::Date | PropertyType::Datetime
-                    ) {
+                    if !ty.is_ordered() {
                         push(
                             BaseDiagnosticSeverity::Warning,
                             path,
@@ -2082,6 +2257,25 @@ fn validate_filter(
                     Some(format!("{path}.value")),
                     format!("{context}: op `{}` does not accept a value", op.as_str()),
                 );
+            }
+            if op.status_group().is_some()
+                && !matches!(
+                    resolve_field(field, &QueryContext::for_base(base)),
+                    Ok(ResolvedField::Prop {
+                        ty: PropertyType::Status,
+                        ..
+                    })
+                )
+            {
+                push(
+                    BaseDiagnosticSeverity::Error,
+                    Some(format!("{path}.op")),
+                    format!(
+                        "{context}: op `{}` requires a declared status property",
+                        op.as_str()
+                    ),
+                );
+                return;
             }
             if matches!(op, Op::Contains | Op::NotContains) {
                 use crate::query::{QueryContext, ResolvedField, resolve_field};
@@ -2347,7 +2541,7 @@ name = "All"
                     color_rules: Vec::new(),
                     metrics: Vec::new(),
                     name: name.to_string(),
-                    layout: default_layout(),
+                    layout: ViewLayout::Table,
                     labels: BTreeMap::new(),
                     filter: None,
                     sort: Vec::new(),
@@ -2366,7 +2560,8 @@ name = "All"
             "status".to_string(),
             PropertyDefinition {
                 property_type: PropertyType::Select,
-                options: vec!["queued".to_string(), "reading".to_string()],
+                options: vec!["queued".into(), "reading".into()],
+                max: None,
                 many: None,
                 description: None,
                 default: None,
@@ -2424,7 +2619,8 @@ name = "All"
             "status".to_string(),
             PropertyDefinition {
                 property_type: PropertyType::Select,
-                options: vec!["queued".to_string(), "reading".to_string()],
+                options: vec!["queued".into(), "reading".into()],
+                max: None,
                 many: None,
                 description: None,
                 default: None,
@@ -2476,6 +2672,7 @@ name = "All"
         let property = PropertyDefinition {
             property_type: PropertyType::Text,
             options: Vec::new(),
+            max: None,
             many: None,
             description: None,
             default: None,

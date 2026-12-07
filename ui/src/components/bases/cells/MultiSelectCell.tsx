@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TagInput } from "#/components/ui/tag-input";
+import { optionValue } from "../property-options";
 import { type CellEditorProps, tabCommit } from "./types";
 
 function currentValues(value: CellEditorProps["value"]): string[] {
@@ -53,10 +54,10 @@ export function MultiSelectCell({
 
   const choices = useMemo(
     () =>
-      [...(definition.options ?? []), ...(suggestions ?? [])].reduce<string[]>(
-        withValue,
-        [],
-      ),
+      [
+        ...(definition.options?.map(optionValue) ?? []),
+        ...(suggestions ?? []),
+      ].reduce<string[]>(withValue, []),
     [definition.options, suggestions],
   );
 

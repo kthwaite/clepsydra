@@ -4,7 +4,7 @@ export const meta = {
   description: "Build saved, non-owning views over typed folio properties."
 }
 
-A Base is a saved, non-owning view over pages in a vault. Its `.base.toml` definition owns a membership predicate, advisory property schemas, and one or more saved table views; it never owns the matching rows. The pages remain ordinary Markdown files and may match any number of Bases: a Base does not move, copy, or own them.
+A Base is a saved, non-owning view over pages in a vault. Its `.base.toml` definition owns a membership predicate, advisory property schemas, and saved table or board views. The matching pages remain ordinary Markdown files and may match any number of Bases.
 
 ## Prerequisites
 
@@ -16,7 +16,7 @@ for guided authoring. Manual definitions must be direct children of
 ## Workflow
 
 Create a Base, define its membership predicate and advisory property schemas,
-configure one or more saved table views, preview the draft, then save against
+configure a saved table or board, preview the draft, then save against
 the revision you loaded. Open `/bases/<slug>` to query the saved view, edit
 frontmatter properties or relation values inline, add a matching member, or
 embed the non-owning view in a Folio. The following sections specify the
@@ -33,7 +33,7 @@ The Configure workspace has six sections:
 - **Properties** declares ordered advisory property schemas and their options.
 - **Row templates** defines named property prefills and optional body content for new members.
 - **Preview properties** chooses the ordered, optionally labelled fields used by generic page previews.
-- **Views** configures ordered table views, their extra filters, columns, display labels, sorts, grouping, aggregates, conditional row colours, and whole-view metric cards.
+- **Views** configures table and board layouts, their extra filters, columns, display labels, sorts, grouping, aggregates, conditional row colours, and whole-view metric cards.
 
 Changes remain a local draft until you explicitly choose **Save**; there is no autosave. **Discard** restores the last loaded revision. Leaving with unsaved changes opens a confirmation, and closing the browser is guarded by the browser's unsaved-change prompt. Every Save includes the revision that was loaded. If the file changed in another editor or Clepsydra session, Save retains the local draft and reports a conflict instead of overwriting the newer file. Reload the changed definition before deliberately reapplying or discarding the draft.
 
@@ -190,11 +190,23 @@ properties. Saving a Base does not insert declarations for these defaults.
 | `date` | Unquoted TOML date, such as `2026-07-30` | Quoting the date turns it into text and produces a warning. |
 | `datetime` | Unquoted TOML date-time | Use a TOML date-time such as `2026-07-30T14:30:00Z`. |
 | `select` | One TOML string | `options = [...]` declares the vocabulary; an empty list is open. |
+| `status` | One TOML string | An option can carry a lifecycle group: `todo`, `in_progress`, or `complete`. |
+| `rating` | One TOML integer | From 1 through `max` (default 5; configurable from 1 to 10). Clear the value instead of storing zero. |
 | `multi_select` | An array of TOML strings | `options` has the same advisory behavior as `select`. |
 | `url` | TOML string | Uses the text editor in the table UI. |
 | `relation` | A string or array of strings, normally wikilinks such as `"[[Solar Cycle]]"` | `many = false` advises one target; relations participate in link resolution. |
 
-These are the complete shipped type tokens: `text`, `number`, `bool`, `date`, `datetime`, `select`, `multi_select`, `url`, and `relation`.
+For example, use the following declarations for a reading workflow:
+
+```toml
+[properties]
+stage = { type = "status", options = [{ value = "Queued", group = "todo" }, { value = "Reading", group = "in_progress" }, { value = "Returned", group = "complete" }] }
+stars = { type = "rating", max = 5 }
+```
+
+Choosing **Returned** writes `stage = "Returned"` to the page, not the group name. A filter such as `filter = { field = "stage", op = "is_complete" }` matches every option in the `complete` group. Plain string options carry no group. For a Base mirroring Task stages, map `INTAKE` and `TRIAGE` to `todo`, `FIELD` and `REVIEW` to `in_progress`, and `SEALED` to `complete`. This is an example mapping, not a change to the Task Board.
+
+Use the star editor with the mouse or keyboard. Choosing the current rating again clears the property; ordering and aggregates use the stored number.
 
 ## System fields and field names
 
@@ -269,7 +281,8 @@ The operators are:
 | --- | --- |
 | `eq` | Equal to a compatible scalar value; on multi-valued fields, matches membership. |
 | `ne` | Not equal; on multi-valued fields, no element may equal the value. Missing properties also match. |
-| `lt`, `lte`, `gt`, `gte` | Ordering comparisons. For declared properties, use only `number`, `date`, or `datetime`. |
+| `lt`, `lte`, `gt`, `gte` | Ordering comparisons on numbers (including ratings), dates, and datetimes. |
+| `is_todo`, `is_in_progress`, `is_complete` | Match the lifecycle group of a declared `status` option. Omit `value`. |
 | `contains` | Substring match on text; exact membership on multi-valued values such as `multi_select`, `tags`, and `aliases`. |
 | `not_contains` | Negation of `contains`: no substring match on text, no element equals the value on multi-valued fields. Missing properties also match. |
 | `starts_with`, `ends_with` | Prefix and suffix match on `text` and `url` properties and text system fields (`title`, `path`, `kind`, `project`, `id`, `created_at`, `updated_at`). ASCII case-insensitive, like `contains`. Not valid on `select`, `multi_select`, `relation`, `tags`, or `aliases`. |
@@ -446,7 +459,7 @@ identity and the canonical path.
 Each `[[views]]` entry is a saved view. Its fields are:
 
 - `name`: required and unique within the base.
-- `layout`: `table` is the only shipped layout and is the default.
+- `layout`: `table` (default) or `board`. A layout written by a newer client keeps its original name; open that view in a supporting client.
 - `filter`: an optional additional filter, ANDed with base membership.
 - `columns`: field names in display order. The web UI falls back to `title` when this is empty.
 - `labels`: per-field display headings for this view. Dotted field keys must be quoted in TOML. Labels do not change `columns` or any data key.
@@ -456,7 +469,7 @@ Each `[[views]]` entry is a saved view. Its fields are:
 - `color_rules`: ordered `{ filter, color }` rules; the first matching rule supplies the row's accent.
 - `metrics`: ordered `{ fn, field?, label?, target? }` calculations displayed above the table.
 
-Use a property in `group_by` when it is built in or declared. Groupable property types are `select`, `text`, `bool`, `date`, `datetime`, `url`, and `relation`; scalar system fields such as `kind` are also groupable. `number` and `multi_select` properties are not groupable. A relation contributes only its first target in stored link order, so a multi-target page never duplicates across groups. Resolved groups show the target's title and an open action; unresolved targets remain readable and absent relations form the empty group.
+In a table, group by `select`, `status`, `text`, `bool`, `date`, `datetime`, `url`, `relation`, or a scalar system field such as `kind`. A relation contributes only its first target in stored link order, so a multi-target page never duplicates across groups. Resolved groups show the target's title and an open action; unresolved targets remain readable and absent relations form the empty group.
 
 The aggregate functions are:
 
@@ -466,7 +479,7 @@ The aggregate functions are:
 | `count_filled`, `count_empty` | any built-in or declared property, or scalar system field | rows where the field is present / absent |
 | `percent_filled` | same | `100 × count_filled ÷ count`, one decimal |
 | `count_unique` | same | distinct present values (the first element of an array) |
-| `sum`, `avg`, `min`, `max` | `number`, `date`, `datetime`, `word_count`, or `journal_date` | the usual folds |
+| `sum`, `avg`, `min`, `max` | `number`, `rating`, `date`, `datetime`, `word_count`, or `journal_date` | the usual folds |
 | `median` | same | the middle value; the mean of the two middle values for numbers |
 | `range` | same | `max − min`; for dates, the number of days between them |
 
@@ -496,6 +509,23 @@ metrics = [
   { fn = "avg", field = "rating", label = "Average rating" },
 ]
 ```
+
+### Board views
+
+In **Configure → Views**, add a view and choose **Board** under **Layout**. Clepsydra keeps a compatible grouping or picks the first declared select or status property. If neither exists, **Create a select property and use it** adds one to the draft. Save the Base to publish the view and property together.
+
+```toml
+[[views]]
+name = "Reading board"
+layout = "board"
+group_by = "stage"
+columns = ["title", "author", "stars"]
+aggregates = [{ fn = "avg", field = "stars" }]
+```
+
+Each column represents a group value. Declared options keep their order even when empty. Cards display the view’s fields; column footers summarize the entire group, not just the loaded cards. Collapse a column to hide its cards without changing the view definition.
+
+Move a card between writable property columns to change that one page’s group value. A conflicting edit is not overwritten. Add a member inside a column to start its draft with the column’s value. Group by a scalar system field such as `kind` for a read-only grouping: dragging a card cannot refile a page. A Folio `base` fence naming a board view displays that board.
 
 ### Conditional row colours and metric cards
 
@@ -838,12 +868,12 @@ Base files are parsed independently so one broken file does not poison the regis
 - Invalid TOML prevents that base from being evaluated. `/bases` still reports a diagnostic and the file path so you can repair it manually and reload.
 - An invalid property declaration is dropped, while valid declarations and the rest of the base remain available with a diagnostic.
 - Presentation entries with a blank field, a present blank label, a blank view-label value, or a repeated canonical preview identity are errors at their addressed paths. Unavailable custom properties and unknown explicit `sys.` references remain warnings.
-- Other structural or type-invalid definitions produce addressed errors—for example, duplicate view names, an unsupported layout, a non-orderable comparison, or an aggregate without a compatible field. Property shadowing and undeclared-property references remain warnings.
+- Other structural or type-invalid definitions produce addressed errors—for example, duplicate view names, a board without a compatible grouping, a non-orderable comparison, or an aggregate without a compatible field. An unrecognized layout is not a broken Base: that view displays a newer-client notice and its siblings remain usable.
 - Some semantic errors are detected only when a view is evaluated. The saved table replaces its grid with the view error; the unsaved preview shows the error without discarding the draft.
 
 If a base does not appear, check that it is directly under `<vault>/bases/`, ends in `.base.toml`, contains `name`, and has valid TOML. If `/bases/<slug>` says the base has no views, add at least one `[[views]]` entry. If date or number comparisons behave unexpectedly, verify the page uses native TOML values rather than quoted strings and that the property has the corresponding declaration.
 
-V1 supports table layout only. Unsaved preview requests are capped at 100 rows; saved grouped views cap displayed rows in each group at 50 while retaining the true group total. These limits do not change the non-owning model: pages can match any number of bases, and removing a base never removes pages or page properties.
+Unsaved preview requests are capped at 100 rows; saved grouped views cap displayed rows in each group at 50 while retaining the true group total. These limits do not change the non-owning model: pages can match any number of bases, and removing a base never removes pages or page properties.
 
 ## Privacy
 

@@ -56,10 +56,47 @@ amount = 42
 }
 
 #[test]
+fn editing_mixed_status_options_and_rating_scale_round_trips_to_the_base_file() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir(root.path().join("bases")).unwrap();
+    fs::write(
+        root.path().join("bases/flow.base.toml"),
+        r#"name = "Flow"
+[properties]
+phase = {type = "status", options = ["Held", {value = "Filed", group = "todo"}]}
+stars = {type = "rating", max = 3}
+"#,
+    )
+    .unwrap();
+    let loaded = base_document::load(root.path(), "flow").unwrap();
+    let mut next = loaded.definition.file;
+    next.properties[0].1.options[1] =
+        serde_json::from_value(serde_json::json!({"value":"Filed","group":"complete"})).unwrap();
+    next.properties[1].1.max = Some(8);
+    base_document::update(root.path(), "flow", &loaded.revision, &next, &[]).unwrap();
+    let persisted = base_document::load(root.path(), "flow").unwrap();
+    assert!(persisted.diagnostics.is_empty());
+    let file = serde_json::to_value(persisted.definition.file).unwrap();
+    assert_eq!(
+        file["properties"]["phase"]["options"],
+        serde_json::json!(["Held", {"value":"Filed","group":"complete"}])
+    );
+    assert_eq!(file["properties"]["stars"]["max"], 8);
+}
+
+#[test]
 fn invalid_advisory_values_have_actionable_diagnostics() {
     for declaration in [
         "type = 'number'\ndefault = 'twelve'",
         "type = 'select'\noptions = ['a']\ndefault = 'b'",
+        "type = 'select'\noptions = [{value = 'Sent', group = 'complete'}]",
+        "type = 'status'\noptions = [{value = 'Sent', group = 'done'}]",
+        "type = 'status'\noptions = ['Sent', {value = 'Sent', group = 'complete'}]",
+        "type = 'rating'\nmax = 0",
+        "type = 'rating'\nmax = 11",
+        "type = 'rating'\ndefault = 6",
+        "type = 'rating'\nmax = 10\ndefault = 2.5",
+        "type = 'number'\nmax = 5",
         "type = 'date'\ndefault = '2026-02-30'",
         "type = 'bool'\ndefault = 'true'",
         "type = 'multi_select'\noptions = ['a']\ndefault = ['b']",

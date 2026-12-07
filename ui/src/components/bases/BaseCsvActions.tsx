@@ -21,6 +21,7 @@ import {
   isValidBaseSlug,
   slugifyBaseName,
 } from "#/components/bases/definition-model";
+import { orderedOptions } from "#/components/bases/property-options";
 import { SpreadsheetSource } from "#/components/bases/SpreadsheetSource";
 import { Button } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
@@ -571,7 +572,7 @@ function BaseCsvImportDialog({
                     <li key={property.key}>
                       {property.key}: {property.definition.type}
                       {property.definition.options?.length
-                        ? ` (${property.definition.options.join("; ")})`
+                        ? ` (${orderedOptions(property.definition).join("; ")})`
                         : ""}
                     </li>
                   ))}

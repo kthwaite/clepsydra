@@ -1,5 +1,7 @@
 import { Fragment, lazy, Suspense } from "react";
-import type { PagePreviewProjection } from "#/api/bases";
+import type { PageBaseProperty, PagePreviewProjection } from "#/api/bases";
+import { RatingDisplay } from "#/components/bases/cells/RatingCell";
+import { propertyKey } from "#/components/bases/property-schema";
 import {
   countWords,
   previewMarkdownSource,
@@ -73,6 +75,10 @@ export type PreviewBodyProps = {
   showTags?: boolean;
   /** Authoritative, backend-bounded Base projection for this page. */
   preview?: PagePreviewProjection;
+  properties?: readonly Pick<
+    PageBaseProperty,
+    "key" | "definition" | "blockers"
+  >[];
   /** Projection fetch state. Pending is intentionally rendered without a skeleton. */
   previewPending?: boolean;
   /** Passive projection failures do not replace the existing preview content. */
@@ -91,6 +97,7 @@ export function PreviewBody({
   page,
   backlinks,
   preview,
+  properties,
   previewError = false,
   showTags = true,
   showContent = true,
@@ -142,6 +149,16 @@ export function PreviewBody({
         <dl className="mt-3 grid min-w-0 grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-x-3 gap-y-1.5 rounded-xl bg-sink px-3 py-2.5 text-[12.5px] leading-snug">
           {preview.fields.map((field) => {
             const body = field.key === "body";
+            const definition =
+              field.present &&
+              !field.schema_conflict &&
+              typeof field.value === "number"
+                ? properties?.find(
+                    (property) =>
+                      property.key === propertyKey(field.key) &&
+                      !property.blockers.includes("reserved_key"),
+                  )?.definition
+                : undefined;
             const labelClass = body
               ? "col-span-2 min-w-0 break-words text-mute"
               : "min-w-0 break-words text-mute";
@@ -174,7 +191,17 @@ export function PreviewBody({
                   ) : null}
                 </dt>
                 <dd className={valueClass}>
-                  {field.present ? formatPreviewValue(field.value) : "—"}
+                  {definition?.type === "rating" &&
+                  typeof field.value === "number" ? (
+                    <RatingDisplay
+                      value={field.value}
+                      definition={definition}
+                    />
+                  ) : field.present ? (
+                    formatPreviewValue(field.value)
+                  ) : (
+                    "—"
+                  )}
                 </dd>
               </Fragment>
             );

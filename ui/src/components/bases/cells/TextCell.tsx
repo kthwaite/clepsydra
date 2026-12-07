@@ -2,12 +2,14 @@ import { useState } from "react";
 import {
   CELL_INPUT_CLASS,
   type CellEditorProps,
+  commitSelection,
   tabCommit,
   useInitialFocus,
 } from "./types";
 
 export function TextCell({
   value,
+  definition,
   onCommit,
   onCommitNext,
   onCommitPrevious,
@@ -19,7 +21,7 @@ export function TextCell({
   const [draft, setDraft] = useState(typeof value === "string" ? value : "");
   const inputRef = useInitialFocus<HTMLInputElement>();
   const commit = (submit: CellEditorProps["onCommit"] = onCommit) => {
-    submit(draft === "" ? null : draft);
+    commitSelection(submit, draft || null, definition.type);
   };
   return (
     <input
@@ -30,7 +32,7 @@ export function TextCell({
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => {
-        if (commitOnBlur) onCommit(draft === "" ? null : draft);
+        if (commitOnBlur) commit();
         else onCancel();
       }}
       onKeyDown={(e) => {

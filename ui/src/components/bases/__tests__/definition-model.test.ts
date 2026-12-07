@@ -306,23 +306,23 @@ describe("base definition model", () => {
     ]);
   });
 
-  it("preserves an unsupported wire layout until the user explicitly repairs it", () => {
+  it("preserves a newer client's layout when a draft is saved", () => {
     const detail = baseDetail({
       views: [
         {
-          name: "Board",
-          layout: "board",
+          name: "Map",
+          layout: "atlas",
           columns: ["title"],
         },
       ],
-    } as unknown as Partial<BaseFile>);
+    });
 
     const draft = fromWire(detail);
 
-    expect(draft.views[0].layout).toBe("board");
+    expect(draft.views[0].layout).toBe("atlas");
     expect(toWire(draft)).toEqual(
       expect.objectContaining({
-        views: [expect.objectContaining({ layout: "board" })],
+        views: [expect.objectContaining({ layout: "atlas" })],
       }),
     );
   });

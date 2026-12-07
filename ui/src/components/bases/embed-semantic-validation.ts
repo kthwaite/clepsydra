@@ -8,6 +8,7 @@ import type {
 import { asciiCaseFold } from "./local-validation";
 import {
   RELATIVE_DATE_OPERATORS,
+  STATUS_OPERATORS,
   VALUELESS_OPERATORS,
 } from "./operator-labels";
 import { effectiveProperties } from "./property-schema";
@@ -154,14 +155,20 @@ function resolveField(
 }
 
 function supportsContains(type: PropertyType): boolean {
-  return type !== "number" && type !== "bool";
+  return type !== "number" && type !== "rating" && type !== "bool";
 }
 
 function isOrdered(type: PropertyType): boolean {
-  return type === "number" || type === "date" || type === "datetime";
+  return (
+    type === "number" ||
+    type === "rating" ||
+    type === "date" ||
+    type === "datetime"
+  );
 }
 
 function supportsOperator(field: ResolvedField, op: FilterOp): boolean {
+  if (STATUS_OPERATORS.includes(op)) return field.type === "status";
   if (RELATIVE_DATE_OPERATORS.includes(op)) {
     return field.source === "system"
       ? RELATIVE_DATE_SYSTEM_FIELDS.has(field.name)
@@ -191,7 +198,7 @@ function scalarTypeError(
   type: PropertyType,
   value: unknown,
 ): string | undefined {
-  if (type === "number")
+  if (type === "number" || type === "rating")
     return typeof value === "number" ? undefined : "expected a number";
   if (type === "bool")
     return typeof value === "boolean" ? undefined : "expected a boolean";

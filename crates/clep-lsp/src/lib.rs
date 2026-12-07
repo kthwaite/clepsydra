@@ -1508,13 +1508,13 @@ impl LspBackend {
             if let Some(def) = base.property(key)
                 && matches!(
                     def.property_type,
-                    PropertyType::Select | PropertyType::MultiSelect
+                    PropertyType::Select | PropertyType::MultiSelect | PropertyType::Status
                 )
             {
                 if def.options.is_empty() {
                     open_vocabulary = true;
                 } else {
-                    options.extend(def.options.iter().cloned());
+                    options.extend(def.options.iter().map(|option| option.value().to_owned()));
                 }
             }
         }
@@ -2718,6 +2718,23 @@ mod tests {
         let items = complete_at(&backend, &uri, 3, 10).await.expect("items");
         let labels: Vec<&str> = items.iter().map(|i| i.label.as_str()).collect();
         assert_eq!(labels, vec!["abandoned", "finished", "queued", "reading"]);
+    }
+
+    #[tokio::test]
+    async fn status_completion_inserts_option_values_not_lifecycle_groups() {
+        let base = "name='Flow'\n[properties]\nphase={type='status',options=['Parked',{value='Sent',group='complete'}]}\n";
+        let text = "+++\nid = \"0190f8a0-0000-7000-8000-000000000075\"\nphase = \"\n+++\n";
+        let (backend, _tmp) = make_backend(&[("bases/flow.base.toml", base), ("note.md", text)]);
+        let uri = uri_for(&backend, "note.md");
+        open_doc(&backend, &uri, text).await;
+        let items = complete_at(&backend, &uri, 2, 9).await.unwrap();
+        assert_eq!(
+            items
+                .iter()
+                .map(|item| item.label.as_str())
+                .collect::<Vec<_>>(),
+            ["Parked", "Sent"]
+        );
     }
 
     #[tokio::test]

@@ -327,7 +327,7 @@ export function CellContextTrigger({
   const summon = (origin: HTMLElement, point: ContextMenuPoint): boolean => {
     const trigger =
       origin
-        .closest("tr")
+        .closest("tr, [data-board-card]")
         ?.querySelector<HTMLElement>(`[${ROW_MENU_ATTRIBUTE}]`) ?? null;
     // The button's own events are React Aria's to handle, not ours to forward.
     // A portaled descendant (an open cell editor's listbox) has no row to look

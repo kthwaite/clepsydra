@@ -1499,31 +1499,63 @@ describe("BaseDefinitionWorkspace", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
-  it("blocks an unsupported layout until the exact control repairs it", async () => {
-    const unsupported = {
+  it("creates a board grouping without overwriting a property with the same name", async () => {
+    baseState.data = {
+      ...detail,
+      properties: [{ key: "stage", definition: { type: "text" } }],
+    };
+    persistSavedDefinition();
+    renderWorkspace();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Views" }));
+    await chooseSelectOption(user, "Layout", "Board");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    await user.click(
+      screen.getByRole("button", {
+        name: "Create a select property and use it",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          definition: expect.objectContaining({
+            properties: [
+              { key: "stage", definition: { type: "text" } },
+              {
+                key: "stage_2",
+                definition: {
+                  type: "select",
+                  options: ["To do", "In progress", "Done"],
+                },
+              },
+            ],
+            views: [
+              expect.objectContaining({ layout: "board", group_by: "stage_2" }),
+            ],
+          }),
+        }),
+      }),
+    );
+  });
+
+  it("preserves a newer layout when editing the rest of the Base", async () => {
+    const unsupported: BaseDetailResponse = {
       ...detail,
       views: [
         {
-          name: "Board",
-          layout: "board",
+          name: "Map",
+          layout: "atlas",
           sort: [],
           aggregates: [],
           columns: ["title"],
         },
       ],
-    } as unknown as BaseDetailResponse;
+    };
     baseState.data = unsupported;
     updateMock.mockResolvedValue({
       ...unsupported,
-      views: [
-        {
-          name: "Board",
-          layout: "table",
-          sort: [],
-          aggregates: [],
-          columns: ["title"],
-        },
-      ],
+      name: "Renamed only",
       revision: "revision-2",
     });
     renderWorkspace();
@@ -1531,25 +1563,8 @@ describe("BaseDefinitionWorkspace", () => {
     await user.click(screen.getByRole("button", { name: "Views" }));
     await waitFor(() => expect(previewMock).toHaveBeenCalled());
 
-    const layout = screen.getByRole("button", {
-      name: selectTriggerName("Layout"),
-    });
-    expect(layout.closest(".group")).toHaveAttribute("data-invalid", "true");
-    expect(layout).toHaveAttribute("aria-describedby", "view-layout-error-0");
-    const diagnostic = screen.getByRole("button", {
-      name: /unsupported layout “board”/i,
-    });
-    expect(diagnostic).toHaveAttribute(
-      "data-diagnostic-path",
-      "views[0].layout",
-    );
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(updateMock).not.toHaveBeenCalled();
-
-    await user.click(diagnostic);
-    expect(layout).toHaveFocus();
-    await chooseSelectOption(user, "Layout", "Table");
+    expect(screen.getByText(/newer client required.*atlas/i)).toBeVisible();
+    expect(screen.queryByLabelText("Layout")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(updateMock).toHaveBeenCalledWith({
       params: { path: { slug: "reading-log" } },
@@ -1559,12 +1574,12 @@ describe("BaseDefinitionWorkspace", () => {
           name: "Renamed only",
           views: [
             expect.objectContaining({
-              name: "Board",
-              layout: "table",
+              name: "Map",
+              layout: "atlas",
             }),
           ],
         }),
-        view_origins: [{ kind: "existing", name: "Board" }],
+        view_origins: [{ kind: "existing", name: "Map" }],
       },
     });
   });

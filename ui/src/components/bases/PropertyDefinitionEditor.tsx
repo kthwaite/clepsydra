@@ -10,6 +10,13 @@ import type { DraftProperty } from "./definition-model";
 import { moveItem } from "./definition-model";
 import { EditableCell } from "./EditableCell";
 import { MoveButtons, ReorderHandle, useReorderable } from "./ordered-list";
+import {
+  appendOption,
+  optionValue,
+  orderedOptions,
+  STATUS_GROUP_LABELS,
+} from "./property-options";
+import { DEFAULT_RATING_MAX, RATING_LIMIT } from "./rating";
 
 export const PROPERTY_TYPES: readonly PropertyType[] = [
   "text",
@@ -19,11 +26,13 @@ export const PROPERTY_TYPES: readonly PropertyType[] = [
   "datetime",
   "select",
   "multi_select",
+  "status",
+  "rating",
   "url",
   "relation",
 ];
 
-const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
+export const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
   text: "Text",
   number: "Number",
   bool: "Boolean",
@@ -31,6 +40,8 @@ const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
   datetime: "Date and time",
   select: "Select",
   multi_select: "Multi-select",
+  status: "Status",
+  rating: "Rating",
   url: "URL",
   relation: "Relation",
 };
@@ -94,17 +105,23 @@ function OptionEditor({
   const [editingValue, setEditingValue] = useState("");
   const [optionError, setOptionError] = useState<string>();
 
-  function commitOptions(next: string[]) {
+  function commitOptions(next: typeof options) {
     onChange({
       ...property,
       definition: { ...property.definition, options: next },
     });
   }
 
+  function replaceOption(index: number, option: (typeof options)[number]) {
+    commitOptions(
+      options.map((entry, position) => (position === index ? option : entry)),
+    );
+  }
+
   function validateOption(value: string, previous?: string) {
     const key = value.trim();
     if (!key) return "Option name is required.";
-    if (options.some((option) => option === key && option !== previous))
+    if (key !== previous && options.some((entry) => optionValue(entry) === key))
       return "That option already exists.";
     return undefined;
   }
@@ -113,7 +130,10 @@ function OptionEditor({
     const error = validateOption(newOption);
     setOptionError(error);
     if (error) return;
-    commitOptions([...options, newOption.trim()]);
+    onChange({
+      ...property,
+      definition: appendOption(property.definition, newOption.trim()),
+    });
     setNewOption("");
   }
 
@@ -130,100 +150,141 @@ function OptionEditor({
           className="mt-1.5 flex flex-col gap-1"
           aria-label={`Options for ${property.key}`}
         >
-          {options.map((option, optionIndex) => (
-            <li
-              key={option}
-              className="flex min-h-9 shrink-0 flex-wrap items-center gap-1 rounded-[10px] bg-ground py-0.5 pr-1.5 pl-3"
-            >
-              {editingOption === option ? (
-                <>
-                  <label
-                    className="sr-only"
-                    htmlFor={`${property.id}-option-${optionIndex}`}
-                  >
-                    Option name for {option}
-                  </label>
-                  <input
-                    id={`${property.id}-option-${optionIndex}`}
-                    value={editingValue}
-                    onChange={(event) => setEditingValue(event.target.value)}
-                    className={cn(INPUT, "h-8 min-w-0 flex-1 bg-raise")}
-                  />
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    aria-label={`Save option ${option}`}
-                    onPress={() => {
-                      const error = validateOption(editingValue, option);
-                      setOptionError(error);
-                      if (error) return;
-                      commitOptions(
-                        options.map((value) =>
-                          value === option ? editingValue.trim() : value,
-                        ),
-                      );
-                      setEditingOption(undefined);
-                    }}
-                  >
-                    Save
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onPress={() => setEditingOption(undefined)}
-                  >
-                    Cancel
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <span className="min-w-0 flex-1 break-words text-[14px] text-ink">
-                    {option}
-                  </span>
-                  <IconButton
-                    aria-label={`Move ${option} up`}
-                    isDisabled={optionIndex === 0}
-                    onPress={() =>
-                      commitOptions(
-                        moveItem(options, optionIndex, optionIndex - 1),
-                      )
-                    }
-                  >
-                    <ArrowUp />
-                  </IconButton>
-                  <IconButton
-                    aria-label={`Move ${option} down`}
-                    isDisabled={optionIndex === options.length - 1}
-                    onPress={() =>
-                      commitOptions(
-                        moveItem(options, optionIndex, optionIndex + 1),
-                      )
-                    }
-                  >
-                    <ArrowDown />
-                  </IconButton>
-                  <IconButton
-                    aria-label={`Rename ${option}`}
-                    onPress={() => {
-                      setEditingOption(option);
-                      setEditingValue(option);
-                      setOptionError(undefined);
-                    }}
-                  >
-                    <Pencil />
-                  </IconButton>
-                  <IconButton
-                    aria-label={`Remove ${option}`}
-                    onPress={() =>
-                      commitOptions(options.filter((value) => value !== option))
-                    }
-                  >
-                    <X />
-                  </IconButton>
-                </>
-              )}
-            </li>
-          ))}
+          {options.map((entry, optionIndex) => {
+            const option = optionValue(entry);
+            return (
+              <li
+                key={option}
+                className="flex min-h-9 shrink-0 flex-wrap items-center gap-1 rounded-[10px] bg-ground py-0.5 pr-1.5 pl-3"
+              >
+                {editingOption === option ? (
+                  <>
+                    <label
+                      className="sr-only"
+                      htmlFor={`${property.id}-option-${optionIndex}`}
+                    >
+                      Option name for {option}
+                    </label>
+                    <input
+                      id={`${property.id}-option-${optionIndex}`}
+                      value={editingValue}
+                      onChange={(event) => setEditingValue(event.target.value)}
+                      className={cn(INPUT, "h-8 min-w-0 flex-1 bg-raise")}
+                    />
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      aria-label={`Save option ${option}`}
+                      onPress={() => {
+                        const error = validateOption(editingValue, option);
+                        setOptionError(error);
+                        if (error) return;
+                        const value = editingValue.trim();
+                        replaceOption(
+                          optionIndex,
+                          typeof entry === "string"
+                            ? value
+                            : { ...entry, value },
+                        );
+                        setEditingOption(undefined);
+                      }}
+                    >
+                      Save
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onPress={() => setEditingOption(undefined)}
+                    >
+                      Cancel
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <span className="min-w-0 flex-1 break-words text-[14px] text-ink">
+                      {option}
+                    </span>
+                    {property.definition.type === "status" && (
+                      <select
+                        aria-label={`Lifecycle group for ${option}`}
+                        className={cn(
+                          "rounded-full bg-sink px-2 py-1 text-sm",
+                          FOCUS_RING_NATIVE,
+                        )}
+                        value={typeof entry === "string" ? "" : entry.group}
+                        onChange={(event) => {
+                          const group = event.target.value;
+                          if (
+                            group === "todo" ||
+                            group === "in_progress" ||
+                            group === "complete"
+                          ) {
+                            replaceOption(optionIndex, {
+                              value: option,
+                              group,
+                            });
+                          } else {
+                            replaceOption(optionIndex, option);
+                          }
+                        }}
+                      >
+                        <option value="">Ungrouped</option>
+                        {Object.entries(STATUS_GROUP_LABELS).map(
+                          ([key, label]) => (
+                            <option key={key} value={key}>
+                              {label}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    )}
+                    <IconButton
+                      aria-label={`Move ${option} up`}
+                      isDisabled={optionIndex === 0}
+                      onPress={() =>
+                        commitOptions(
+                          moveItem(options, optionIndex, optionIndex - 1),
+                        )
+                      }
+                    >
+                      <ArrowUp />
+                    </IconButton>
+                    <IconButton
+                      aria-label={`Move ${option} down`}
+                      isDisabled={optionIndex === options.length - 1}
+                      onPress={() =>
+                        commitOptions(
+                          moveItem(options, optionIndex, optionIndex + 1),
+                        )
+                      }
+                    >
+                      <ArrowDown />
+                    </IconButton>
+                    <IconButton
+                      aria-label={`Rename ${option}`}
+                      onPress={() => {
+                        setEditingOption(option);
+                        setEditingValue(option);
+                        setOptionError(undefined);
+                      }}
+                    >
+                      <Pencil />
+                    </IconButton>
+                    <IconButton
+                      aria-label={`Remove ${option}`}
+                      onPress={() =>
+                        commitOptions(
+                          options.filter((_, index) => index !== optionIndex),
+                        )
+                      }
+                    >
+                      <X />
+                    </IconButton>
+                  </>
+                )}
+              </li>
+            );
+          })}
         </ol>
       )}
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -260,7 +321,13 @@ function OptionEditor({
 
 function propertySummary(definition: PropertyDefinition) {
   const label = PROPERTY_TYPE_LABELS[definition.type];
-  if (definition.type === "select" || definition.type === "multi_select") {
+  if (definition.type === "rating")
+    return `${label} · ${definition.max ?? DEFAULT_RATING_MAX} stars`;
+  if (
+    definition.type === "select" ||
+    definition.type === "multi_select" ||
+    definition.type === "status"
+  ) {
     const optionCount = definition.options?.length ?? 0;
     return `${label} · ${
       optionCount === 0
@@ -497,9 +564,33 @@ export function PropertyDefinitionEditor({
                         </p>
                       </div>
                     )}
+                    {property.definition.type === "rating" && (
+                      <label className="text-sm text-mute">
+                        Maximum stars for {property.key}
+                        <input
+                          type="number"
+                          min={1}
+                          max={RATING_LIMIT}
+                          step={1}
+                          className={INPUT}
+                          placeholder={String(DEFAULT_RATING_MAX)}
+                          value={property.definition.max ?? ""}
+                          onChange={(event) =>
+                            updateDefinition({
+                              ...property.definition,
+                              max:
+                                event.target.value === ""
+                                  ? undefined
+                                  : Number(event.target.value),
+                            })
+                          }
+                        />
+                      </label>
+                    )}
                   </div>
 
                   {(property.definition.type === "select" ||
+                    property.definition.type === "status" ||
                     property.definition.type === "multi_select") && (
                     <OptionEditor property={property} onChange={onChange} />
                   )}
@@ -665,7 +756,41 @@ export function PropertyDefinitionEditor({
                         </Button>
                       </div>
                     )}
+                    {property.definition.type !== "rating" &&
+                      property.definition.max != null && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onPress={() =>
+                            updateDefinition({
+                              ...property.definition,
+                              max: undefined,
+                            })
+                          }
+                        >
+                          Clear rating maximum
+                        </Button>
+                      )}
+                    {(property.definition.type === "select" ||
+                      property.definition.type === "multi_select") &&
+                      property.definition.options?.some(
+                        (option) => typeof option !== "string",
+                      ) && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onPress={() =>
+                            updateDefinition({
+                              ...property.definition,
+                              options: orderedOptions(property.definition),
+                            })
+                          }
+                        >
+                          Remove lifecycle groups
+                        </Button>
+                      )}
                     {property.definition.type !== "select" &&
+                      property.definition.type !== "status" &&
                       property.definition.type !== "multi_select" &&
                       property.definition.options != null && (
                         <Button

@@ -4,6 +4,7 @@ import { DateCell } from "./DateCell";
 import { DateTimeCell } from "./DateTimeCell";
 import { MultiSelectCell } from "./MultiSelectCell";
 import { NumberCell } from "./NumberCell";
+import { RatingCell } from "./RatingCell";
 import { RelationCell } from "./RelationCell";
 import { SelectCell } from "./SelectCell";
 import { TextCell } from "./TextCell";
@@ -18,10 +19,12 @@ export const CELL_EDITORS: Record<PropertyType, CellEditorComponent> = {
   text: TextCell,
   url: TextCell,
   number: NumberCell,
+  rating: RatingCell,
   bool: BoolCell,
   date: DateCell,
   datetime: DateTimeCell,
   select: SelectCell,
+  status: SelectCell,
   multi_select: MultiSelectCell,
   relation: RelationCell,
 };

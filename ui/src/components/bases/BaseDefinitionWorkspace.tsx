@@ -639,8 +639,14 @@ export function BaseDefinitionWorkspace({
                 views={draft.views}
                 properties={draft.properties}
                 diagnostics={visibleDiagnostics}
-                onChange={(views) =>
-                  changeDraft((current) => ({ ...current, views }))
+                onChange={(views, addedProperty) =>
+                  changeDraft((current) => ({
+                    ...current,
+                    views,
+                    properties: addedProperty
+                      ? [...current.properties, addedProperty]
+                      : current.properties,
+                  }))
                 }
                 registerFocus={registerFocusTarget}
                 selectedViewId={activeViewId}

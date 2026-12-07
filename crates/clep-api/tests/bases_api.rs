@@ -1015,6 +1015,72 @@ async fn member_rejection_diagnostics_emit_resolved_request_keys() {
 }
 
 #[tokio::test]
+async fn status_group_membership_and_numeric_ratings_agree_on_writes_and_reads() {
+    let fixture = ApiFixture::builder().pre_index_seed(|root| {
+        seed(root);
+        fs::write(root.join("bases/reading.base.toml"), r#"name = "Finished"
+filter = {field = "status", op = "is_complete"}
+[properties]
+status = {type = "status", options = ["queued", {value="reading", group="in_progress"}, {value="finished", group="complete"}, {value="skipped", group="complete"}]}
+rating = {type = "rating", max = 10}
+[[views]]
+name = "All"
+sort = [{field = "rating", dir = "asc"}]
+columns = ["status", "rating"]
+"#).unwrap();
+    }).build();
+    let revision = current_base_revision(&fixture, "reading").await;
+    for (status, rating, expected) in [
+        ("finished", 10, StatusCode::CREATED),
+        ("skipped", 2, StatusCode::CREATED),
+        ("queued", 5, StatusCode::UNPROCESSABLE_ENTITY),
+        ("reading", 1, StatusCode::UNPROCESSABLE_ENTITY),
+    ] {
+        fixture
+            .server
+            .post("/api/vault/bases/reading/members")
+            .json(&serde_json::json!({
+                "base_revision":revision, "view":"All", "title":status,
+                "fields": {"status":status, "rating":rating}
+            }))
+            .await
+            .assert_status(expected);
+    }
+    let result = fixture
+        .server
+        .get("/api/vault/bases/reading/views/all")
+        .await;
+    result.assert_status_ok();
+    let result: serde_json::Value = result.json();
+    let rows = result["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(
+        rows[0]["columns"],
+        serde_json::json!({"status":"skipped", "rating":2})
+    );
+    assert_eq!(
+        rows[1]["columns"],
+        serde_json::json!({"status":"finished", "rating":10})
+    );
+    let evaluated = fixture
+        .server
+        .post("/api/vault/bases/reading/views/all/evaluate")
+        .json(&serde_json::json!({"filter":{"field":"rating","op":"gt","value":2.5}}))
+        .await;
+    evaluated.assert_status_ok();
+    let evaluated: serde_json::Value = evaluated.json();
+    assert_eq!(evaluated["output"]["total"], 1);
+    assert_eq!(
+        evaluated["output"]["rows"][0]["columns"]["status"],
+        "finished"
+    );
+    assert_eq!(
+        evaluated["member_creation"]["fields"][0]["implied"],
+        serde_json::json!({"kind":"choice","values":["finished","skipped"]})
+    );
+}
+
+#[tokio::test]
 async fn view_evaluation_honors_view_filter_and_sort() {
     let (server, _tmp) = ApiFixture::builder()
         .pre_index_seed(seed)

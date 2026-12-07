@@ -31,6 +31,8 @@ const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
   datetime: "Date and time",
   select: "Select",
   multi_select: "Multi-select",
+  status: "Status",
+  rating: "Rating",
   url: "URL",
   relation: "Relation",
 };
@@ -406,6 +408,8 @@ describe("PropertiesEditor", () => {
     "datetime",
     "select",
     "multi_select",
+    "rating",
+    "status",
     "url",
     "relation",
   ] as const)("authors a %s property", async (type) => {
@@ -668,6 +672,52 @@ describe("PropertiesEditor", () => {
       "id-beta",
       "id-alpha",
     ]);
+  });
+
+  it("changes an ungrouped status option to a lifecycle group without renaming it", async () => {
+    const user = userEvent.setup();
+    const { onChange } = renderProperties({
+      properties: [
+        {
+          ...property("phase", "status"),
+          definition: {
+            type: "status",
+            options: ["Draft", { value: "Filed", group: "complete" }],
+          },
+        },
+      ],
+    });
+    await editProperty("phase");
+    await user.selectOptions(
+      screen.getByLabelText("Lifecycle group for Draft"),
+      "in_progress",
+    );
+    expect(latest(onChange)[0].definition.options).toEqual([
+      { value: "Draft", group: "in_progress" },
+      { value: "Filed", group: "complete" },
+    ]);
+  });
+
+  it("authors a custom maximum without changing existing rating defaults", async () => {
+    const user = userEvent.setup();
+    const { onChange } = renderProperties({
+      properties: [
+        {
+          ...property("score", "rating"),
+          definition: { type: "rating", default: 3 },
+        },
+      ],
+    });
+    await editProperty("score");
+    await user.type(
+      screen.getByRole("spinbutton", { name: "Maximum stars for score" }),
+      "8",
+    );
+    expect(latest(onChange)[0].definition).toEqual({
+      type: "rating",
+      max: 8,
+      default: 3,
+    });
   });
 
   it.each(["select", "multi_select"] as const)(

@@ -1,6 +1,7 @@
 import type { FilterOp, PropertyDefinition, PropertyType } from "#/api/bases";
 import type { CellValue } from "./cells/types";
-import { OPERATOR_LABELS } from "./operator-labels";
+import { OPERATOR_LABELS, STATUS_OPERATORS } from "./operator-labels";
+import { optionValue } from "./property-options";
 import type { QuickFilter } from "./view-overrides";
 import { wikilinkTarget } from "./wikilink-target";
 
@@ -82,6 +83,8 @@ export function quickFiltersForCell(
     case "bool":
       return typeof value === "boolean" ? [checked(field, label, value)] : [];
     case "select":
+    case "rating":
+    case "status":
     case "number":
     case "system-scalar":
       return Array.isArray(value) || typeof value === "object"
@@ -158,11 +161,17 @@ export function headerFilterPresets(
     for (const preset of DATE_PRESETS)
       presets.push(datePresetFilter(field, label, preset.op));
   }
-  if (type === "select" || type === "multi_select") {
+  if (type === "status") {
+    for (const op of STATUS_OPERATORS) {
+      presets.push({ field, op, label: `${label} ${OPERATOR_LABELS[op]}` });
+    }
+  }
+  if (type === "select" || type === "status" || type === "multi_select") {
     const options = (definition?.options ?? []).slice(0, HEADER_OPTION_CAP);
-    for (const option of options) {
+    for (const entry of options) {
+      const option = optionValue(entry);
       presets.push(
-        type === "select"
+        type !== "multi_select"
           ? { field, op: "eq", value: option, label: `${label} is ${option}` }
           : membership(field, label, "contains", option),
       );

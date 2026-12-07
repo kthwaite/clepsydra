@@ -3,6 +3,7 @@ import type { PropertyDefinition, PropertyType, QueryRow } from "#/api/bases";
 import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 import { NumberDisplay } from "./cells/NumberDisplay";
+import { RatingDisplay } from "./cells/RatingCell";
 import { type CellValue, formatCellValue } from "./cells/types";
 import { EditableCell } from "./EditableCell";
 
@@ -114,6 +115,8 @@ export function BaseTableCell({
     <span className="block truncate px-1 py-0.5 text-mute tabular-nums">
       {property?.type === "number" && typeof value === "number" ? (
         <NumberDisplay value={value} definition={property} />
+      ) : property?.type === "rating" ? (
+        <RatingDisplay value={value} definition={property} />
       ) : (
         formatCellValue(value)
       )}

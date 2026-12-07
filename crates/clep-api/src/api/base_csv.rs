@@ -235,7 +235,7 @@ fn infer_definition(values: &[&str]) -> PropertyDefinition {
             .flat_map(|value| value.split(';'))
             .map(str::trim)
             .filter(|value| !value.is_empty() && seen.insert((*value).to_owned()))
-            .map(str::to_owned)
+            .map(Into::into)
             .collect()
     } else {
         Vec::new()
@@ -243,6 +243,7 @@ fn infer_definition(values: &[&str]) -> PropertyDefinition {
     PropertyDefinition {
         property_type,
         options,
+        max: None,
         many: None,
         description: None,
         default: None,
@@ -282,7 +283,7 @@ fn typed_cell(raw: &str, field: &str, base: &BaseDefinition) -> Result<Value, St
             checkbox(raw.trim())
                 .ok_or_else(|| format!("{bare} must be a boolean (true/false or yes/no)"))?,
         ),
-        PropertyType::Number => {
+        PropertyType::Number | PropertyType::Rating => {
             let raw = raw.trim();
             let number = if let Ok(integer) = raw.parse::<i64>() {
                 serde_json::Number::from(integer)
@@ -327,7 +328,7 @@ fn new_import_base(name: String, slug: String, tag: String) -> BaseDefinition {
             templates: Vec::new(),
             views: vec![ViewDefinition {
                 name: IMPORT_VIEW.into(),
-                layout: "table".into(),
+                layout: Default::default(),
                 labels: Default::default(),
                 filter: None,
                 sort: Vec::new(),

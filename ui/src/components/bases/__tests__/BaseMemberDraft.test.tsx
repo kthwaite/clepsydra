@@ -207,40 +207,55 @@ describe("BaseMemberDraft", () => {
     ).toBeVisible();
   });
 
-  it("offers only the values a choice allows", async () => {
-    const user = userEvent.setup();
-    render(
-      draftElement({
-        fields: [
-          {
-            key: "status",
-            kind: "property",
-            definition: {
-              type: "select",
-              options: ["queued", "reading", "finished"],
+  it.each([
+    {
+      type: "select" as const,
+      options: ["queued", "reading", "finished"],
+      choices: ["—", "queued", "reading"],
+    },
+    {
+      type: "status" as const,
+      options: [
+        "queued",
+        { value: "reading", group: "in_progress" as const },
+        { value: "finished", group: "complete" as const },
+      ],
+      choices: ["—", "queued", "reading · In progress"],
+    },
+  ])(
+    "offers only the $type options a membership choice allows",
+    async ({ type, options, choices }) => {
+      const user = userEvent.setup();
+      render(
+        draftElement({
+          fields: [
+            {
+              key: "status",
+              kind: "property",
+              definition: { type, options },
+              membership: true,
+              viewOnly: false,
+              embedOnly: false,
+              implied: { kind: "choice", values: ["queued", "reading"] },
             },
-            membership: true,
-            viewOnly: false,
-            embedOnly: false,
-            implied: { kind: "choice", values: ["queued", "reading"] },
-          },
-        ],
-      }),
-    );
+          ],
+        }),
+      );
 
-    await user.click(
-      screen.getByRole("button", { name: "Edit New member — Status" }),
-    );
-    await user.click(
-      screen.getByRole("button", { name: /—.*New member — Status/ }),
-    );
-    expect(
-      (await screen.findAllByRole("option")).map(
-        (option) => option.textContent,
-      ),
-      // The leading em dash is the select's own clear option.
-    ).toEqual(["—", "queued", "reading"]);
-  });
+      await user.click(
+        screen.getByRole("button", { name: "Edit New member — Status" }),
+      );
+      await user.click(
+        screen.getByRole("button", { name: /—.*New member — Status/ }),
+      );
+      expect(
+        (await screen.findAllByRole("option")).map(
+          (option) => option.textContent,
+        ),
+        // The leading em dash is the select's own clear option.
+      ).toEqual(choices);
+    },
+  );
 
   it("proposes a title from the Base's template until the author writes one", async () => {
     const user = userEvent.setup();

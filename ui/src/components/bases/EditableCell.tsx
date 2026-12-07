@@ -3,8 +3,13 @@ import type { PropertyDefinition, PropertyType } from "#/api/bases";
 import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 import { formatNumber, NumberDisplay } from "./cells/NumberDisplay";
+import { RatingDisplay } from "./cells/RatingCell";
 import { CELL_EDITORS } from "./cells/registry";
-import { type CellValue, formatCellValue } from "./cells/types";
+import {
+  type CellValue,
+  commitSelection,
+  formatCellValue,
+} from "./cells/types";
 
 interface EditableCellCommonProps {
   value: CellValue;
@@ -158,13 +163,26 @@ export function EditableCell({
         "hover:bg-raise",
         FOCUS_RING_NATIVE,
       )}
-      onClick={() => {
+      onClick={(event) => {
         if (controlled) onEdit?.();
-        else setLocalEditing(true);
+        // A pointer can select the exact star in one click. Activating the
+        // display button with a keyboard instead opens the focused star editor.
+        const star =
+          definition.type === "rating" && event.target instanceof HTMLElement
+            ? event.target.dataset.ratingStar
+            : undefined;
+        if (star !== undefined) {
+          const score = Number(star);
+          commitSelection(onCommit, score === value ? null : score, "rating");
+        } else if (!controlled) {
+          setLocalEditing(true);
+        }
       }}
     >
       {definition.type === "number" && typeof value === "number" ? (
         <NumberDisplay value={value} definition={definition} />
+      ) : definition.type === "rating" ? (
+        <RatingDisplay value={value} definition={definition} editable />
       ) : text === "" ? (
         "—"
       ) : (

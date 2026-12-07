@@ -323,6 +323,8 @@ impl Modify for SchemaOverrides {
             crate::api::base_render::ApplyResponse,
             crate::vault::base::PropertyType,
             crate::vault::base::PropertyDefinition,
+            crate::vault::base::PropertyOption,
+            crate::vault::base::StatusGroup,
             crate::vault::base::Filter,
             crate::vault::base::Op,
             crate::vault::base::SortKey,

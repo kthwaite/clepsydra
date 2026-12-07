@@ -16,13 +16,16 @@ import { DisplayLabelsEditor } from "./DisplayLabelsEditor";
 import {
   type AggregateFunction,
   aggregateFunctions,
+  boardPropertyFields,
   canGroup,
   type DraftProperty,
   type DraftView,
   GROUPABLE_SYSTEM_FIELDS,
+  knownViewLayout,
   moveItem,
 } from "./definition-model";
 import { diagnosticRows } from "./diagnostic-rows";
+import { presentationFieldIdentity } from "./local-validation";
 import { OrderedSortEditor } from "./OrderedSortEditor";
 import {
   MoveButtons,
@@ -114,7 +117,7 @@ interface ViewDefinitionEditorProps {
   viewIndex: number;
   properties: DraftProperty[];
   diagnostics: BaseDiagnostic[];
-  onChange(view: DraftView): void;
+  onChange(view: DraftView, addedProperty?: DraftProperty): void;
   registerFocus: RegisterFocusTarget;
   /** The host owns the live region: views, columns and sorts share one. */
   onAnnounceMove(message: string): void;
@@ -238,14 +241,28 @@ export function ViewDefinitionEditor({
     { key: "body", type: undefined },
   ];
   const viewPath = `views[${viewIndex}]`;
-  const unsupportedLayout = (view.layout as string) !== "table";
-  const groupFields = fields.filter(
-    ({ key, type }) =>
-      type !== "system-multi" &&
-      (SYSTEM_PROPERTY_FIELDS.some((field) => field === key)
-        ? Boolean(GROUPABLE_SYSTEM_FIELDS[key])
-        : type !== "word_count" && canGroup(type)),
-  );
+  const isBoard = view.layout === "board";
+  const boardProperties = boardPropertyFields(properties);
+  const boardFields = [
+    ...boardProperties,
+    ...Object.keys(GROUPABLE_SYSTEM_FIELDS),
+  ];
+  const groupIdentity =
+    view.group_by && presentationFieldIdentity(view.group_by);
+  const currentBoardField =
+    groupIdentity &&
+    boardFields.find(
+      (field) => presentationFieldIdentity(field) === groupIdentity,
+    );
+  const groupFields = isBoard
+    ? boardFields.map((key) => ({ key }))
+    : fields.filter(
+        ({ key, type }) =>
+          type !== "system-multi" &&
+          (SYSTEM_PROPERTY_FIELDS.some((field) => field === key)
+            ? Boolean(GROUPABLE_SYSTEM_FIELDS[key])
+            : type !== "word_count" && canGroup(type)),
+      );
   const unselectedColumns = columnFields.filter(
     ({ key }) => !view.columns.includes(key),
   );
@@ -374,6 +391,33 @@ export function ViewDefinitionEditor({
     });
   }
 
+  if (!knownViewLayout(view.layout)) {
+    return (
+      <p className="rounded-xl bg-sink px-4 py-3 text-ink">
+        Newer client required for the “{view.layout}” layout. Other views can
+        still be edited.
+      </p>
+    );
+  }
+
+  function createBoardProperty() {
+    let key = "stage";
+    let suffix = 2;
+    while (properties.some((property) => property.key === key))
+      key = `stage_${suffix++}`;
+    onChange(
+      { ...view, group_by: key },
+      {
+        id: crypto.randomUUID(),
+        key,
+        definition: {
+          type: "select",
+          options: ["To do", "In progress", "Done"],
+        },
+      },
+    );
+  }
+
   return (
     <div className="@container flex min-w-0 flex-col gap-[26px]">
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12.5rem]">
@@ -416,8 +460,16 @@ export function ViewDefinitionEditor({
             }
             value={view.layout}
             onChange={(key) => {
-              if (key == null) return;
-              onChange({ ...view, layout: String(key) });
+              if (key !== "table" && key !== "board") return;
+              onChange(
+                key === "board"
+                  ? {
+                      ...view,
+                      layout: key,
+                      group_by: currentBoardField || boardProperties[0],
+                    }
+                  : { ...view, layout: key },
+              );
             }}
             isInvalid={layoutInvalid}
             aria-describedby={
@@ -426,10 +478,8 @@ export function ViewDefinitionEditor({
                 : undefined
             }
           >
-            {unsupportedLayout ? (
-              <SelectItem id={view.layout as string}>{view.layout}</SelectItem>
-            ) : null}
             <SelectItem id="table">Table</SelectItem>
+            <SelectItem id="board">Board</SelectItem>
           </Select>
           {layoutDiagnostics.length > 0 ? (
             <span
@@ -443,14 +493,16 @@ export function ViewDefinitionEditor({
           ) : null}
         </div>
       </div>
-      {unsupportedLayout && layoutDiagnostics.length === 0 ? (
-        <p
-          role="alert"
-          className="rounded-xl bg-hot/5 px-4 py-2.5 text-[13px] text-hot"
-        >
-          Unsupported layout “{view.layout}”. The guided editor supports only
-          table layouts. Choose Table to repair it.
-        </p>
+      {isBoard && !currentBoardField && boardProperties.length === 0 ? (
+        <div className="rounded-xl bg-sink px-4 py-3">
+          <p className="mb-2 text-sm text-ink">
+            Give each card a stage to move it between columns, or choose a
+            system field for a read-only grouping.
+          </p>
+          <Button variant="secondary" onPress={createBoardProperty}>
+            Create a select property and use it
+          </Button>
+        </div>
       ) : null}
       {viewDiagnostics.length > 0 ? (
         <ul className="rounded-xl bg-hot/5 px-4 py-2.5 text-[13px] text-warn">
@@ -583,7 +635,9 @@ export function ViewDefinitionEditor({
               triggerRef={(element) =>
                 registerFocus(`${viewPath}.group_by`, element)
               }
-              value={view.group_by ?? ""}
+              value={
+                isBoard ? currentBoardField || null : (view.group_by ?? "")
+              }
               onChange={(key) =>
                 onChange({
                   ...view,
@@ -591,7 +645,7 @@ export function ViewDefinitionEditor({
                 })
               }
             >
-              <SelectItem id="">No grouping</SelectItem>
+              {!isBoard && <SelectItem id="">No grouping</SelectItem>}
               {groupFields.map(({ key }) => (
                 <SelectItem key={key} id={key}>
                   {builtInFieldLabel(key)}

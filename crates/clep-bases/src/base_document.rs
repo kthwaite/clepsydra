@@ -2686,6 +2686,7 @@ layout = "table"
             PropertyDefinition {
                 property_type: PropertyType::Select,
                 options: vec!["queued".into()],
+                max: None,
                 many: None,
                 description: None,
                 default: None,

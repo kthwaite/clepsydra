@@ -81,6 +81,45 @@ function renderCell(
 }
 
 describe("cell editors", () => {
+  it("navigates a bounded rating by keyboard and commits the focused star as an integer", async () => {
+    const user = userEvent.setup();
+    const { onCommit } = renderCell(4, { type: "rating", max: 8 });
+    await user.tab();
+    await user.keyboard("{Enter}");
+    expect(
+      screen.getByRole("button", { name: "4 stars", pressed: true }),
+    ).toHaveFocus();
+    await user.keyboard("{End}{ArrowLeft}");
+    expect(screen.getByRole("button", { name: "7 stars" })).toHaveFocus();
+    expect(onCommit).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
+    expect(onCommit).toHaveBeenCalledWith(7, "rating");
+  });
+
+  it("clears a rating when its current star is clicked without first opening an editor", async () => {
+    const user = userEvent.setup();
+    const { onCommit } = renderCell(3, { type: "rating" });
+    expect(
+      screen.getByRole("img", { name: "3 of 5 stars" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByTitle("Clear rating"));
+    expect(onCommit).toHaveBeenCalledWith(null, undefined);
+  });
+
+  it("commits the option name rather than its lifecycle group", async () => {
+    const user = userEvent.setup();
+    const { onCommit } = renderCell("Queued", {
+      type: "status",
+      options: ["Queued", { value: "Shelved", group: "complete" }],
+    });
+    await user.click(screen.getByRole("button", { name: "Queued" }));
+    await user.click(screen.getByRole("button", { name: /Edit status/ }));
+    await user.click(
+      screen.getByRole("option", { name: /Shelved · Complete/ }),
+    );
+    expect(onCommit).toHaveBeenCalledWith("Shelved", "status");
+  });
+
   it("bounds a ring while keeping values above the target editable", async () => {
     const user = userEvent.setup();
     renderCell(125, { type: "number", display: "ring" });

@@ -3,10 +3,15 @@ import {
   aggregateFunctions,
   type BaseDraft,
   canSort,
+  boardPropertyFields,
+  GROUPABLE_SYSTEM_FIELDS,
+  knownViewLayout,
 } from "./definition-model";
 import { validateFilterDraft } from "./filter-diagnostics";
 import { SYSTEM_PROPERTY_FIELDS } from "./PropertiesEditor";
+import { optionValue } from "./property-options";
 import { effectiveProperties, propertyKey } from "./property-schema";
+import { DEFAULT_RATING_MAX, isRating, RATING_LIMIT } from "./rating";
 
 type BaseDiagnostic = BaseDetailResponse["diagnostics"][number];
 
@@ -85,6 +90,9 @@ function advisoryValueError(
 ): string | undefined {
   let valid = false;
   switch (definition.type) {
+    case "rating":
+      valid = isRating(value, definition.max ?? DEFAULT_RATING_MAX);
+      break;
     case "number":
       valid = typeof value === "number" && Number.isFinite(value);
       break;
@@ -107,9 +115,11 @@ function advisoryValueError(
           value.every((item) => typeof item === "string"));
       break;
     case "select":
+    case "status":
       valid =
         typeof value === "string" &&
-        (!definition.options?.length || definition.options.includes(value));
+        (!definition.options?.length ||
+          definition.options.some((entry) => optionValue(entry) === value));
       break;
     case "date":
       valid =
@@ -175,12 +185,40 @@ export function validateBaseDraftStructure(
     if (
       definition.options != null &&
       definition.type !== "select" &&
+      definition.type !== "status" &&
       definition.type !== "multi_select"
     )
       error(
         `${path}.options`,
-        "Options require a select or multi-select property.",
+        "Options require a select, multi-select or status property.",
       );
+    if (definition.type === "status") {
+      const seen = new Set<string>();
+      for (const option of definition.options ?? []) {
+        const value = optionValue(option);
+        if (!value.trim() || seen.has(value)) {
+          error(
+            `${path}.options`,
+            "Status option names must be nonempty and unique.",
+          );
+          break;
+        }
+        seen.add(value);
+      }
+    } else if (
+      definition.options?.some((option) => typeof option !== "string")
+    ) {
+      error(`${path}.options`, "Lifecycle groups require a status property.");
+    }
+    if (definition.max != null) {
+      if (definition.type !== "rating")
+        error(`${path}.max`, "Maximum stars requires a rating property.");
+      else if (!isRating(definition.max, RATING_LIMIT))
+        error(
+          `${path}.max`,
+          `Maximum stars must be an integer from 1 to ${RATING_LIMIT}.`,
+        );
+    }
     if (definition.many != null && definition.type !== "relation")
       error(`${path}.many`, "Cardinality requires a relation property.");
     if (
@@ -292,6 +330,20 @@ export function validateBaseDraftStructure(
     }
   }
   for (const [index, view] of draft.views.entries()) {
+    if (view.name.trim().length === 0) {
+      diagnostics.push({
+        slug,
+        severity: "error",
+        path: `views[${index}].name`,
+        message: "View name must not be empty.",
+      });
+    } else {
+      const equivalentName = asciiCaseFold(view.name);
+      const indexes = indexesByName.get(equivalentName) ?? [];
+      indexes.push(index);
+      indexesByName.set(equivalentName, indexes);
+    }
+    if (!knownViewLayout(view.layout)) continue;
     diagnostics.push(
       ...validateFilterDraft(view.filter, slug, `views[${index}].filter`),
     );
@@ -345,33 +397,28 @@ export function validateBaseDraftStructure(
             metric.fn === "max" ||
             metric.fn === "median") &&
           type !== "number" &&
+          type !== "rating" &&
           type !== "word_count"
         ) {
           error(`${path}.target`, "Targets require a numeric metric result.");
         }
       }
     }
-    if (view.name.trim().length === 0) {
-      diagnostics.push({
-        slug,
-        severity: "error",
-        path: `views[${index}].name`,
-        message: "View name must not be empty.",
-      });
-    } else {
-      const equivalentName = asciiCaseFold(view.name);
-      const indexes = indexesByName.get(equivalentName) ?? [];
-      indexes.push(index);
-      indexesByName.set(equivalentName, indexes);
-    }
 
-    if (view.layout !== "table") {
-      diagnostics.push({
-        slug,
-        severity: "error",
-        path: `views[${index}].layout`,
-        message: `Unsupported layout “${view.layout}”. Choose Table to repair it.`,
-      });
+    if (view.layout === "board") {
+      const identity =
+        view.group_by && presentationFieldIdentity(view.group_by);
+      const valid = identity?.startsWith("system:")
+        ? Object.hasOwn(GROUPABLE_SYSTEM_FIELDS, identity.slice(7))
+        : identity &&
+          boardPropertyFields(draft.properties).some(
+            (field) => presentationFieldIdentity(field) === identity,
+          );
+      if (!valid)
+        error(
+          `views[${index}].group_by`,
+          "Choose a select or status property, or a scalar system field for the board.",
+        );
     }
 
     for (const [sortIndex, sort] of view.sort.entries()) {

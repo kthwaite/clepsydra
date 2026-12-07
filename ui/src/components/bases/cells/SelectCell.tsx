@@ -1,30 +1,37 @@
 import { Select, SelectItem } from "#/components/ui/select";
-import { type CellEditorProps, tabCommit } from "./types";
+import { optionValue, STATUS_GROUP_LABELS } from "../property-options";
+import { TextCell } from "./TextCell";
+import { type CellEditorProps, commitSelection, tabCommit } from "./types";
 
-export function SelectCell({
-  value,
-  definition,
-  onCommit,
-  onCommitNext,
-  onCommitPrevious,
-  onCancel,
-  ariaLabel,
-  ariaDescribedBy,
-}: CellEditorProps) {
+export function SelectCell(props: CellEditorProps) {
+  const {
+    value,
+    definition,
+    onCommit,
+    onCommitNext,
+    onCommitPrevious,
+    onCancel,
+    ariaLabel,
+    ariaDescribedBy,
+  } = props;
   const current = typeof value === "string" ? value : "";
   const options = definition.options ?? [];
-  const values = [
-    ...options,
-    ...(current !== "" && !options.includes(current) ? [current] : []),
-  ];
+  if (definition.type === "status" && options.length === 0)
+    return <TextCell {...props} ariaLabel={ariaLabel ?? "Edit status"} />;
   const choices = [
     { id: "unset", value: null, label: "—" },
-    ...values.map((option, index) => ({
+    ...options.map((option, index) => ({
       id: `option-${index}`,
-      value: option,
-      label: option,
+      value: optionValue(option),
+      label:
+        typeof option === "string"
+          ? option
+          : `${option.value} · ${STATUS_GROUP_LABELS[option.group]}`,
     })),
   ];
+  if (current !== "" && !choices.some((choice) => choice.value === current)) {
+    choices.push({ id: "current", value: current, label: current });
+  }
   const selectedKey =
     current === ""
       ? "unset"
@@ -40,7 +47,7 @@ export function SelectCell({
         if (tabSubmit) {
           event.preventDefault();
           event.stopPropagation();
-          tabSubmit(current === "" ? null : current);
+          commitSelection(tabSubmit, current || null, definition.type);
           return;
         }
         if (event.key === "Escape") {
@@ -51,14 +58,12 @@ export function SelectCell({
     >
       <Select
         autoFocus
-        aria-label={ariaLabel ?? "Edit select"}
+        aria-label={ariaLabel ?? `Edit ${definition.type}`}
         aria-describedby={ariaDescribedBy}
         value={selectedKey}
         onChange={(key) => {
           const next = choices.find((choice) => choice.id === key)?.value;
-          onCommit(
-            next === null || next === undefined || next === "" ? null : next,
-          );
+          commitSelection(onCommit, next || null, definition.type);
         }}
         onBlur={onCancel}
       >

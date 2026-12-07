@@ -507,6 +507,15 @@ fn validate_group_semantics(
 }
 
 fn supports_operator(field: &ResolvedField, op: Op) -> bool {
+    if op.status_group().is_some() {
+        return matches!(
+            field,
+            ResolvedField::Prop {
+                ty: PropertyType::Status,
+                ..
+            }
+        );
+    }
     match field {
         ResolvedField::Sys(SysField::Tags | SysField::Aliases) => matches!(
             op,
@@ -543,12 +552,15 @@ fn scalar_type_error(
     value: &serde_json::Value,
 ) -> Option<&'static str> {
     match property_type {
-        PropertyType::Number if !value.is_number() => Some("expected a number"),
+        PropertyType::Number | PropertyType::Rating if !value.is_number() => {
+            Some("expected a number")
+        }
         PropertyType::Bool if !value.is_boolean() => Some("expected a boolean"),
         PropertyType::Text
         | PropertyType::Date
         | PropertyType::Datetime
         | PropertyType::Select
+        | PropertyType::Status
         | PropertyType::MultiSelect
         | PropertyType::Url
         | PropertyType::Relation
@@ -603,6 +615,7 @@ mod tests {
         PropertyDefinition {
             property_type,
             options: Vec::new(),
+            max: None,
             many: None,
             description: None,
             default: None,
@@ -659,7 +672,7 @@ mod tests {
             metrics: Vec::new(),
             name: "Continues".into(),
             labels: Default::default(),
-            layout: "table".into(),
+            layout: Default::default(),
             filter: Some(cmp("status", Op::Eq, json!("reading"))),
             sort: vec![SortKey {
                 field: "rating".into(),

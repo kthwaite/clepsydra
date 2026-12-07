@@ -44,10 +44,12 @@ pub struct PatchPropertiesParams {
 pub enum TypedPropertyValue {
     Text(String),
     Number(Number),
+    Rating(#[schemars(range(min = 1, max = 10))] u8),
     Bool(bool),
     Date(String),
     Datetime(String),
     Select(String),
+    Status(String),
     MultiSelect(Vec<String>),
     Url(String),
     Relation(RelationValue),
@@ -180,6 +182,10 @@ impl TypedPropertyValue {
         let (value, hint) = match self {
             Self::Text(value) => (Value::String(value), Some("text")),
             Self::Number(value) => (number_value(value)?, Some("number")),
+            Self::Rating(value) if (1..=10).contains(&value) => {
+                (Value::from(value), Some("rating"))
+            }
+            Self::Rating(_) => return Err("rating must be an integer from 1 to 10".into()),
             Self::Bool(value) => (Value::Bool(value), Some("bool")),
             Self::Date(value) => {
                 validate_date(&value, false)?;
@@ -190,6 +196,7 @@ impl TypedPropertyValue {
                 (Value::String(value), Some("datetime"))
             }
             Self::Select(value) => (Value::String(value), Some("select")),
+            Self::Status(value) => (Value::String(value), Some("status")),
             Self::MultiSelect(values) => (
                 Value::Array(values.into_iter().map(Value::String).collect()),
                 Some("multi_select"),

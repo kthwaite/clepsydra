@@ -164,6 +164,29 @@ describe("date presets", () => {
 });
 
 describe("headerFilterPresets", () => {
+  it("keeps lifecycle presets independent of option names, including a name that looks like a group", () => {
+    const presets = headerFilterPresets(
+      "stage",
+      "status",
+      {
+        type: "status",
+        options: [{ value: "Complete", group: "in_progress" }],
+      },
+      "Stage",
+    );
+    expect(presets).toContainEqual({
+      field: "stage",
+      op: "eq",
+      value: "Complete",
+      label: "Stage is Complete",
+    });
+    expect(presets).toContainEqual({
+      field: "stage",
+      op: "is_complete",
+      label: "Stage is in the complete group",
+    });
+  });
+
   it("offers emptiness for every filterable column, numbers included", () => {
     expect(
       headerFilterPresets("author", "text", undefined, "Author").map(
