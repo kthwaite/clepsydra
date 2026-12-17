@@ -4,7 +4,7 @@ use std::sync::Arc;
 use axum::extract::{Path, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use axum_extra::extract::Query as RepeatableQuery;
 use chrono::{DateTime, Utc};
@@ -21,8 +21,8 @@ use crate::feeds::scheduler::{
 };
 use crate::feeds::store::{FeedStoreError, FeedStoreHandle};
 use crate::feeds::types::{
-    Entry, EntryCursor, EntryFilters, EntryPatch, EntryView, FeedSummary, ManifestWarning,
-    MarkReadScope,
+    Entry, EntryCursor, EntryFilters, EntryLayout, EntryPatch, EntryView, FeedSummary,
+    FeedVisibility, ManifestWarning, MarkReadScope,
 };
 use crate::vault::mutation_coordinator::{MutationNotification, ReservedManifestCommand};
 use crate::vault::path::VaultPath;
@@ -30,6 +30,8 @@ use crate::vault::path::VaultPath;
 const DEFAULT_GROUP: &str = "Subscriptions";
 const DEFAULT_ENTRY_LIMIT: usize = 50;
 const MAX_ENTRY_LIMIT: usize = 100;
+const MAX_EXCLUSIONS: usize = 64;
+const MAX_EXCLUSION_CHARS: usize = 200;
 const MAX_OPML_BYTES: usize = 1_048_576;
 const MAX_OPML_OUTLINES: usize = 10_000;
 const MAX_OPML_DEPTH: usize = 32;
@@ -45,6 +47,41 @@ where
     Option::deserialize(deserializer).map(Some)
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum FeedVisibilityDto {
+    Following,
+    Occasional,
+    Quiet,
+}
+
+impl From<FeedVisibilityDto> for FeedVisibility {
+    fn from(value: FeedVisibilityDto) -> Self {
+        match value {
+            FeedVisibilityDto::Following => Self::Following,
+            FeedVisibilityDto::Occasional => Self::Occasional,
+            FeedVisibilityDto::Quiet => Self::Quiet,
+        }
+    }
+}
+
+impl From<FeedVisibility> for FeedVisibilityDto {
+    fn from(value: FeedVisibility) -> Self {
+        match value {
+            FeedVisibility::Following => Self::Following,
+            FeedVisibility::Occasional => Self::Occasional,
+            FeedVisibility::Quiet => Self::Quiet,
+        }
+    }
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct FeedPreferencesRequest {
+    pub visibility: FeedVisibilityDto,
+    /// Literal title substrings. Up to 64 distinct values of 200 characters each.
+    pub exclusions: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct FeedDto {
     pub id: i64,
@@ -55,6 +92,11 @@ pub struct FeedDto {
     pub title_override: Option<String>,
     pub group: String,
     pub tags: Vec<String>,
+    /// Local to this vault's feed database. Defaults to following.
+    #[schema(required = false)]
+    pub visibility: FeedVisibilityDto,
+    #[schema(required = false)]
+    pub exclusions: Vec<String>,
     pub last_fetch_at: Option<DateTime<Utc>>,
     pub next_fetch_at: DateTime<Utc>,
     pub error_count: u32,
@@ -72,6 +114,8 @@ impl From<FeedSummary> for FeedDto {
             title_override: feed.title_override,
             group: feed.group,
             tags: feed.tags,
+            visibility: feed.visibility.into(),
+            exclusions: feed.exclusions,
             last_fetch_at: feed.last_fetch_at,
             next_fetch_at: feed.next_fetch_at,
             error_count: feed.error_count,
@@ -113,6 +157,9 @@ pub struct FeedListResponse {
     pub groups: Vec<FeedGroupDto>,
     pub diagnostics: Vec<FeedDiagnosticDto>,
     pub counts: FeedEntryCountsDto,
+    /// Article tags available to the entry filter, independent of subscription labels.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub entry_tags: Vec<String>,
     pub manifest_revision: String,
     pub preference_namespace: String,
 }
@@ -178,10 +225,39 @@ impl From<EntryViewDto> for EntryView {
     }
 }
 
+#[derive(Debug, Clone, Copy, Deserialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum EntryLayoutDto {
+    Sources,
+    Atrium,
+    History,
+    Timeline,
+}
+
+fn entry_layout(
+    layout: Option<EntryLayoutDto>,
+    feeds: &[i64],
+) -> Result<Option<EntryLayout>, ApiError> {
+    Ok(match layout {
+        Some(EntryLayoutDto::Sources) => Some(EntryLayout::Sources),
+        Some(EntryLayoutDto::Atrium) => Some(EntryLayout::Atrium),
+        Some(EntryLayoutDto::History) if feeds.len() == 1 => Some(EntryLayout::History),
+        Some(EntryLayoutDto::History) => {
+            return Err(ApiError::bad_request("history requires exactly one feed"));
+        }
+        Some(EntryLayoutDto::Timeline) => Some(EntryLayout::Timeline),
+        None => None,
+    })
+}
+
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct FeedEntriesQuery {
     pub view: Option<EntryViewDto>,
+    /// Explicit layouts return summaries without article HTML. History requires one feed.
+    pub layout: Option<EntryLayoutDto>,
+    /// Case-insensitive literal substring of the headline or source name.
+    pub q: Option<String>,
     /// Repeat the parameter to widen the scope: `feed=1&feed=2`.
     #[serde(default, alias = "feed_id")]
     pub feed: Vec<i64>,
@@ -189,6 +265,7 @@ pub struct FeedEntriesQuery {
     #[serde(default)]
     pub group: Vec<String>,
     pub tag: Option<String>,
+    /// Counts sources for sources/atrium and individual posts otherwise.
     pub limit: Option<usize>,
     pub cursor: Option<String>,
 }
@@ -243,6 +320,8 @@ pub struct PatchFeedEntryRequest {
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct MarkFeedEntriesReadRequest {
+    /// Apply the corresponding list's subscription, visibility and exclusion rules.
+    pub layout: Option<EntryLayoutDto>,
     #[serde(default, alias = "feed_id")]
     pub feed: Vec<i64>,
     #[serde(default)]
@@ -433,9 +512,12 @@ pub async fn list_feeds(
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
     let runtime = state.feed_runtime();
-    let (feeds, counts) =
-        tokio::try_join!(runtime.feeds.list_feeds(), runtime.feeds.entry_counts())
-            .map_err(feed_store_error)?;
+    let (feeds, counts, entry_tags) = tokio::try_join!(
+        runtime.feeds.list_feeds(),
+        runtime.feeds.entry_counts(),
+        runtime.feeds.entry_tag_names()
+    )
+    .map_err(feed_store_error)?;
     let diagnostics = runtime
         .feed_manifest_diagnostics
         .read()
@@ -446,6 +528,7 @@ pub async fn list_feeds(
     let response = FeedListResponse {
         groups: grouped_feeds(feeds),
         diagnostics,
+        entry_tags,
         counts: FeedEntryCountsDto {
             unread: counts.unread,
             all: counts.all,
@@ -600,6 +683,56 @@ pub async fn update_feed(
 }
 
 #[utoipa::path(
+    put,
+    path = "/{id}/preferences",
+    context_path = "/api/vault/feeds",
+    tag = "Feeds",
+    params(("id" = i64, Path, description = "Feed identifier")),
+    request_body = FeedPreferencesRequest,
+    responses(
+        (status = 200, body = FeedDto),
+        (status = 400, body = ApiError),
+        (status = 404, body = ApiError),
+        (status = 500, body = ApiError)
+    )
+)]
+pub async fn set_feed_preferences(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<i64>,
+    Json(request): Json<FeedPreferencesRequest>,
+) -> Result<Json<FeedDto>, ApiError> {
+    let mut seen = HashSet::new();
+    let mut exclusions = Vec::new();
+    for literal in request.exclusions {
+        let trimmed = literal.trim();
+        if trimmed.chars().count() > MAX_EXCLUSION_CHARS {
+            return Err(ApiError::bad_request(format!(
+                "exclusions must be at most {MAX_EXCLUSION_CHARS} characters each"
+            )));
+        }
+        if !trimmed.is_empty() && seen.insert(trimmed.to_lowercase()) {
+            if exclusions.len() == MAX_EXCLUSIONS {
+                return Err(ApiError::bad_request(format!(
+                    "at most {MAX_EXCLUSIONS} distinct exclusions are allowed"
+                )));
+            }
+            exclusions.push(if trimmed.len() == literal.len() {
+                literal
+            } else {
+                trimmed.to_owned()
+            });
+        }
+    }
+    let feed = state
+        .feed_runtime()
+        .feeds
+        .set_preferences(id, request.visibility.into(), exclusions)
+        .await
+        .map_err(feed_store_error)?;
+    Ok(Json(feed.into()))
+}
+
+#[utoipa::path(
     delete,
     path = "/{id}",
     context_path = "/api/vault/feeds",
@@ -716,17 +849,22 @@ pub async fn list_entries(
         .map(EntryCursor::parse)
         .transpose()
         .map_err(ApiError::bad_request)?;
+    let layout = entry_layout(query.layout, &query.feed)?;
     let page = state
         .feed_runtime()
         .feeds
-        .list_entries(EntryFilters {
-            view: query.view.unwrap_or(EntryViewDto::All).into(),
-            feed_ids: query.feed,
-            groups: query.group,
-            tag: query.tag,
-            limit,
-            cursor,
-        })
+        .list_entries_with_layout(
+            EntryFilters {
+                view: query.view.unwrap_or(EntryViewDto::All).into(),
+                feed_ids: query.feed,
+                groups: query.group,
+                tag: query.tag,
+                limit,
+                cursor,
+            },
+            layout,
+            query.q,
+        )
         .await
         .map_err(feed_store_error)?;
     Ok(Json(FeedEntryPageResponse {
@@ -822,15 +960,19 @@ pub async fn mark_entries_read(
         .map(EntryCursor::parse)
         .transpose()
         .map_err(ApiError::bad_request)?;
+    let layout = entry_layout(request.layout, &request.feed)?;
     let marked = state
         .feed_runtime()
         .feeds
-        .mark_read(MarkReadScope {
-            feed_ids: request.feed,
-            groups: request.group,
-            tag: request.tag,
-            before,
-        })
+        .mark_read_with_layout(
+            MarkReadScope {
+                feed_ids: request.feed,
+                groups: request.group,
+                tag: request.tag,
+                before,
+            },
+            layout,
+        )
         .await
         .map_err(feed_store_error)?;
     Ok(Json(MarkFeedEntriesReadResponse { marked }))
@@ -1105,6 +1247,7 @@ pub fn router() -> Router<Arc<AppState>> {
             "/{id}",
             axum::routing::patch(update_feed).delete(delete_feed),
         )
+        .route("/{id}/preferences", put(set_feed_preferences))
         .route("/refresh", post(refresh_feeds))
         .route("/refresh/{id}", post(refresh_feed))
         .route("/entries", get(list_entries))
@@ -1456,6 +1599,131 @@ mod tests {
                 .unwrap();
         }
         ids
+    }
+
+    #[tokio::test]
+    async fn timeline_exclusions_are_literal_and_do_not_hide_saved_or_history() {
+        let fixture =
+            feed_test_app("## Fixtures\n- [Fixture](https://fixture.example/rss) #fixture\n").await;
+        let mut offer = fetched_entry("CAFÉ 50%_off", 12);
+        offer.content_html = Some("<p>Full article</p>".to_owned());
+        let feed_id = seed_unread_entries(
+            &fixture.state,
+            vec![
+                offer,
+                fetched_entry("CAFÉ 500off", 11),
+                fetched_entry("other", 10),
+            ],
+        )
+        .await;
+        let app = &fixture.app;
+        let (_, before) = request_json(app, Method::GET, "/api/vault/feeds", None).await;
+        let (status, feed) = request_json(
+            app,
+            Method::PUT,
+            &format!("/api/vault/feeds/{feed_id}/preferences"),
+            Some(json!({"visibility": "quiet", "exclusions": [" café 50%_ ", "CAFÉ 50%_", ""]})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(feed["visibility"], "quiet");
+        assert_eq!(feed["exclusions"], json!(["café 50%_"]));
+        let (_, after) = request_json(app, Method::GET, "/api/vault/feeds", None).await;
+        assert_eq!(before["manifest_revision"], after["manifest_revision"]);
+        assert_eq!(after["groups"][0]["feeds"][0], feed);
+
+        let entries = "/api/vault/feeds/entries";
+        let (_, sources) =
+            request_json(app, Method::GET, &format!("{entries}?layout=sources"), None).await;
+        assert!(entry_ids(&sources).is_empty());
+        let (_, timeline) = request_json(
+            app,
+            Method::GET,
+            &format!("{entries}?layout=timeline&q=caf%C3%A9"),
+            None,
+        )
+        .await;
+        assert_eq!(entry_ids(&timeline).len(), 1);
+        assert_eq!(timeline["entries"][0]["title"], "CAFÉ 500off");
+
+        let (_, marked) = request_json(
+            app,
+            Method::POST,
+            &format!("{entries}/mark-read"),
+            Some(json!({"layout": "timeline"})),
+        )
+        .await;
+        assert_eq!(marked["marked"], 2);
+        let (_, history) = request_json(
+            app,
+            Method::GET,
+            &format!("{entries}?layout=history&feed={feed_id}&view=unread&q=fiXtuRe"),
+            None,
+        )
+        .await;
+        assert_eq!(entry_ids(&history).len(), 1);
+        assert!(history["entries"][0]["content_html"].is_null());
+        let id = entry_ids(&history)[0];
+        let (_, detail) = request_json(app, Method::GET, &format!("{entries}/{id}"), None).await;
+        assert_eq!(detail["content_html"], "<p>Full article</p>");
+        request_json(
+            app,
+            Method::PATCH,
+            &format!("{entries}/{id}"),
+            Some(json!({"bookmarked": true, "tags": ["fav"]})),
+        )
+        .await;
+        let (_, saved) = request_json(
+            app,
+            Method::GET,
+            &format!("{entries}?layout=timeline&view=saved&tag=fav&group=Fixtures"),
+            None,
+        )
+        .await;
+        assert_eq!(entry_ids(&saved), [id]);
+        assert_eq!(saved["entries"][0]["tags"], json!(["fav"]));
+        let (_, list) = request_json(app, Method::GET, "/api/vault/feeds", None).await;
+        assert_eq!(list["entry_tags"], json!(["fav"]));
+    }
+
+    #[tokio::test]
+    async fn invalid_exclusions_do_not_partially_change_visibility() {
+        let fixture = feed_test_app("## News\n- [Source](https://fixture.example/rss)\n").await;
+        let app = &fixture.app;
+        let (_, before) = request_json(app, Method::GET, "/api/vault/feeds", None).await;
+        let source = &before["groups"][0]["feeds"][0];
+        let id = source["id"].as_i64().unwrap();
+        for exclusions in [
+            vec!["x".repeat(201)],
+            (0..65).map(|index| index.to_string()).collect(),
+        ] {
+            let (status, _) = request_json(
+                app,
+                Method::PUT,
+                &format!("/api/vault/feeds/{id}/preferences"),
+                Some(json!({"visibility": "quiet", "exclusions": exclusions})),
+            )
+            .await;
+            assert_eq!(status, StatusCode::BAD_REQUEST);
+        }
+        let (_, after) = request_json(app, Method::GET, "/api/vault/feeds", None).await;
+        assert_eq!(after["groups"][0]["feeds"][0]["visibility"], "following");
+        assert_eq!(after["groups"][0]["feeds"][0]["exclusions"], json!([]));
+    }
+
+    #[tokio::test]
+    async fn history_cannot_bypass_preferences_across_multiple_feeds() {
+        let fixture = feed_test_app("").await;
+        for suffix in ["", "&feed=1&feed=2"] {
+            let (status, _) = request_json(
+                &fixture.app,
+                Method::GET,
+                &format!("/api/vault/feeds/entries?layout=history{suffix}"),
+                None,
+            )
+            .await;
+            assert_eq!(status, StatusCode::BAD_REQUEST);
+        }
     }
 
     #[tokio::test]

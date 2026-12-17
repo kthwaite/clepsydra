@@ -33,6 +33,7 @@ import {
 } from "#/store/feedDisclosure";
 import { CodexModalShell } from "./CodexModalShell";
 import { canonicalFeedGroups, FeedGroupComboBox } from "./FeedGroupComboBox";
+import { FeedControls } from "./FeedPreferences";
 import { Section } from "./Section";
 import { Tick } from "./Tick";
 
@@ -158,7 +159,7 @@ export function FeedManagement() {
     ) ?? null;
 
   return (
-    <div className="grid min-w-0 gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-16">
+    <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_276px] lg:gap-8">
       <div className="flex min-w-0 flex-col gap-5">
         {surfaceError ? (
           <MutationAlert
@@ -208,7 +209,7 @@ export function FeedManagement() {
                 No subscriptions yet
               </p>
               <p className="mt-1 text-[13.5px] text-mute">
-                Subscribe to a feed or import an OPML file to start the river.
+                Subscribe to a feed or import an OPML file to see posts here.
               </p>
             </div>
           ) : null}
@@ -259,7 +260,7 @@ export function FeedManagement() {
                       <DisclosurePanel>
                         <ul
                           aria-label={`${groupName} feeds`}
-                          className="overflow-hidden bg-raise"
+                          className="divide-y divide-rule border-y border-rule"
                         >
                           {group.feeds.map((feed) => (
                             <FeedRow
@@ -298,7 +299,7 @@ export function FeedManagement() {
         </Section>
       </div>
 
-      <aside className="flex min-w-0 flex-col gap-10 lg:pt-1">
+      <aside className="flex min-w-0 flex-col gap-6 lg:border-l lg:border-rule lg:pt-1 lg:pl-5">
         {diagnostics.length ? (
           <section role="alert" className="flex flex-col gap-3">
             <AsideEyebrow tone="hot">Manifest diagnostics</AsideEyebrow>
@@ -311,10 +312,21 @@ export function FeedManagement() {
             </ul>
           </section>
         ) : null}
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-2">
+          <AsideEyebrow>Visibility</AsideEyebrow>
+          <p className="pl-[17px] text-[14px] leading-[1.5] text-ink-2">
+            Following shows posts in Atrium, Sources and Timeline. Occasional
+            skips Atrium. Quiet keeps posts in Timeline only.
+          </p>
+          <p className="pl-[17px] text-[14px] leading-[1.5] text-ink-2">
+            Full history includes every post, even those hidden by title.
+          </p>
+        </section>
+        <section className="flex flex-col gap-2">
           <AsideEyebrow>Manifest</AsideEyebrow>
-          <p className="pl-[17px] text-[14px] leading-[1.6] text-ink-2">
-            Subscriptions live in feeds.md. Edits here rewrite that page.
+          <p className="pl-[17px] text-[14px] leading-[1.5] text-ink-2">
+            Subscriptions live in feeds.md. Visibility and title exclusions are
+            stored locally, outside that page.
           </p>
         </section>
         <OpmlActions
@@ -380,12 +392,9 @@ export function FeedManagement() {
   );
 }
 
-/** Header actions: 36px pills per the subscriptions mockup. */
-const ACTION_BUTTON = "h-9 px-4 text-[13.5px]";
-/** Dialog footer actions: 40px pills. */
-const DIALOG_BUTTON = "h-10 px-5 text-[14px]";
+const ACTION_BUTTON = "h-9 px-4 text-[13.5px] max-md:h-11";
+const DIALOG_BUTTON = "h-10 px-5 text-[14px] max-md:h-11";
 
-/** A rail eyebrow: tick + muted italic serif label (hot tick for trouble). */
 function AsideEyebrow({
   tone = "live",
   children,
@@ -625,6 +634,9 @@ function FeedRow({
               <Trash2 aria-hidden="true" />
             </IconButton>
           </div>
+        </div>
+        <div className="min-w-0 px-2 pb-2 md:pr-3 md:pl-[59px]">
+          <FeedControls feed={feed} inline />
         </div>
         <DisclosurePanel
           className={feed.last_error ? "pr-3 pb-3 pl-[52px]" : undefined}

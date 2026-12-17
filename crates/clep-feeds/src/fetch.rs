@@ -477,6 +477,8 @@ mod tests {
             group: "News".to_owned(),
             tags: vec!["fixture".to_owned()],
             subscribed: true,
+            visibility: crate::types::FeedVisibility::Following,
+            exclusions: Vec::new(),
             etag: None,
             last_modified: None,
             last_fetch_at: None,

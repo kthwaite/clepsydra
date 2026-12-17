@@ -7,9 +7,11 @@ import {
   useAtriumCalendar,
   weekProgress,
 } from "#/components/codex/atrium-time";
+import { FeedRiverPanel } from "#/components/codex/FeedRiverPanel";
 import { useReadingRows } from "#/components/codex/ReadingContinues";
 import { WeekProgress } from "#/components/codex/WeekProgress";
 import { MobileWordOfTheDay } from "#/components/dictionary/WordOfTheDayPanel";
+import { useFeatureFlags } from "#/components/FeatureFlagsProvider";
 import {
   AgendaRow,
   Eyebrow,
@@ -37,8 +39,8 @@ function readingMeta(row: {
   return row.author ?? "";
 }
 
-/** Mobile Today (spec §9 Q3; user ruling: the mocked sections only). */
 export function MobileToday() {
+  const features = useFeatureFlags();
   const now = useClock();
   const today = localDateKey(now);
   const calendar = useAtriumCalendar(now);
@@ -151,6 +153,8 @@ export function MobileToday() {
           ))}
         </section>
       )}
+
+      {features.feeds ? <FeedRiverPanel mobile /> : null}
     </div>
   );
 }

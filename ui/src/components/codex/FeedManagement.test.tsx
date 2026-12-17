@@ -18,6 +18,8 @@ const managementMocks = vi.hoisted(() => ({
     isError: false,
     error: null as Error | null,
   },
+  navigate: vi.fn(),
+  preferences: vi.fn(),
   subscribeFeed: vi.fn(),
   subscribeFeedAsync: vi.fn(),
   subscribeState: {
@@ -54,8 +56,17 @@ const managementMocks = vi.hoisted(() => ({
   exportOpml: vi.fn(),
 }));
 
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => managementMocks.navigate,
+}));
+
 vi.mock("#/api/feeds", () => ({
   useFeeds: () => managementMocks.feedsQuery,
+  useFeedPreferences: () => ({
+    mutate: managementMocks.preferences,
+    isPending: false,
+    error: null,
+  }),
   useSubscribeFeed: () => ({
     mutate: managementMocks.subscribeFeed,
     mutateAsync: managementMocks.subscribeFeedAsync,
@@ -447,6 +458,64 @@ describe("FeedManagement", () => {
     expect(feed.getByText(/timeout contacting origin/i)).toBeVisible();
     expect(feed.getByText(/last fetch/i)).toBeVisible();
     expect(feed.getByText(/next fetch/i)).toBeVisible();
+  });
+
+  it("restores a quiet source without dropping rules or editing its subscription", async () => {
+    const user = userEvent.setup();
+    const group = feedList.groups[0];
+    managementMocks.feedsQuery.data = {
+      ...feedList,
+      groups: [
+        {
+          ...group,
+          feeds: [
+            {
+              ...group.feeds[0],
+              visibility: "quiet",
+              exclusions: ["Open Thread"],
+            },
+          ],
+        },
+      ],
+    };
+    renderManagement();
+
+    await user.click(feedDisclosure("One Example"));
+    const visibility = screen.getByRole("button", {
+      name: /visibility for one example/i,
+    });
+    expect(visibility).toHaveTextContent("Quiet");
+    await user.click(visibility);
+    await user.click(await screen.findByRole("option", { name: "Following" }));
+    expect(managementMocks.preferences).toHaveBeenCalledWith({
+      id: 7,
+      visibility: "following",
+      exclusions: ["Open Thread"],
+    });
+    expect(managementMocks.updateFeed).not.toHaveBeenCalled();
+  });
+
+  it("offers full history and title exclusions directly in the subscription row", async () => {
+    const user = userEvent.setup();
+    renderManagement();
+
+    const history = screen.getByRole("link", {
+      name: /history for one example/i,
+    });
+    expect(history).toHaveAttribute("href", "/feeds?source=7");
+    await user.click(history);
+    expect(managementMocks.navigate).toHaveBeenCalledWith({
+      href: "/feeds?source=7",
+    });
+    await user.click(
+      screen.getByRole("button", { name: /title exclusions for one example/i }),
+    );
+    expect(
+      await screen.findByRole("dialog", {
+        name: /title exclusions for one example/i,
+      }),
+    ).toBeVisible();
+    expect(managementMocks.preferences).not.toHaveBeenCalled();
   });
 
   it("edits a subscription title and group in an accessible dialog", async () => {
@@ -1313,7 +1382,7 @@ describe("FeedManagement — workspace", () => {
     expect(document.querySelector("ul.list-disc")).toHaveClass("bg-hot/5");
     expect(
       screen.getByText(
-        /subscriptions live in feeds\.md\. edits here rewrite that page\./i,
+        /subscriptions live in feeds\.md\. visibility and title exclusions are stored locally/i,
       ),
     ).toBeVisible();
     expect(screen.getByText("OPML")).toBeVisible();

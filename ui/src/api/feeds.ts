@@ -813,6 +813,28 @@ export function useSubscribeFeed() {
   return useMappedMutation(mutation, mapVariables);
 }
 
+export function useFeedPreferences() {
+  const queryClient = useQueryClient();
+  const mutation = $api.useMutation(
+    "put",
+    "/api/vault/feeds/{id}/preferences",
+    {
+      onSuccess: () => invalidateFeedQueries(queryClient),
+    },
+  );
+  const mapVariables = useCallback(
+    ({
+      id,
+      ...body
+    }: Pick<Feed, "id"> & components["schemas"]["FeedPreferencesRequest"]) => ({
+      params: { path: { id } },
+      body,
+    }),
+    [],
+  );
+  return useMappedMutation(mutation, mapVariables);
+}
+
 export function useUpdateFeed() {
   const queryClient = useQueryClient();
   const mutation = $api.useMutation("patch", "/api/vault/feeds/{id}", {

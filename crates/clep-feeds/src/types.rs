@@ -21,6 +21,21 @@ pub struct Manifest {
 
 use chrono::{DateTime, Utc};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FeedVisibility {
+    Following,
+    Occasional,
+    Quiet,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EntryLayout {
+    Sources,
+    Atrium,
+    History,
+    Timeline,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FeedSummary {
     pub id: i64,
@@ -32,6 +47,8 @@ pub struct FeedSummary {
     pub group: String,
     pub tags: Vec<String>,
     pub subscribed: bool,
+    pub visibility: FeedVisibility,
+    pub exclusions: Vec<String>,
     pub etag: Option<String>,
     pub last_modified: Option<String>,
     pub last_fetch_at: Option<DateTime<Utc>>,

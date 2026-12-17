@@ -2,21 +2,23 @@
 use std::cell::Cell;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
 use std::thread;
 
 use chrono::{DateTime, Duration, SecondsFormat, Utc};
+use rusqlite::functions::FunctionFlags;
 use rusqlite::types::Value;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, params, params_from_iter};
 use tokio::sync::oneshot;
 
 use super::types::{
-    Entry, EntryCursor, EntryFilters, EntryPage, EntryPatch, EntryView, FeedRecord, FeedSummary,
-    FetchOutcome, FetchedEntry, ManifestFeed, MarkReadScope,
+    Entry, EntryCursor, EntryFilters, EntryLayout, EntryPage, EntryPatch, EntryView, FeedRecord,
+    FeedSummary, FeedVisibility, FetchOutcome, FetchedEntry, ManifestFeed, MarkReadScope,
 };
 
-pub const CURRENT_SCHEMA_VERSION: i64 = 3;
+pub const CURRENT_SCHEMA_VERSION: i64 = 4;
 pub const MAX_ENTRY_PAGE_BYTES: usize = 8 * 1_048_576;
 pub const MAX_RETAINED_ENTRIES_PER_FEED: usize = 5_000;
 pub const MAX_RETAINED_CONTENT_BYTES_PER_FEED: usize = 128 * 1_048_576;
@@ -114,8 +116,17 @@ enum Command {
     ListFeeds {
         reply: oneshot::Sender<Result<Vec<FeedSummary>, FeedStoreError>>,
     },
+    SetPreferences {
+        id: i64,
+        visibility: FeedVisibility,
+        exclusions: Vec<String>,
+        reply: oneshot::Sender<Result<FeedSummary, FeedStoreError>>,
+    },
     EntryCounts {
         reply: oneshot::Sender<Result<EntryCounts, FeedStoreError>>,
+    },
+    EntryTags {
+        reply: oneshot::Sender<Result<Vec<String>, FeedStoreError>>,
     },
     DueFeeds {
         now: DateTime<Utc>,
@@ -128,6 +139,8 @@ enum Command {
     },
     ListEntries {
         filters: EntryFilters,
+        layout: Option<EntryLayout>,
+        search: Option<String>,
         reply: oneshot::Sender<Result<EntryPage, FeedStoreError>>,
     },
     GetEntry {
@@ -141,6 +154,7 @@ enum Command {
     },
     MarkRead {
         scope: MarkReadScope,
+        layout: Option<EntryLayout>,
         reply: oneshot::Sender<Result<u64, FeedStoreError>>,
     },
     ScheduleRefresh {
@@ -229,8 +243,27 @@ impl FeedStoreHandle {
         self.request(|reply| Command::ListFeeds { reply }).await
     }
 
+    pub async fn set_preferences(
+        &self,
+        id: i64,
+        visibility: FeedVisibility,
+        exclusions: Vec<String>,
+    ) -> Result<FeedSummary, FeedStoreError> {
+        self.request(|reply| Command::SetPreferences {
+            id,
+            visibility,
+            exclusions,
+            reply,
+        })
+        .await
+    }
+
     pub async fn entry_counts(&self) -> Result<EntryCounts, FeedStoreError> {
         self.request(|reply| Command::EntryCounts { reply }).await
+    }
+
+    pub async fn entry_tag_names(&self) -> Result<Vec<String>, FeedStoreError> {
+        self.request(|reply| Command::EntryTags { reply }).await
     }
 
     pub async fn due_feeds(&self, now: DateTime<Utc>) -> Result<Vec<FeedRecord>, FeedStoreError> {
@@ -251,8 +284,22 @@ impl FeedStoreHandle {
     }
 
     pub async fn list_entries(&self, filters: EntryFilters) -> Result<EntryPage, FeedStoreError> {
-        self.request(|reply| Command::ListEntries { filters, reply })
-            .await
+        self.list_entries_with_layout(filters, None, None).await
+    }
+
+    pub async fn list_entries_with_layout(
+        &self,
+        filters: EntryFilters,
+        layout: Option<EntryLayout>,
+        search: Option<String>,
+    ) -> Result<EntryPage, FeedStoreError> {
+        self.request(|reply| Command::ListEntries {
+            filters,
+            layout,
+            search,
+            reply,
+        })
+        .await
     }
 
     pub async fn get_entry(&self, id: i64) -> Result<Entry, FeedStoreError> {
@@ -265,8 +312,20 @@ impl FeedStoreHandle {
     }
 
     pub async fn mark_read(&self, scope: MarkReadScope) -> Result<u64, FeedStoreError> {
-        self.request(|reply| Command::MarkRead { scope, reply })
-            .await
+        self.mark_read_with_layout(scope, None).await
+    }
+
+    pub async fn mark_read_with_layout(
+        &self,
+        scope: MarkReadScope,
+        layout: Option<EntryLayout>,
+    ) -> Result<u64, FeedStoreError> {
+        self.request(|reply| Command::MarkRead {
+            scope,
+            layout,
+            reply,
+        })
+        .await
     }
 
     pub async fn schedule_refresh(
@@ -389,8 +448,20 @@ fn worker_loop(opened: &mut OpenedConnection, rx: mpsc::Receiver<Command>) {
             Command::ListFeeds { reply } => {
                 let _ = reply.send(list_feeds(&opened.connection, None));
             }
+            Command::SetPreferences {
+                id,
+                visibility,
+                exclusions,
+                reply,
+            } => {
+                let result = set_preferences(&opened.connection, id, visibility, &exclusions);
+                let _ = reply.send(publish_mutation(opened, result));
+            }
             Command::EntryCounts { reply } => {
                 let _ = reply.send(entry_counts(&opened.connection));
+            }
+            Command::EntryTags { reply } => {
+                let _ = reply.send(entry_tag_names(&opened.connection));
             }
             Command::DueFeeds { now, reply } => {
                 let _ = reply.send(list_feeds(&opened.connection, Some(now)));
@@ -403,8 +474,13 @@ fn worker_loop(opened: &mut OpenedConnection, rx: mpsc::Receiver<Command>) {
                 let result = apply_fetch(&mut opened.connection, feed_id, outcome);
                 let _ = reply.send(publish_mutation(opened, result));
             }
-            Command::ListEntries { filters, reply } => {
-                let _ = reply.send(list_entries(&opened.connection, filters));
+            Command::ListEntries {
+                filters,
+                layout,
+                search,
+                reply,
+            } => {
+                let _ = reply.send(list_entries(&opened.connection, filters, layout, search));
             }
             Command::GetEntry { id, reply } => {
                 let _ = reply.send(entry_by_id(&opened.connection, id));
@@ -413,8 +489,12 @@ fn worker_loop(opened: &mut OpenedConnection, rx: mpsc::Receiver<Command>) {
                 let result = patch_entry(&mut opened.connection, id, patch);
                 let _ = reply.send(publish_mutation(opened, result));
             }
-            Command::MarkRead { scope, reply } => {
-                let result = mark_read(&opened.connection, scope);
+            Command::MarkRead {
+                scope,
+                layout,
+                reply,
+            } => {
+                let result = mark_read(&opened.connection, scope, layout);
                 let _ = reply.send(publish_mutation(opened, result));
             }
             Command::ScheduleRefresh {
@@ -1683,6 +1763,7 @@ fn rebuild_private_connection(opened: &mut OpenedConnection) -> Result<(), FeedS
         | OpenFlags::SQLITE_OPEN_NOFOLLOW;
     let connection = Connection::open_with_flags(&working_path, flags)?;
     configure_private_connection(&connection)?;
+    register_feed_functions(&connection)?;
     let old_connection = std::mem::replace(&mut opened.connection, connection);
     let old_directory = std::mem::replace(&mut opened.working_directory, working_directory);
     opened.working_path = working_path;
@@ -1831,6 +1912,19 @@ fn publish_mutation<T>(
     }
     Ok(value)
 }
+
+fn register_feed_functions(connection: &Connection) -> rusqlite::Result<()> {
+    // SQLite's built-in lower() only folds ASCII.
+    connection.create_scalar_function(
+        "feed_lower",
+        1,
+        FunctionFlags::SQLITE_UTF8
+            | FunctionFlags::SQLITE_DETERMINISTIC
+            | FunctionFlags::SQLITE_INNOCUOUS,
+        |context| Ok(context.get_raw(0).as_str()?.to_lowercase()),
+    )
+}
+
 fn initialize_connection(connection: &mut Connection) -> Result<(), FeedStoreError> {
     let schema_version: i64 =
         connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
@@ -1850,6 +1944,7 @@ fn initialize_connection(connection: &mut Connection) -> Result<(), FeedStoreErr
     )?;
     initialize_schema(connection, schema_version)?;
     connection.execute_batch("PRAGMA foreign_keys = ON;")?;
+    register_feed_functions(connection)?;
     Ok(())
 }
 
@@ -2022,17 +2117,35 @@ fn initialize_schema(
             normalize_timestamp_column(connection, table, column)?;
         }
     }
+    // Add these after the v2 migration, which can rebuild the feed table.
+    ensure_column(
+        connection,
+        "feed",
+        "visibility",
+        "TEXT NOT NULL DEFAULT 'following' CHECK (visibility IN ('following', 'occasional', 'quiet'))",
+    )?;
+    ensure_column(
+        connection,
+        "feed",
+        "exclusions",
+        "TEXT NOT NULL DEFAULT '[]'",
+    )?;
     connection.execute_batch(
         "
         CREATE UNIQUE INDEX IF NOT EXISTS idx_entry_feed_guid
             ON entry(feed_id, guid);
         CREATE INDEX IF NOT EXISTS idx_entry_sort
             ON entry(COALESCE(published_at, fetched_at) DESC, id DESC);
+        CREATE INDEX IF NOT EXISTS idx_entry_tag_name ON entry_tag(tag);
         CREATE INDEX IF NOT EXISTS idx_entry_feed_unread
             ON entry(feed_id) WHERE read_at IS NULL;
-        PRAGMA user_version = 3;
+        CREATE INDEX IF NOT EXISTS idx_entry_feed_sort
+            ON entry(feed_id, COALESCE(published_at, fetched_at) DESC, id DESC);
         ",
     )?;
+    if schema_version < CURRENT_SCHEMA_VERSION {
+        connection.pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION)?;
+    }
     Ok(())
 }
 
@@ -2202,18 +2315,39 @@ fn reconcile(connection: &mut Connection, feeds: Vec<ManifestFeed>) -> Result<()
     Ok(())
 }
 
+const FEED_COLUMNS: &str = "id, url, fetch_url, site_url, title, title_override, group_name, tags,
+    subscribed, etag, last_modified, last_fetch_at, next_fetch_at, error_count, last_error,
+    visibility, exclusions";
+
+fn set_preferences(
+    connection: &Connection,
+    id: i64,
+    visibility: FeedVisibility,
+    exclusions: &[String],
+) -> Result<FeedSummary, FeedStoreError> {
+    let visibility = match visibility {
+        FeedVisibility::Following => "following",
+        FeedVisibility::Occasional => "occasional",
+        FeedVisibility::Quiet => "quiet",
+    };
+    connection
+        .query_row(
+            &format!(
+                "UPDATE feed SET visibility = ?2, exclusions = ?3
+                 WHERE id = ?1 AND subscribed = 1 RETURNING {FEED_COLUMNS}"
+            ),
+            params![id, visibility, serde_json::to_string(exclusions)?],
+            feed_from_row,
+        )
+        .optional()?
+        .ok_or(FeedStoreError::FeedNotFound(id))
+}
+
 fn list_feeds(
     connection: &Connection,
     due_at: Option<DateTime<Utc>>,
 ) -> Result<Vec<FeedSummary>, FeedStoreError> {
-    let mut sql = String::from(
-        "
-        SELECT id, url, fetch_url, site_url, title, title_override, group_name, tags,
-               subscribed, etag, last_modified, last_fetch_at, next_fetch_at,
-               error_count, last_error
-        FROM feed
-        ",
-    );
+    let mut sql = format!("SELECT {FEED_COLUMNS} FROM feed");
     let mut values = Vec::new();
     if let Some(now) = due_at {
         sql.push_str(" WHERE subscribed = 1 AND next_fetch_at <= ?1");
@@ -2226,7 +2360,15 @@ fn list_feeds(
 }
 
 fn feed_from_row(row: &rusqlite::Row<'_>) -> Result<FeedSummary, rusqlite::Error> {
-    let tags: String = row.get(7)?;
+    let strings = |index: usize| {
+        serde_json::from_str::<Vec<String>>(row.get_ref(index)?.as_str()?).map_err(|error| {
+            rusqlite::Error::FromSqlConversionFailure(
+                index,
+                rusqlite::types::Type::Text,
+                Box::new(error),
+            )
+        })
+    };
     let last_fetch_at: Option<String> = row.get(11)?;
     let next_fetch_at: String = row.get(12)?;
     Ok(FeedSummary {
@@ -2237,13 +2379,14 @@ fn feed_from_row(row: &rusqlite::Row<'_>) -> Result<FeedSummary, rusqlite::Error
         title: row.get(4)?,
         title_override: row.get(5)?,
         group: row.get(6)?,
-        tags: serde_json::from_str(&tags).map_err(|error| {
-            rusqlite::Error::FromSqlConversionFailure(
-                7,
-                rusqlite::types::Type::Text,
-                Box::new(error),
-            )
-        })?,
+        tags: strings(7)?,
+        visibility: match row.get_ref(15)?.as_str()? {
+            "following" => FeedVisibility::Following,
+            "occasional" => FeedVisibility::Occasional,
+            "quiet" => FeedVisibility::Quiet,
+            _ => return Err(rusqlite::Error::InvalidQuery),
+        },
+        exclusions: strings(16)?,
         subscribed: row.get(8)?,
         etag: row.get(9)?,
         last_modified: row.get(10)?,
@@ -2488,6 +2631,13 @@ fn enforce_retention_quotas(
     Ok(())
 }
 
+fn entry_tag_names(connection: &Connection) -> Result<Vec<String>, FeedStoreError> {
+    let mut statement = connection.prepare("SELECT DISTINCT tag FROM entry_tag ORDER BY tag")?;
+    Ok(statement
+        .query_map([], |row| row.get(0))?
+        .collect::<Result<_, _>>()?)
+}
+
 fn entry_counts(connection: &Connection) -> Result<EntryCounts, FeedStoreError> {
     connection
         .query_row(
@@ -2507,70 +2657,177 @@ fn entry_counts(connection: &Connection) -> Result<EntryCounts, FeedStoreError> 
         .map_err(Into::into)
 }
 
-fn list_entries(
-    connection: &Connection,
-    filters: EntryFilters,
-) -> Result<EntryPage, FeedStoreError> {
-    let mut sql = String::from(
-        "
-        SELECT e.id, e.feed_id, e.guid, e.url, e.title, e.author, e.content_html,
-               e.published_at, e.fetched_at, e.read_at IS NOT NULL,
-               e.bookmarked_at IS NOT NULL
-        FROM entry e
-        JOIN feed f ON f.id = e.feed_id
-        WHERE 1 = 1
-        ",
-    );
-    let mut values = Vec::new();
-    match filters.view {
+fn push_entry_scope(
+    sql: &mut String,
+    values: &mut Vec<Value>,
+    layout: Option<EntryLayout>,
+    view: EntryView,
+    feed_ids: Vec<i64>,
+    groups: Vec<String>,
+    tag: Option<String>,
+) {
+    match view {
         EntryView::All => {}
         EntryView::Unread => sql.push_str(" AND e.read_at IS NULL"),
         EntryView::Saved => sql.push_str(" AND e.bookmarked_at IS NOT NULL"),
     }
     push_in_clause(
-        &mut sql,
-        &mut values,
+        sql,
+        values,
         " AND e.feed_id IN ",
-        filters.feed_ids.into_iter().map(Value::from),
+        feed_ids.into_iter().map(Value::from),
     );
     push_in_clause(
-        &mut sql,
-        &mut values,
+        sql,
+        values,
         " AND f.group_name IN ",
-        filters.groups.into_iter().map(Value::from),
+        groups.into_iter().map(Value::from),
     );
-    if let Some(tag) = filters.tag {
+    if let Some(tag) = tag {
         sql.push_str(
             " AND EXISTS (SELECT 1 FROM entry_tag et WHERE et.entry_id = e.id AND et.tag = ",
         );
-        push_placeholder(&mut sql, &mut values, tag.into());
+        push_placeholder(sql, values, tag.into());
         sql.push(')');
     }
-    if let Some(cursor) = filters.cursor {
-        let timestamp = datetime_to_db(cursor.sort_ts);
-        sql.push_str(" AND (COALESCE(e.published_at, e.fetched_at) < ");
-        push_placeholder(&mut sql, &mut values, timestamp.clone().into());
-        sql.push_str(" OR (COALESCE(e.published_at, e.fetched_at) = ");
-        push_placeholder(&mut sql, &mut values, timestamp.into());
-        sql.push_str(" AND e.id < ");
-        push_placeholder(&mut sql, &mut values, cursor.id.into());
-        sql.push_str("))");
+    let Some(layout) = layout else {
+        // Legacy callers include retained entries from unsubscribed feeds.
+        return;
+    };
+    if view != EntryView::Saved {
+        sql.push_str(" AND f.subscribed = 1");
+        if layout != EntryLayout::History {
+            sql.push_str(
+                " AND (f.exclusions = '[]' OR NOT EXISTS (
+                    SELECT 1 FROM json_each(f.exclusions) x
+                    WHERE instr(feed_lower(e.title), feed_lower(x.value)) > 0
+                ))",
+            );
+        }
     }
-    sql.push_str(" ORDER BY COALESCE(e.published_at, e.fetched_at) DESC, e.id DESC LIMIT ");
+    match layout {
+        EntryLayout::Sources => sql.push_str(" AND f.visibility != 'quiet'"),
+        EntryLayout::Atrium => sql.push_str(" AND f.visibility = 'following'"),
+        EntryLayout::History | EntryLayout::Timeline => {}
+    }
+}
+
+fn push_cursor_pair(sql: &mut String, values: &mut Vec<Value>, cursor: EntryCursor) {
+    sql.push('(');
+    push_placeholder(sql, values, datetime_to_db(cursor.sort_ts).into());
+    sql.push_str(", ");
+    push_placeholder(sql, values, cursor.id.into());
+    sql.push(')');
+}
+
+fn list_entries(
+    connection: &Connection,
+    filters: EntryFilters,
+    layout: Option<EntryLayout>,
+    search: Option<String>,
+) -> Result<EntryPage, FeedStoreError> {
+    let per_source = match layout {
+        Some(EntryLayout::Sources) => Some(3),
+        Some(EntryLayout::Atrium) => Some(1),
+        _ => None,
+    };
+    let content = if layout.is_none() {
+        "e.content_html"
+    } else {
+        "NULL"
+    };
+    let projection = |sql: &mut String| {
+        write!(
+            sql,
+            "SELECT e.id, e.feed_id, e.guid, e.url, e.title, e.author, {content},
+                    e.published_at, e.fetched_at, e.read_at IS NOT NULL, e.bookmarked_at IS NOT NULL"
+        )
+        .unwrap();
+    };
+    let mut sql = String::new();
+    if per_source.is_some() {
+        // Rank just keys. The cursor is applied to the winning rows, never to
+        // individual posts: older posts cannot bring back a previous source.
+        sql.push_str(
+            "WITH ranked AS MATERIALIZED (
+                SELECT e.id, e.feed_id, COALESCE(e.published_at, e.fetched_at) AS ts,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY e.feed_id
+                           ORDER BY COALESCE(e.published_at, e.fetched_at) DESC, e.id DESC
+                       ) AS pos",
+        );
+    } else {
+        projection(&mut sql);
+    }
+    sql.push_str(" FROM entry e JOIN feed f ON f.id = e.feed_id WHERE 1 = 1");
+    let mut values = Vec::new();
+    push_entry_scope(
+        &mut sql,
+        &mut values,
+        layout,
+        filters.view,
+        filters.feed_ids,
+        filters.groups,
+        filters.tag,
+    );
+    if let Some(term) = search.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        values.push(term.to_lowercase().into());
+        let index = values.len();
+        write!(
+            sql,
+            " AND (instr(feed_lower(e.title), ?{index}) > 0 OR
+                   instr(feed_lower(COALESCE(f.title_override, NULLIF(f.title, ''), f.url)), ?{index}) > 0)"
+        )
+        .unwrap();
+    }
     let limit = filters.limit.clamp(1, 500);
-    push_placeholder(&mut sql, &mut values, ((limit + 1) as i64).into());
+    if let Some(cap) = per_source {
+        sql.push_str(
+            "), heads AS (
+                SELECT feed_id, ts, id FROM ranked WHERE pos = 1",
+        );
+        if let Some(cursor) = filters.cursor {
+            sql.push_str(" AND (ts, id) < ");
+            push_cursor_pair(&mut sql, &mut values, cursor);
+        }
+        sql.push_str(" ORDER BY ts DESC, id DESC LIMIT ");
+        push_placeholder(&mut sql, &mut values, ((limit + 1) as i64).into());
+        sql.push_str(") ");
+        projection(&mut sql);
+        write!(
+            sql,
+            " FROM heads h JOIN ranked r ON r.feed_id = h.feed_id AND r.pos <= {cap}
+              JOIN entry e ON e.id = r.id
+              ORDER BY h.ts DESC, h.id DESC, r.pos ASC"
+        )
+        .unwrap();
+    } else {
+        if let Some(cursor) = filters.cursor {
+            sql.push_str(" AND (COALESCE(e.published_at, e.fetched_at), e.id) < ");
+            push_cursor_pair(&mut sql, &mut values, cursor);
+        }
+        sql.push_str(" ORDER BY COALESCE(e.published_at, e.fetched_at) DESC, e.id DESC LIMIT ");
+        push_placeholder(&mut sql, &mut values, ((limit + 1) as i64).into());
+    }
 
     #[cfg(test)]
     increment_observed_query_count();
     let mut statement = connection.prepare(&sql)?;
     let mut rows = statement.query(params_from_iter(values))?;
-    let mut entries = Vec::new();
+    let mut entries = Vec::<Entry>::new();
     let mut serialized_entries_bytes = 0_usize;
     let mut has_more = false;
+    let mut items = 0;
+    let mut item_start = 0;
     while let Some(row) = rows.next()? {
-        if entries.len() == limit {
-            has_more = true;
-            break;
+        let feed_id: i64 = row.get(1)?;
+        if per_source.is_none() || entries.last().is_none_or(|last| last.feed_id != feed_id) {
+            if items == limit {
+                has_more = true;
+                break;
+            }
+            item_start = entries.len();
+            items += 1;
         }
         let entry = entry_from_row(row)?;
         let entry_bytes = serialized_entry_size(&entry);
@@ -2578,6 +2835,7 @@ fn list_entries(
             .saturating_add(usize::from(!entries.is_empty()))
             .saturating_add(entry_bytes);
         if serialized_page_size(candidate_bytes, None) > MAX_ENTRY_PAGE_BYTES {
+            entries.truncate(item_start);
             if entries.is_empty() {
                 return Err(FeedStoreError::EntryPageItemTooLarge(entry.id));
             }
@@ -2601,21 +2859,28 @@ fn list_entries(
         .fold(0_usize, usize::saturating_add)
         .saturating_add(entry_sizes.len().saturating_sub(1));
     let next_cursor = loop {
-        let cursor = has_more.then(|| entries.last()).flatten().map(entry_cursor);
+        // A grouped page is byte-limited in whole sources. Its next cursor
+        // always names the newest post in the last complete source.
+        let start = match entries.last() {
+            None => break None,
+            Some(last) if per_source.is_some() => entries
+                .iter()
+                .rposition(|entry| entry.feed_id != last.feed_id)
+                .map_or(0, |index| index + 1),
+            Some(_) => entries.len() - 1,
+        };
+        let cursor = has_more.then(|| entry_cursor(&entries[start]));
         if serialized_page_size(serialized_entries_bytes, cursor.as_ref()) <= MAX_ENTRY_PAGE_BYTES {
             break cursor;
         }
-        if entries.len() == 1 {
+        if start == 0 {
             return Err(FeedStoreError::EntryPageItemTooLarge(entries[0].id));
         }
         has_more = true;
-        let removed_bytes = entry_sizes
-            .pop()
-            .expect("entry sizes remain aligned with entries");
-        entries.pop();
-        serialized_entries_bytes = serialized_entries_bytes
-            .saturating_sub(removed_bytes)
-            .saturating_sub(usize::from(!entries.is_empty()));
+        entries.truncate(start);
+        for size in entry_sizes.drain(start..) {
+            serialized_entries_bytes = serialized_entries_bytes.saturating_sub(size + 1);
+        }
     };
     Ok(EntryPage {
         entries,
@@ -2825,45 +3090,26 @@ fn entry_by_id(connection: &Connection, id: i64) -> Result<Entry, FeedStoreError
     Ok(entry)
 }
 
-fn mark_read(connection: &Connection, scope: MarkReadScope) -> Result<u64, FeedStoreError> {
-    let mut sql = String::from(
-        "
-        UPDATE entry SET read_at = ?1
-        WHERE read_at IS NULL
-        ",
-    );
+fn mark_read(
+    connection: &Connection,
+    scope: MarkReadScope,
+    layout: Option<EntryLayout>,
+) -> Result<u64, FeedStoreError> {
+    let mut sql =
+        String::from("UPDATE entry AS e SET read_at = ?1 FROM feed AS f WHERE f.id = e.feed_id");
     let mut values = vec![Value::Text(datetime_to_db(Utc::now()))];
-    push_in_clause(
+    push_entry_scope(
         &mut sql,
         &mut values,
-        " AND feed_id IN ",
-        scope.feed_ids.into_iter().map(Value::from),
+        layout,
+        EntryView::Unread,
+        scope.feed_ids,
+        scope.groups,
+        scope.tag,
     );
-    if !scope.groups.is_empty() {
-        sql.push_str(" AND feed_id IN (SELECT id FROM feed WHERE group_name IN ");
-        push_in_list(
-            &mut sql,
-            &mut values,
-            scope.groups.into_iter().map(Value::from),
-        );
-        sql.push(')');
-    }
-    if let Some(tag) = scope.tag {
-        sql.push_str(
-            " AND EXISTS (SELECT 1 FROM entry_tag et WHERE et.entry_id = entry.id AND et.tag = ",
-        );
-        push_placeholder(&mut sql, &mut values, tag.into());
-        sql.push(')');
-    }
     if let Some(before) = scope.before {
-        let timestamp = datetime_to_db(before.sort_ts);
-        sql.push_str(" AND (COALESCE(published_at, fetched_at) < ");
-        push_placeholder(&mut sql, &mut values, timestamp.clone().into());
-        sql.push_str(" OR (COALESCE(published_at, fetched_at) = ");
-        push_placeholder(&mut sql, &mut values, timestamp.into());
-        sql.push_str(" AND id <= ");
-        push_placeholder(&mut sql, &mut values, before.id.into());
-        sql.push_str("))");
+        sql.push_str(" AND (COALESCE(e.published_at, e.fetched_at), e.id) <= ");
+        push_cursor_pair(&mut sql, &mut values, before);
     }
     Ok(connection.execute(&sql, params_from_iter(values))? as u64)
 }
@@ -3354,10 +3600,10 @@ mod tests {
     use rusqlite::{Connection, OptionalExtension};
     use tempfile::TempDir;
 
-    use super::{FeedStoreError, FeedStoreHandle};
+    use super::{CURRENT_SCHEMA_VERSION, FeedStoreError, FeedStoreHandle};
     use crate::types::{
-        Entry, EntryCursor, EntryFilters, EntryPatch, EntryView, FetchOutcome, FetchedEntry,
-        ManifestFeed, MarkReadScope,
+        Entry, EntryCursor, EntryFilters, EntryLayout, EntryPatch, EntryView, FeedVisibility,
+        FetchOutcome, FetchedEntry, ManifestFeed, MarkReadScope,
     };
 
     fn ts(value: &str) -> DateTime<Utc> {
@@ -4214,7 +4460,7 @@ mod tests {
             error,
             FeedStoreError::UnsupportedSchemaVersion {
                 found: 99,
-                current: 3
+                current: CURRENT_SCHEMA_VERSION
             }
         ));
 
@@ -4270,7 +4516,7 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(version, 3);
+        assert_eq!(version, CURRENT_SCHEMA_VERSION);
         assert_eq!(fetch_url_column, 1);
     }
 
@@ -4331,7 +4577,7 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(version, 3);
+        assert_eq!(version, CURRENT_SCHEMA_VERSION);
         assert_eq!(stored_group, "");
         assert_eq!(group_not_null, 1);
     }
@@ -4570,6 +4816,173 @@ mod tests {
         assert_eq!(stored.title, "Edited upstream title");
         assert_eq!(stored.fetched_at, ts("2026-08-09T12:00:00Z"));
         assert_eq!(stored.published_at, Some(ts("2026-08-09T10:00:00Z")));
+    }
+
+    #[tokio::test]
+    async fn sources_page_whole_groups_by_their_newest_eligible_entry() {
+        let (store, _temp) = open_test_store().await;
+        store
+            .reconcile(vec![
+                manifest_feed("https://one.example/feed", "News", &[]),
+                manifest_feed("https://two.example/feed", "News", &[]),
+                manifest_feed("https://three.example/feed", "Work", &[]),
+            ])
+            .await
+            .unwrap();
+        let feeds = store.list_feeds().await.unwrap();
+        let now = ts("2026-08-09T12:00:00Z");
+        for (index, posts) in [
+            vec![("a", 1), ("a2", 2)],
+            vec![("b", 1), ("b2", 5), ("b3", 6), ("b4", 7)],
+            vec![("c", 3), ("promo", 0)],
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let entries = posts
+                .into_iter()
+                .map(|(guid, age)| fetched_entry(guid, Some(now - Duration::hours(age))))
+                .collect();
+            store
+                .apply_fetch(
+                    feeds[index].id,
+                    success(entries, now, now + Duration::hours(1)),
+                )
+                .await
+                .unwrap();
+        }
+        store
+            .set_preferences(
+                feeds[2].id,
+                FeedVisibility::Occasional,
+                vec!["PROMO".into()],
+            )
+            .await
+            .unwrap();
+        let page = |cursor| {
+            store.list_entries_with_layout(
+                EntryFilters {
+                    limit: 1,
+                    cursor,
+                    ..filters(EntryView::Unread)
+                },
+                Some(EntryLayout::Sources),
+                None,
+            )
+        };
+        store.reset_observed_queries().await.unwrap();
+        let first = page(None).await.unwrap();
+        assert!(store.observed_queries().await.unwrap() <= 2);
+        assert_eq!(
+            first
+                .entries
+                .iter()
+                .map(|e| e.guid.as_str())
+                .collect::<Vec<_>>(),
+            ["b", "b2", "b3"]
+        );
+        assert!(first.entries.iter().all(|e| e.content_html.is_none()));
+        let cursor = first.next_cursor.unwrap();
+        assert_eq!(cursor.id, first.entries[0].id);
+        let second = page(Some(cursor)).await.unwrap();
+        assert_eq!(
+            second
+                .entries
+                .iter()
+                .map(|e| e.guid.as_str())
+                .collect::<Vec<_>>(),
+            ["a", "a2"]
+        );
+        let third = page(Some(second.next_cursor.unwrap())).await.unwrap();
+        assert_eq!(third.entries[0].guid, "c");
+        assert!(third.next_cursor.is_none());
+
+        let search = store
+            .list_entries_with_layout(
+                EntryFilters {
+                    feed_ids: vec![feeds[0].id, feeds[1].id],
+                    groups: vec!["News".into()],
+                    ..filters(EntryView::All)
+                },
+                Some(EntryLayout::Sources),
+                Some("B4".into()),
+            )
+            .await
+            .unwrap();
+        assert_eq!(search.entries.len(), 1);
+        assert_eq!(search.entries[0].guid, "b4");
+
+        let atrium = store
+            .list_entries_with_layout(filters(EntryView::All), Some(EntryLayout::Atrium), None)
+            .await
+            .unwrap();
+        assert_eq!(
+            atrium
+                .entries
+                .iter()
+                .map(|e| e.guid.as_str())
+                .collect::<Vec<_>>(),
+            ["b", "a"]
+        );
+    }
+
+    #[tokio::test]
+    async fn local_preferences_survive_reconcile_and_reopen_but_require_a_subscription() {
+        let (store, temp) = open_test_store().await;
+        let mut feed = manifest_feed("https://one.example/feed", "News", &[]);
+        let id = add_feed(&store, feed.clone()).await;
+        let now = ts("2026-08-09T12:00:00Z");
+        store
+            .apply_fetch(id, success(vec![fetched_entry("kept", None)], now, now))
+            .await
+            .unwrap();
+        store
+            .set_preferences(id, FeedVisibility::Quiet, vec!["offer".into()])
+            .await
+            .unwrap();
+        drop(store);
+
+        let store = FeedStoreHandle::open(&temp.path().join("feeds.db")).unwrap();
+        feed.group = "Work".into();
+        store.reconcile(vec![feed]).await.unwrap();
+        let updated = store.list_feeds().await.unwrap().remove(0);
+        assert_eq!(updated.visibility, FeedVisibility::Quiet);
+        assert_eq!(updated.exclusions, ["offer"]);
+        let entry = entries_by_guid(&store).await.remove("kept").unwrap();
+        store
+            .patch_entry(
+                entry.id,
+                EntryPatch {
+                    bookmarked: Some(true),
+                    ..EntryPatch::default()
+                },
+            )
+            .await
+            .unwrap();
+        store.reconcile(vec![]).await.unwrap();
+        assert!(matches!(
+            store
+                .set_preferences(id, FeedVisibility::Following, vec![])
+                .await,
+            Err(FeedStoreError::FeedNotFound(_))
+        ));
+        let page = store
+            .list_entries_with_layout(
+                EntryFilters {
+                    feed_ids: vec![id],
+                    ..filters(EntryView::All)
+                },
+                Some(EntryLayout::History),
+                None,
+            )
+            .await
+            .unwrap();
+        assert!(page.entries.is_empty());
+        let saved = store
+            .list_entries_with_layout(filters(EntryView::Saved), Some(EntryLayout::Timeline), None)
+            .await
+            .unwrap();
+        assert_eq!(saved.entries[0].id, entry.id);
     }
 
     #[tokio::test]

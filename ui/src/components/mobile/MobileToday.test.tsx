@@ -5,6 +5,7 @@ import type { AgendaResponse } from "#/api/tasks";
 
 const m = vi.hoisted(() => ({
   journal: { data: null as unknown },
+  useFeeds: vi.fn(),
   agenda: { data: undefined as AgendaResponse | undefined },
   reading: [] as Array<{
     id: string;
@@ -60,6 +61,10 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => m.navigate }));
+vi.mock("#/components/FeatureFlagsProvider", () => ({
+  useFeatureFlags: () => ({ feeds: false }),
+}));
+vi.mock("#/api/feeds", () => ({ useFeeds: m.useFeeds }));
 vi.mock("#/api/journal", () => ({ useJournalToday: () => m.journal }));
 vi.mock("#/api/tasks", () => ({
   useAgenda: () => m.agenda,
@@ -174,6 +179,15 @@ describe("MobileToday", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Good morning" }),
     ).toBeVisible();
+  });
+
+  it("does not request subscriptions when feeds are disabled", () => {
+    render(<MobileToday />);
+
+    expect(
+      screen.queryByRole("heading", { name: "Latest from feeds" }),
+    ).not.toBeInTheDocument();
+    expect(m.useFeeds).not.toHaveBeenCalled();
   });
 
   it("opens a new note from the capture action", async () => {

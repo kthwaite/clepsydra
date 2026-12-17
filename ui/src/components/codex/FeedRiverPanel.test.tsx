@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { components } from "#/api/schema";
 
@@ -18,6 +19,9 @@ const panelMocks = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => panelMocks.navigate,
+  Link: ({ to, children }: { to: string; children: ReactNode }) => (
+    <a href={to}>{children}</a>
+  ),
 }));
 
 vi.mock("#/api/feeds", () => ({
@@ -25,19 +29,7 @@ vi.mock("#/api/feeds", () => ({
 }));
 
 vi.mock("#/components/codex/FeedRiver", () => ({
-  FeedRiver: ({
-    compact,
-    filters,
-  }: {
-    compact?: boolean;
-    filters: { view: string };
-  }) => (
-    <div
-      data-testid="feed-river"
-      data-compact={String(compact)}
-      data-view={filters.view}
-    />
-  ),
+  FeedRiver: () => <section aria-label="Feed river" />,
 }));
 
 import { FeedRiverPanel } from "#/components/codex/FeedRiverPanel";
@@ -92,7 +84,7 @@ describe("FeedRiverPanel", () => {
     expect(
       screen.getByRole("status", { name: /loading feed subscriptions/i }),
     ).toBeInTheDocument();
-    expect(screen.queryByTestId("feed-river")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Feed river" })).toBeNull();
   });
 
   it("offers feed setup when the vault has no subscriptions", async () => {
@@ -112,7 +104,7 @@ describe("FeedRiverPanel", () => {
     render(<FeedRiverPanel />);
 
     expect(screen.getByText(/no feed subscriptions/i)).toBeInTheDocument();
-    expect(screen.queryByTestId("feed-river")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Feed river" })).toBeNull();
 
     const setUp = screen.getByRole("button", { name: /set up feeds/i });
     await user.click(setUp);
@@ -141,91 +133,55 @@ describe("FeedRiverPanel", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       /line 12.*unknown feed option `interval`/i,
     );
-    expect(screen.getByTestId("feed-river")).toHaveAttribute(
-      "data-compact",
-      "true",
-    );
+    expect(screen.getByRole("region", { name: "Feed river" })).toBeVisible();
   });
 
-  it("defaults to all, toggles Hide read, and keeps Saved independent", async () => {
-    const user = userEvent.setup();
-    panelMocks.feedsQuery.data = activeFeedList;
-
-    const { rerender } = render(<FeedRiverPanel />);
-
-    const river = screen.getByTestId("feed-river");
-    expect(river).toHaveAttribute("data-compact", "true");
-    expect(river).toHaveAttribute("data-view", "all");
-    expect(screen.getByText("12 unread · 6 saved · 1 source")).toBeVisible();
-
-    const hideRead = screen.getByRole("button", { name: /^hide read/i });
-    expect(hideRead).toHaveAttribute("aria-pressed", "false");
-    await user.click(hideRead);
-    expect(river).toHaveAttribute("data-view", "unread");
-    expect(hideRead).toHaveAttribute("aria-pressed", "true");
-
-    await user.click(hideRead);
-    expect(river).toHaveAttribute("data-view", "all");
-    expect(hideRead).toHaveAttribute("aria-pressed", "false");
-
-    await user.click(screen.getByRole("button", { name: /^saved/i }));
-    expect(river).toHaveAttribute("data-view", "saved");
-    expect(screen.getByRole("button", { name: /^saved/i })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-
-    panelMocks.feedsQuery.data = {
-      ...activeFeedList,
-      counts: {
-        unread: 7,
-        all: 46,
-        saved: 8,
-      },
-    };
-    rerender(<FeedRiverPanel />);
-
-    expect(screen.getByText("7 unread · 8 saved · 1 source")).toBeVisible();
-    expect(screen.getByRole("button", { name: /^hide read/i })).toBeVisible();
-    expect(screen.getByRole("button", { name: /^saved/i })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-
-    await user.click(screen.getByRole("button", { name: /open feed reader/i }));
-
-    expect(panelMocks.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        to: "/feeds",
-        search: expect.objectContaining({ view: "saved" }),
-      }),
-    );
-  });
-
-  it("keeps counts and the reader action in a wrapping 320px Card header", () => {
-    panelMocks.feedsQuery.data = activeFeedList;
-    render(
-      <div style={{ width: 320 }}>
-        <FeedRiverPanel />
-      </div>,
-    );
-
-    const caption = screen.getByText("12 unread · 6 saved · 1 source");
-    const action = screen.getByRole("button", { name: "Open feed reader" });
-    expect(caption).toBeVisible();
-
-    expect(screen.getByRole("button", { name: /^hide read/i })).toBeVisible();
-    expect(screen.getByRole("button", { name: /^saved/i })).toBeVisible();
-    expect(action).toBeVisible();
-  });
-
-  it("uses quiet toggles, never the inverted ink fill", () => {
+  it("links to all sources without counts or reader filters", () => {
     panelMocks.feedsQuery.data = activeFeedList;
     render(<FeedRiverPanel />);
-    for (const name of [/^hide read/i, /^saved/i]) {
-      expect(screen.getByRole("button", { name }).className).not.toMatch(
-        /\bbg-ink\b|uppercase|tracking-/,
-      );
-    }
+
+    expect(
+      screen.getByRole("heading", { name: "Latest from feeds" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "All sources" })).toHaveAttribute(
+      "href",
+      "/feeds",
+    );
+    expect(screen.queryByText(/unread|saved|hide read/i)).toBeNull();
+  });
+
+  it.each(["quiet", "occasional"] as const)(
+    "distinguishes %s subscriptions from an unconfigured vault",
+    (visibility) => {
+      panelMocks.feedsQuery.data = {
+        ...activeFeedList,
+        groups: activeFeedList.groups.map((group) => ({
+          ...group,
+          feeds: group.feeds.map((feed) => ({ ...feed, visibility })),
+        })),
+      };
+
+      render(<FeedRiverPanel />);
+
+      expect(screen.getByText(/set a source to following/i)).toBeVisible();
+      expect(screen.getByRole("link", { name: "All sources" })).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: /set up feeds/i }),
+      ).toBeNull();
+      expect(screen.queryByRole("region", { name: "Feed river" })).toBeNull();
+    },
+  );
+
+  it("shows the server's error without suggesting the vault has no feeds", () => {
+    panelMocks.feedsQuery.isError = true;
+    panelMocks.feedsQuery.error = new Error("Cannot read feeds.toml");
+
+    render(<FeedRiverPanel />);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Cannot read feeds.toml",
+    );
+    expect(screen.queryByText(/no feed subscriptions/i)).toBeNull();
+    expect(screen.getByRole("link", { name: "All sources" })).toBeVisible();
   });
 });

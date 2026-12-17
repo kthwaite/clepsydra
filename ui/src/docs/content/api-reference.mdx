@@ -328,8 +328,13 @@ Subscribe to a feed. Responses: `201`; `400`; `409`; `500`.
 Delete feed. Responses: `200`; `400`; `404`; `409`; `500`.
 ### `PATCH /api/vault/feeds/{id}`
 Update feed. Responses: `200`; `400`; `404`; `409`; `500`.
+### `PUT /api/vault/feeds/{id}/preferences`
+Set visibility and title exclusions for a subscribed source. Responses: `200`; `400`; `404`; `500`.
 ### `GET /api/vault/feeds/entries`
-List entries. Responses: `200`; `400`; `500`.
+List entries. Search titles and source names with `q`. Set `layout` to `sources`
+or `atrium` to page by publication, `history` for one feed, or `timeline` to page
+by post. Explicit layouts omit article HTML; request the entry by ID for its
+stored copy. Responses: `200`; `400`; `500`.
 ### `GET /api/vault/feeds/entries/{id}`
 Get one entry. Responses: `200`; `404`; `500`.
 ### `PATCH /api/vault/feeds/entries/{id}`

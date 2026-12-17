@@ -1,41 +1,127 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Button as AriaButton } from "react-aria-components";
+import { useNavigate } from "@tanstack/react-router";
+import { ArrowUpRight } from "lucide-react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { formatApiError } from "#/api/error";
 import {
+  type EntryFilters,
   type EntryView,
+  type Feed,
   type FeedEntry,
   feedEntriesInfiniteOptions,
-  useFeedEntry,
   useFeeds,
   useMarkFeedEntriesRead,
   usePatchFeedEntry,
 } from "#/api/feeds";
-import { Button, buttonStyles } from "#/components/ui/button";
+import { Button } from "#/components/ui/button";
 import { cn } from "#/lib/cn";
-import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
-import { feedEntryBoundary, formatFeedDay, formatFeedTime } from "#/lib/time";
-import { normalizeFeedEntryTags, safeFeedEntryUrl } from "./FeedReaderPane";
+import {
+  feedEntryBoundary,
+  formatFeedDay,
+  formatRelativeTime,
+} from "#/lib/time";
+import { FeedEntryActions, FeedEntryActionsProvider } from "./FeedEntryActions";
+import { ExcludedTitle, FeedPreferences } from "./FeedPreferences";
+import { safeFeedEntryUrl } from "./FeedReaderPane";
+import "./feeds.css";
 
-/**
- * How long a row that this river just marked read stays on screen. Long enough
- * to hold its place through the click that read it, then to animate out —
- * `cl-feed-exit` in main.css holds still for the first stretch and collapses
- * over the rest, so the list never reorders under the pointer.
- */
-const READ_ROW_EXIT_MS = 700;
+export type FeedRiverFilters = EntryFilters & { view: EntryView };
 
-/** Native <a> links never get React Aria's data attributes, so they take
- *  the native focus ring and a plain hover. */
-const NATIVE_LINK_BUTTON = cn(FOCUS_RING_NATIVE, "hover:bg-accent/90");
+function errorMessage(error: unknown, fallback: string) {
+  if (typeof error === "object" && error && "message" in error)
+    return String(error.message);
+  return formatApiError(error, fallback);
+}
 
-export type FeedRiverFilters = {
-  view: EntryView;
-  /** Empty or absent means every group; otherwise the union of these groups. */
-  group?: string[];
-  /** Empty or absent means every feed; otherwise the union of these feeds. */
-  feed?: number[];
-  tag?: string;
-};
+function host(url: string | null | undefined) {
+  const safe = safeFeedEntryUrl(url);
+  if (safe) return new URL(safe).hostname.replace(/^www\./i, "");
+}
+
+function SourceLink({ feed }: { feed: Feed }) {
+  const navigate = useNavigate();
+  return (
+    <a
+      className="feed-source"
+      href={`/feeds?source=${feed.id}`}
+      onClick={(event) => {
+        if (
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey ||
+          event.button !== 0
+        )
+          return;
+        event.preventDefault();
+        void navigate({ to: "/feeds", search: { source: feed.id } });
+      }}
+    >
+      {feed.title_override || feed.title || host(feed.url)}
+    </a>
+  );
+}
+
+function useHeadlineKeys(compact: boolean, preview: (id: number) => void) {
+  const list = useRef<HTMLElement>(null);
+  const openPreview = useEffectEvent(preview);
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const root = list.current;
+      if (
+        !root ||
+        event.defaultPrevented ||
+        event.altKey ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.isComposing ||
+        root.closest("[hidden], [inert], [aria-hidden=true]")
+      )
+        return;
+      const target = event.target;
+      const headline =
+        target instanceof HTMLElement &&
+        root.contains(target) &&
+        target.hasAttribute("data-feed-entry-id")
+          ? target
+          : null;
+      if (
+        !headline &&
+        (compact || (target !== document.body && target !== root.parentElement))
+      )
+        return;
+      if (event.key === "j" || event.key === "k") {
+        const links = root.querySelectorAll<HTMLElement>(
+          "[data-feed-entry-id]",
+        );
+        const index = headline
+          ? Array.prototype.indexOf.call(links, headline)
+          : -1;
+        const next =
+          event.key === "j"
+            ? index + 1
+            : index === -1
+              ? links.length - 1
+              : index - 1;
+        event.preventDefault();
+        links[next]?.focus();
+      } else if (headline && event.key === " ") {
+        event.preventDefault();
+        openPreview(Number(headline.dataset.feedEntryId));
+      } else if (headline && event.key === "s" && !event.repeat) {
+        event.preventDefault();
+        headline
+          .closest("article")
+          ?.querySelector<HTMLButtonElement>("[data-feed-save]")
+          ?.click();
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [compact]);
+  return list;
+}
 
 export function FeedRiver({
   filters,
@@ -48,726 +134,235 @@ export function FeedRiver({
   selectedEntryId?: number;
   onSelectEntry?: (id: number) => void;
 }) {
-  const entriesQuery = useInfiniteQuery(feedEntriesInfiniteOptions(filters));
-  const feedsQuery = useFeeds();
-  const selectedEntryQuery = useFeedEntry(
-    compact ? undefined : selectedEntryId,
-  );
-  const patchEntry = usePatchFeedEntry();
-  const markEntriesRead = useMarkFeedEntriesRead();
-  const [selectedEntrySnapshot, setSelectedEntrySnapshot] =
-    useState<FeedEntry | null>(null);
-  const [tagEditorId, setTagEditorId] = useState<number | null>(null);
-  // Rows this river marked read, held by id until the query drops them so the
-  // departure can be animated instead of reordering the list on the click.
-  const readHere = useRef(new Map<number, FeedEntry>());
-  const exitTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
-  const [departing, setDeparting] = useState<FeedEntry[]>([]);
-  const rememberRead = (entry: FeedEntry) => {
-    readHere.current.set(entry.id, { ...entry, read: true });
-  };
-  const filterKey = [
-    filters.view,
-    (filters.group ?? []).join("\u0000"),
-    (filters.feed ?? []).join(","),
-    filters.tag ?? "",
-  ].join("|");
-
-  useEffect(() => {
-    const timers = exitTimers.current;
-    return () => {
-      for (const timer of timers.values()) clearTimeout(timer);
-      timers.clear();
-    };
-  }, []);
-
-  const heldFilterKey = useRef(filterKey);
-  useEffect(() => {
-    if (heldFilterKey.current === filterKey) return;
-    heldFilterKey.current = filterKey;
-    readHere.current.clear();
-    for (const timer of exitTimers.current.values()) clearTimeout(timer);
-    exitTimers.current.clear();
-    setDeparting([]);
-  }, [filterKey]);
-
-  const entries = useMemo(
-    () =>
-      (entriesQuery.data?.pages.flatMap((page) => page.entries) ?? []).sort(
-        byRecency,
-      ),
-    [entriesQuery.data],
-  );
-  const loadedSelectedEntry = entries.find(
-    (entry) => entry.id === selectedEntryId,
-  );
-  useEffect(() => {
-    if (selectedEntryId === undefined) {
-      setSelectedEntrySnapshot(null);
-      return;
-    }
-    if (loadedSelectedEntry) setSelectedEntrySnapshot(loadedSelectedEntry);
-  }, [loadedSelectedEntry, selectedEntryId]);
-  const authoritativeSelectedEntry =
-    selectedEntryQuery.data?.id === selectedEntryId
-      ? selectedEntryQuery.data
-      : undefined;
-  const activeSelectedEntry =
-    selectedEntryId !== undefined
-      ? (authoritativeSelectedEntry ??
-        (selectedEntrySnapshot?.id === selectedEntryId
-          ? selectedEntrySnapshot
-          : loadedSelectedEntry))
-      : undefined;
-  const selectedEntries = useMemo(() => {
-    if (!activeSelectedEntry) return entries;
-    const mergedEntries = entries.slice();
-    const selectedIndex = mergedEntries.findIndex(
-      (entry) => entry.id === activeSelectedEntry.id,
-    );
-    if (selectedIndex === -1) mergedEntries.push(activeSelectedEntry);
-    else mergedEntries[selectedIndex] = activeSelectedEntry;
-    return mergedEntries.sort(byRecency);
-  }, [activeSelectedEntry, entries]);
-  const feedSources = useMemo(() => {
-    const sources = new Map<number, { name: string; host?: string }>();
-    for (const group of feedsQuery.data?.groups ?? []) {
-      for (const feed of group.feeds) {
-        sources.set(feed.id, {
-          name: feed.title_override || feed.title,
-          host: urlHost(feed.site_url ?? feed.url),
-        });
+  const results = useInfiniteQuery(feedEntriesInfiniteOptions(filters));
+  const subscriptions = useFeeds();
+  const read = usePatchFeedEntry();
+  const bulk = useMarkFeedEntriesRead();
+  const navigate = useNavigate();
+  const preview =
+    onSelectEntry ??
+    ((entry: number) => void navigate({ to: "/feeds", search: { entry } }));
+  const list = useHeadlineKeys(compact, preview);
+  const [suggestion, setSuggestion] = useState<FeedEntry | null>(null);
+  const sources = useMemo(() => {
+    const map = new Map<number, Feed>();
+    for (const group of subscriptions.data?.groups ?? [])
+      for (const feed of group.feeds) map.set(feed.id, feed);
+    return map;
+  }, [subscriptions.data]);
+  const suggestedFeed = suggestion && sources.get(suggestion.feed_id);
+  const grouped = filters.layout === "sources";
+  const history = filters.layout === "history";
+  // The server orders whole source groups by their lead article. Never sort
+  // their individual headlines back into a global chronological stream.
+  const sections = useMemo(() => {
+    const groups = new Map<string | number, FeedEntry[]>();
+    for (const page of results.data?.pages ?? [])
+      for (const entry of page.entries) {
+        const key = compact
+          ? "home"
+          : grouped
+            ? entry.feed_id
+            : formatFeedDay(entry.published_at ?? entry.fetched_at);
+        const group = groups.get(key);
+        if (group) group.push(entry);
+        else groups.set(key, [entry]);
       }
-    }
-    return sources;
-  }, [feedsQuery.data]);
-  const riverEntries = compact ? entries : selectedEntries;
-
-  useEffect(() => {
-    const present = new Set(riverEntries.map((entry) => entry.id));
-    // A row can come back after the selection that read it finally arrives as
-    // a prop: it is being read, not leaving. Cancel its exit so the animation
-    // never plays on the row under the pointer.
-    const returning: number[] = [];
-    for (const [id, timer] of exitTimers.current) {
-      if (!present.has(id)) continue;
-      clearTimeout(timer);
-      exitTimers.current.delete(id);
-      returning.push(id);
-    }
-    if (returning.length > 0) {
-      setDeparting((current) =>
-        current.filter((entry) => !returning.includes(entry.id)),
-      );
-    }
-    // A read row still standing only because the reader pins it earns the same
-    // courtesy when the next selection releases it — however late the pin was.
-    for (const entry of riverEntries) {
-      if (!entry.read) continue;
-      if (entries.some((loaded) => loaded.id === entry.id)) continue;
-      readHere.current.set(entry.id, entry);
-    }
-    const leaving: FeedEntry[] = [];
-    for (const [id, snapshot] of readHere.current) {
-      if (present.has(id)) continue;
-      readHere.current.delete(id);
-      if (exitTimers.current.has(id)) continue;
-      leaving.push(snapshot);
-      exitTimers.current.set(
-        id,
-        setTimeout(() => {
-          exitTimers.current.delete(id);
-          setDeparting((current) => current.filter((entry) => entry.id !== id));
-        }, READ_ROW_EXIT_MS),
-      );
-    }
-    if (leaving.length > 0) {
-      setDeparting((current) => [...current, ...leaving]);
-    }
-  }, [entries, riverEntries]);
-
-  const visibleEntries = useMemo(() => {
-    if (departing.length === 0) return riverEntries;
-    const held = departing.filter(
-      (entry) => !riverEntries.some((present) => present.id === entry.id),
-    );
-    if (held.length === 0) return riverEntries;
-    return [...riverEntries, ...held].sort(byRecency);
-  }, [departing, riverEntries]);
-  const departingIds = new Set(departing.map((entry) => entry.id));
-  const days = useMemo(() => groupByDay(visibleEntries), [visibleEntries]);
-
-  if (entriesQuery.isPending || entriesQuery.isLoading) {
+    return [...groups];
+  }, [compact, grouped, results.data]);
+  const first = sections[0]?.[1][0];
+  const error = results.error ?? (compact ? null : subscriptions.error);
+  const changeError = read.error ?? bulk.error;
+  if (results.isPending)
     return (
-      <div
+      <p
+        className="py-4 text-mute"
         role="status"
         aria-label="Loading feed entries"
-        className="bg-sink px-4 py-6 text-center text-[13.5px] text-mute"
       >
         Loading feed entries…
-      </div>
+      </p>
+    );
+
+  function row(entry: FeedEntry) {
+    const feed = sources.get(entry.feed_id);
+    const time = entry.published_at ?? entry.fetched_at;
+    const url = safeFeedEntryUrl(entry.url);
+    const domain = host(url);
+    const offSite = domain && domain !== host(feed?.site_url ?? feed?.url);
+    const titleId = `feed-entry-${entry.id}`;
+    const title = entry.title || domain || "Untitled post";
+    const markOpened = () => {
+      if (!entry.read) read.mutate({ id: entry.id, read: true });
+    };
+    return (
+      <article
+        key={entry.id}
+        aria-labelledby={titleId}
+        aria-current={selectedEntryId === entry.id || undefined}
+        className={cn(
+          "feed-article",
+          !grouped && !history && "feed-with-source",
+        )}
+      >
+        {!grouped &&
+          !history &&
+          (feed ? (
+            <SourceLink feed={feed} />
+          ) : (
+            <span className="text-mute">{domain ?? "Saved source"}</span>
+          ))}
+        <div className="feed-copy">
+          <h3 id={titleId} className={entry.read ? "text-mute" : "text-ink"}>
+            {url ? (
+              <a
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+                data-feed-entry-id={entry.id}
+                onClick={markOpened}
+                onAuxClick={(event) => {
+                  if (event.button === 1) markOpened();
+                }}
+              >
+                {title}
+                <ArrowUpRight
+                  aria-hidden
+                  className="ml-1 inline size-3.5 align-baseline text-mute"
+                />
+              </a>
+            ) : (
+              <button
+                type="button"
+                data-feed-entry-id={entry.id}
+                onClick={() => preview(entry.id)}
+              >
+                {title}
+              </button>
+            )}
+          </h3>
+          {offSite && feed && <span>{domain}</span>}
+          {!compact && !grouped && entry.author && <span>{entry.author}</span>}
+          {!compact && entry.tags.map((tag) => <span key={tag}>#{tag}</span>)}
+          {history && feed && <ExcludedTitle feed={feed} title={entry.title} />}
+        </div>
+        <time title={new Date(time).toLocaleString()} dateTime={time}>
+          {formatRelativeTime(time)}
+        </time>
+        <div className="feed-actions">
+          <FeedEntryActions
+            entry={entry}
+            compact={compact}
+            onPreview={() => preview(entry.id)}
+            onExclude={feed ? () => setSuggestion(entry) : undefined}
+          />
+        </div>
+      </article>
     );
   }
-
   return (
-    <section
-      aria-label="Feed river"
-      className={
-        compact
-          ? "max-h-[36rem] overflow-y-auto"
-          : "h-full min-h-0 overflow-y-auto"
-      }
-    >
-      {!compact && feedsQuery.isError ? (
-        <div
-          role="alert"
-          className="mb-3 bg-sink px-4 py-3 text-[13.5px] text-hot"
-        >
+    <section aria-label="Feed river" ref={list} className="feed-river">
+      {error && (
+        <p className="py-3" role="alert">
           {errorMessage(
-            feedsQuery.error,
-            "Feed subscriptions could not be loaded. Refresh the reader to try again.",
+            error,
+            results.error
+              ? "Feed entries could not be loaded."
+              : "Feed subscriptions could not be loaded.",
           )}
-        </div>
-      ) : null}
-      {entriesQuery.isError ? (
-        <div
-          role="alert"
-          className="mb-3 bg-sink px-4 py-3 text-[13.5px] text-hot"
-        >
-          {errorMessage(
-            entriesQuery.error,
-            "Feed entries could not be loaded.",
-          )}
-        </div>
-      ) : null}
-      {patchEntry.error ? (
-        <div
-          role="alert"
-          className="mb-3 bg-sink px-4 py-3 text-[13.5px] text-hot"
-        >
-          {errorMessage(
-            patchEntry.error,
-            "The entry change could not be saved.",
-          )}
-        </div>
-      ) : null}
-      {markEntriesRead.error ? (
-        <div
-          role="alert"
-          className="mb-3 bg-sink px-4 py-3 text-[13.5px] text-hot"
-        >
-          {errorMessage(
-            markEntriesRead.error,
-            "The read boundary could not be saved.",
-          )}
-        </div>
-      ) : null}
-
-      {!entriesQuery.isError && visibleEntries.length === 0 ? (
-        <div className="bg-sink px-4 py-8 text-center">
-          <p className="text-[15px] font-medium text-ink">
-            {emptyTitle(filters.view)}
-          </p>
-          <p className="mt-1 text-[13.5px] text-mute">
-            {emptyGuidance(filters.view)}
-          </p>
-        </div>
-      ) : null}
-
-      {filters.view === "unread" && riverEntries.length > 0 ? (
-        <div className="mb-3 flex justify-end">
+        </p>
+      )}
+      {changeError && (
+        <p className="py-3" role="alert">
+          {errorMessage(changeError, "The read status could not be saved.")}
+        </p>
+      )}
+      {!first && !error && (
+        <p className="py-5 text-mute">
+          {filters.q ||
+          filters.tag ||
+          filters.group?.length ||
+          (!history && filters.feed?.length)
+            ? "No matching posts. Try a different search or filter."
+            : filters.view === "saved"
+              ? "No saved entries. Use Save on a headline to keep it here."
+              : filters.view === "unread"
+                ? "No unread entries."
+                : compact
+                  ? "No recent posts from followed sources."
+                  : history
+                    ? "No posts retained for this source."
+                    : "No posts to show. Check your subscriptions or refresh feeds."}
+        </p>
+      )}
+      {!compact && first && filters.view === "unread" && !filters.q && (
+        <div className="flex justify-end pt-2">
           <Button
-            variant="primary"
             size="sm"
-            isDisabled={markEntriesRead.isPending}
-            onPressStart={() => markEntriesRead.reset()}
-            onPress={() => {
-              const newest = entries[0];
-              if (!newest) return;
-              // The boundary covers every loaded unread row, so hold them all
-              // rather than letting the refetch clear the river in one frame.
-              for (const entry of entries) {
-                if (!entry.read) rememberRead(entry);
-              }
-              markEntriesRead.mutate({
+            isDisabled={bulk.isPending}
+            onPress={() =>
+              bulk.mutate({
                 before: feedEntryBoundary(
-                  newest.published_at ?? newest.fetched_at,
-                  newest.id,
+                  first.published_at ?? first.fetched_at,
+                  first.id,
                 ),
                 feed: filters.feed,
                 group: filters.group,
                 tag: filters.tag,
-              });
-            }}
+                layout: "timeline",
+              })
+            }
           >
-            {markEntriesRead.isPending ? "Marking…" : "Mark all read"}
+            {bulk.isPending ? "Marking…" : "Mark all read"}
           </Button>
         </div>
-      ) : null}
-
-      <div className="space-y-6">
-        {days.map(({ key, label, entries: dayEntries }) => (
-          <section key={key} aria-labelledby={`feed-day-${key}`}>
-            <div
-              className={cn(
-                "sticky top-0 z-10 mb-3.5 py-1",
-                // Opaque in the surface the river scrolls over: the Atrium
-                // ground, or the reader's raised list pane.
-                compact ? "bg-ground" : "bg-raise",
-              )}
-            >
-              <h2
-                id={`feed-day-${key}`}
-                className="font-[800] tracking-[-0.025em] text-[17px] text-mute"
-              >
-                {label}
-              </h2>
-            </div>
-            <div
-              className={
-                compact
-                  ? "grid gap-x-[72px] gap-y-[26px] md:grid-cols-2"
-                  : "flex flex-col gap-1"
-              }
-            >
-              {dayEntries.map((entry) =>
-                compact ? (
-                  <EntryRow
-                    key={entry.id}
-                    entry={entry}
-                    feedName={feedSources.get(entry.feed_id)?.name}
-                    domain={offSiteDomain(
-                      entry.url,
-                      feedSources.get(entry.feed_id)?.host,
-                    )}
-                    isDeparting={departingIds.has(entry.id)}
-                    isEditingTags={tagEditorId === entry.id}
-                    isPatchPending={patchEntry.isPending}
-                    onOpenOriginal={() => {
-                      if (entry.read) return;
-                      patchEntry.reset();
-                      rememberRead(entry);
-                      patchEntry.mutate({ id: entry.id, read: true });
-                    }}
-                    onToggleRead={() => {
-                      patchEntry.reset();
-                      if (!entry.read) rememberRead(entry);
-                      patchEntry.mutate({ id: entry.id, read: !entry.read });
-                    }}
-                    onToggleBookmark={() => {
-                      patchEntry.reset();
-                      patchEntry.mutate({
-                        id: entry.id,
-                        bookmarked: !entry.bookmarked,
-                      });
-                    }}
-                    onEditTags={() => {
-                      patchEntry.reset();
-                      setTagEditorId(entry.id);
-                    }}
-                    onCancelTags={() => setTagEditorId(null)}
-                    onSaveTags={async (tags) => {
-                      patchEntry.reset();
-                      try {
-                        await patchEntry.mutateAsync({ id: entry.id, tags });
-                        setTagEditorId((current) =>
-                          current === entry.id ? null : current,
-                        );
-                      } catch {
-                        // The generated mutation exposes the actionable error in-surface.
-                      }
-                    }}
-                  />
-                ) : (
-                  <EntrySelectionRow
-                    key={entry.id}
-                    entry={entry}
-                    feedName={feedSources.get(entry.feed_id)?.name}
-                    domain={offSiteDomain(
-                      entry.url,
-                      feedSources.get(entry.feed_id)?.host,
-                    )}
-                    isDeparting={departingIds.has(entry.id)}
-                    isSelected={selectedEntryId === entry.id}
-                    onSelect={() => {
-                      setSelectedEntrySnapshot(entry);
-                      onSelectEntry?.(entry.id);
-                      if (!entry.read) {
-                        patchEntry.reset();
-                        rememberRead(entry);
-                        void patchEntry
-                          .mutateAsync({ id: entry.id, read: true })
-                          .then((updated) => {
-                            if (updated?.id === entry.id) {
-                              setSelectedEntrySnapshot((current) =>
-                                current?.id === entry.id ? updated : current,
-                              );
-                            }
-                          })
-                          .catch(() => {
-                            // The shared optimistic mutation restores the unread row on failure.
-                          });
-                      }
-                    }}
-                  />
-                ),
-              )}
-            </div>
-          </section>
-        ))}
-      </div>
-
-      {compact && riverEntries.length > 0 ? (
-        <a
-          className={buttonStyles(
-            "primary",
-            "sm",
-            cn(NATIVE_LINK_BUTTON, "mt-6 w-fit"),
-          )}
-          href={fullReaderHref(filters)}
-        >
-          Continue in Feeds →
-        </a>
-      ) : !compact && entriesQuery.hasNextPage ? (
+      )}
+      <FeedEntryActionsProvider>
+        {sections.map(([key, entries]) => {
+          if (compact) return entries.map(row);
+          const feed = sources.get(entries[0].feed_id);
+          if (grouped)
+            return (
+              <section key={key} className="feed-cluster">
+                <div className="feed-byline">
+                  {feed && (
+                    <>
+                      <h2>
+                        <SourceLink feed={feed} />
+                      </h2>
+                      <FeedPreferences feed={feed} />
+                    </>
+                  )}
+                </div>
+                <div className="min-w-0">{entries.map(row)}</div>
+              </section>
+            );
+          return (
+            <section key={key}>
+              <div className="sticky top-0 z-10 border-b border-rule bg-ground py-2">
+                <h2 className="text-[14px] font-[800]">{key}</h2>
+              </div>
+              {entries.map(row)}
+            </section>
+          );
+        })}
+      </FeedEntryActionsProvider>
+      {suggestion && suggestedFeed && (
+        <FeedPreferences
+          feed={suggestedFeed}
+          suggest={suggestion.title}
+          onClose={() => setSuggestion(null)}
+        />
+      )}
+      {!compact && results.hasNextPage && (
         <Button
-          className="mt-4 w-full"
-          isDisabled={entriesQuery.isFetchingNextPage}
-          onPress={() => entriesQuery.fetchNextPage()}
+          className="my-4 w-full"
+          isDisabled={results.isFetchingNextPage}
+          onPress={() => results.fetchNextPage()}
         >
-          {entriesQuery.isFetchingNextPage ? "Loading more…" : "Load more"}
+          {results.isFetchingNextPage ? "Loading more…" : "Load more"}
         </Button>
-      ) : null}
+      )}
     </section>
   );
-}
-
-function EntrySelectionRow({
-  entry,
-  feedName,
-  domain,
-  isDeparting,
-  isSelected,
-  onSelect,
-}: {
-  entry: FeedEntry;
-  feedName?: string;
-  domain?: string;
-  isDeparting: boolean;
-  isSelected: boolean;
-  onSelect: () => void;
-}) {
-  const titleId = `feed-entry-title-${entry.id}`;
-  return (
-    <article
-      aria-current={isSelected ? "true" : undefined}
-      aria-labelledby={titleId}
-      className={cn(
-        "min-w-0",
-        isSelected && "bg-accent-tint",
-        isDeparting && "cl-feed-exit",
-      )}
-    >
-      <h3 id={titleId} className="m-0">
-        <AriaButton
-          data-feed-entry-id={entry.id}
-          className="group grid w-full min-w-0 grid-cols-[7px_minmax(0,1fr)_auto] items-start gap-3 px-3 py-3 text-left outline-none hover:bg-sink focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent md:px-3.5"
-          onPress={onSelect}
-        >
-          <span
-            aria-hidden="true"
-            className={`mt-2 h-1.5 w-1.5 rounded-full ${entry.read ? "bg-faint" : "bg-accent"}`}
-          />
-          <span className="sr-only">
-            {entry.read ? "Read entry" : "Unread entry"}
-          </span>
-          <span className="min-w-0">
-            <span className="block break-words text-[16px] font-medium leading-[1.4] text-ink">
-              {entry.title}
-            </span>
-            <span className="mt-1 flex min-w-0 flex-wrap gap-x-2 gap-y-1 text-[12.5px] text-mute">
-              {feedName ? <span className="text-ink-2">{feedName}</span> : null}
-              {domain ? <span>{domain}</span> : null}
-              {entry.author ? <span>{entry.author}</span> : null}
-              <time dateTime={entry.published_at ?? entry.fetched_at}>
-                {formatFeedTime(entry.published_at ?? entry.fetched_at)}
-              </time>
-              {entry.bookmarked ? (
-                <span className="text-accent">Saved</span>
-              ) : null}
-              {entry.tags.map((tag) => (
-                <span key={tag}>#{tag}</span>
-              ))}
-            </span>
-          </span>
-          <span
-            aria-hidden="true"
-            className={`mt-0.5 text-[12.5px] ${isSelected ? "text-accent" : "text-mute"}`}
-          >
-            →
-          </span>
-        </AriaButton>
-      </h3>
-    </article>
-  );
-}
-
-function EntryRow({
-  entry,
-  feedName,
-  domain,
-  isDeparting,
-  isEditingTags,
-  isPatchPending,
-  onOpenOriginal,
-  onToggleRead,
-  onToggleBookmark,
-  onEditTags,
-  onCancelTags,
-  onSaveTags,
-}: {
-  entry: FeedEntry;
-  feedName?: string;
-  domain?: string;
-  isDeparting: boolean;
-  isEditingTags: boolean;
-  isPatchPending: boolean;
-  onOpenOriginal: () => void;
-  onToggleRead: () => void;
-  onToggleBookmark: () => void;
-  onEditTags: () => void;
-  onCancelTags: () => void;
-  onSaveTags: (tags: string[]) => Promise<void>;
-}) {
-  const titleId = `feed-entry-title-${entry.id}`;
-  const originalUrl = safeFeedEntryUrl(entry.url);
-  return (
-    <article
-      aria-labelledby={titleId}
-      className={cn("group min-w-0", isDeparting && "cl-feed-exit")}
-    >
-      <div className="grid w-full min-w-0 grid-cols-[7px_minmax(0,1fr)] items-start gap-3.5 md:grid-cols-[7px_minmax(0,1fr)_auto]">
-        <span
-          aria-hidden="true"
-          className={`mt-2 h-1.5 w-1.5 rounded-full ${entry.read ? "bg-faint" : "bg-accent"}`}
-        />
-        <div className="min-w-0">
-          <h3
-            id={titleId}
-            className="m-0 break-words text-[16px] font-medium leading-[1.4] text-ink"
-          >
-            <span className="sr-only">
-              {entry.read ? "Read entry" : "Unread entry"}
-            </span>
-            {originalUrl ? (
-              <a
-                href={originalUrl}
-                target="_blank"
-                rel="noreferrer"
-                onClick={onOpenOriginal}
-                className="outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                {entry.title}
-              </a>
-            ) : (
-              entry.title
-            )}
-          </h3>
-          <span className="mt-1 flex min-w-0 flex-wrap gap-x-2 gap-y-1 text-[12.5px] text-mute">
-            {feedName ? <span className="text-ink-2">{feedName}</span> : null}
-            {domain ? <span>{domain}</span> : null}
-            {entry.author ? <span>{entry.author}</span> : null}
-            <time dateTime={entry.published_at ?? entry.fetched_at}>
-              {formatFeedTime(entry.published_at ?? entry.fetched_at)}
-            </time>
-            {entry.bookmarked ? (
-              <span className="text-accent">Saved</span>
-            ) : null}
-            {entry.tags.map((tag) => (
-              <span key={tag}>#{tag}</span>
-            ))}
-          </span>
-        </div>
-        <div
-          data-entry-actions={entry.id}
-          className={cn(
-            "col-start-2 row-start-2 flex shrink-0 flex-wrap items-center justify-end gap-1 transition-opacity md:col-start-3 md:row-start-1",
-            isEditingTags
-              ? "opacity-100"
-              : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100",
-          )}
-        >
-          {originalUrl ? (
-            <a
-              href={originalUrl}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`Open original: ${entry.title}`}
-              onClick={onOpenOriginal}
-              className={buttonStyles("primary", "sm", NATIVE_LINK_BUTTON)}
-            >
-              Open ↗
-            </a>
-          ) : null}
-          <Button
-            aria-label={`Mark ${entry.title} ${entry.read ? "unread" : "read"}`}
-            size="sm"
-            isDisabled={isPatchPending}
-            onPress={onToggleRead}
-          >
-            {entry.read ? "Unread" : "Read"}
-          </Button>
-          <Button
-            aria-label={`${entry.bookmarked ? "Remove bookmark from" : "Bookmark"} ${entry.title}`}
-            size="sm"
-            isDisabled={isPatchPending}
-            onPress={onToggleBookmark}
-          >
-            {entry.bookmarked ? "Unsave" : "Save"}
-          </Button>
-          <Button
-            aria-label={`Edit tags for ${entry.title}`}
-            size="sm"
-            isDisabled={isPatchPending}
-            onPress={onEditTags}
-          >
-            Tags
-          </Button>
-        </div>
-      </div>
-
-      {isEditingTags ? (
-        <div className="pt-2 pb-3 pl-[21px]">
-          <TagEditor
-            entry={entry}
-            isPending={isPatchPending}
-            onCancel={onCancelTags}
-            onSave={onSaveTags}
-          />
-        </div>
-      ) : null}
-    </article>
-  );
-}
-
-function TagEditor({
-  entry,
-  onCancel,
-  isPending,
-  onSave,
-}: {
-  entry: FeedEntry;
-  isPending: boolean;
-  onCancel: () => void;
-  onSave: (tags: string[]) => Promise<void>;
-}) {
-  const [value, setValue] = useState(entry.tags.join(", "));
-  return (
-    <form
-      className="mt-3 grid gap-2 bg-sink p-3 sm:grid-cols-[minmax(0,1fr)_auto]"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void onSave(normalizeFeedEntryTags(value));
-      }}
-    >
-      <label className="text-[12.5px] text-mute">
-        Tags for {entry.title}
-        <input
-          disabled={isPending}
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          className="mt-1 block h-9 w-full min-w-0 bg-raise px-3 text-[13.5px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          placeholder="reading, systems"
-        />
-      </label>
-      <div className="flex items-end gap-2">
-        <Button
-          type="submit"
-          isDisabled={isPending}
-          variant="primary"
-          size="sm"
-        >
-          {isPending ? "Saving…" : "Save tags"}
-        </Button>
-        <Button
-          type="button"
-          isDisabled={isPending}
-          size="sm"
-          onPress={onCancel}
-        >
-          Cancel
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-function urlHost(url: string | null | undefined) {
-  const safe = safeFeedEntryUrl(url);
-  if (!safe) return undefined;
-  try {
-    return new URL(safe).hostname.replace(/^www\./i, "").toLowerCase();
-  } catch {
-    return undefined;
-  }
-}
-
-function offSiteDomain(url: string | null | undefined, feedHost?: string) {
-  const host = urlHost(url);
-  return host && host !== feedHost ? host : undefined;
-}
-
-function byRecency(left: FeedEntry, right: FeedEntry) {
-  const timeDifference =
-    Date.parse(right.published_at ?? right.fetched_at) -
-    Date.parse(left.published_at ?? left.fetched_at);
-  return timeDifference || right.id - left.id;
-}
-
-function groupByDay(entries: FeedEntry[]) {
-  const groups = new Map<string, FeedEntry[]>();
-  for (const entry of entries) {
-    const iso = entry.published_at ?? entry.fetched_at;
-    const date = new Date(iso);
-    const key = Number.isNaN(date.getTime())
-      ? "unknown"
-      : `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
-    const current = groups.get(key);
-    if (current) current.push(entry);
-    else groups.set(key, [entry]);
-  }
-  return [...groups.entries()].map(([key, groupedEntries]) => ({
-    key,
-    label: formatFeedDay(
-      groupedEntries[0]?.published_at ?? groupedEntries[0]?.fetched_at,
-    ),
-    entries: groupedEntries,
-  }));
-}
-
-function fullReaderHref(filters: FeedRiverFilters) {
-  const params = new URLSearchParams({ view: filters.view });
-  for (const group of filters.group ?? []) params.append("group", group);
-  for (const feed of filters.feed ?? []) params.append("feed", String(feed));
-  if (filters.tag) params.set("tag", filters.tag);
-  return `/feeds?${params.toString()}`;
-}
-
-function emptyTitle(view: EntryView) {
-  if (view === "saved") return "No saved entries";
-  if (view === "unread") return "No unread entries";
-  return "No feed entries";
-}
-
-function emptyGuidance(view: EntryView) {
-  if (view === "saved") return "Bookmark an entry and it will remain here.";
-  if (view === "unread")
-    return "You are caught up. New dispatches will appear here.";
-  return "Subscribe to a feed or refresh your subscriptions to begin.";
-}
-
-function errorMessage(error: unknown, fallback: string) {
-  if (error instanceof Error) return error.message;
-  if (typeof error === "object" && error !== null && "message" in error)
-    return String(error.message);
-  return fallback;
 }

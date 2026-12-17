@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { components } from "#/api/schema";
 
@@ -39,6 +40,9 @@ const policyMocks = vi.hoisted(() => {
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => policyMocks.navigate,
+  Link: ({ to, children }: { to: string; children: ReactNode }) => (
+    <a href={to}>{children}</a>
+  ),
 }));
 
 vi.mock("#/components/FeatureFlagsProvider", () => ({
@@ -111,6 +115,16 @@ vi.mock("#/components/codex/AgendaTile", () => ({
 
 vi.mock("#/components/codex/ReadingContinues", () => ({
   ReadingContinuesPanel: () => null,
+  useReadingRows: () => [],
+}));
+
+vi.mock("#/api/tasks", () => ({
+  useAgenda: () => ({ data: undefined }),
+}));
+
+vi.mock("#/components/dictionary/WordOfTheDayPanel", () => ({
+  WordOfTheDayPanel: () => null,
+  MobileWordOfTheDay: () => null,
 }));
 
 vi.mock("#/components/codex/SkyCard", () => ({
@@ -119,18 +133,20 @@ vi.mock("#/components/codex/SkyCard", () => ({
 
 import { Atrium } from "#/components/codex/Atrium";
 import { FeedRiver } from "#/components/codex/FeedRiver";
+import { MobileToday } from "#/components/mobile/MobileToday";
 import { queryClient as productionQueryClient } from "#/lib/queryClient";
 
 const feedsKey = ["get", "/api/vault/feeds"] as const;
-const allEntriesKey = [
-  "get",
-  "/api/vault/feeds/entries",
-  { params: { query: { view: "all" } } },
-] as const;
+const atriumEntriesKey = (limit: number) =>
+  [
+    "get",
+    "/api/vault/feeds/entries",
+    { params: { query: { view: "all", layout: "atrium", limit } } },
+  ] as const;
 const unreadEntriesKey = [
   "get",
   "/api/vault/feeds/entries",
-  { params: { query: { view: "unread" } } },
+  { params: { query: { view: "unread", layout: "timeline" } } },
 ] as const;
 
 const feedList: FeedList = {
@@ -253,7 +269,7 @@ describe("full FeedRiver query policy", () => {
 
     render(
       <QueryClientProvider client={client}>
-        <FeedRiver filters={{ view: "unread" }} />
+        <FeedRiver filters={{ view: "unread", layout: "timeline" }} />
       </QueryClientProvider>,
     );
 
@@ -267,6 +283,36 @@ describe("full FeedRiver query policy", () => {
 });
 
 describe("Atrium feed query policy", () => {
+  it("uses the four-source query on mobile Today even with desktop results cached", () => {
+    const client = productionPolicyClient();
+    client.setQueryData(feedsKey, feedList);
+    client.setQueryData(atriumEntriesKey(8), {
+      pages: [{ entries: [], next_cursor: null }],
+      pageParams: [undefined],
+    });
+    client.setQueryData(atriumEntriesKey(4), {
+      pages: [{ entries: [cachedEntry], next_cursor: null }],
+      pageParams: [undefined],
+    });
+
+    render(
+      <QueryClientProvider client={client}>
+        <MobileToday />
+      </QueryClientProvider>,
+    );
+
+    expect(
+      screen.getByRole("heading", { name: "Latest from feeds" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "All sources" })).toHaveAttribute(
+      "href",
+      "/feeds",
+    );
+    expect(
+      screen.getByRole("article", { name: /cached dispatch/i }),
+    ).toBeVisible();
+  });
+
   it("contains an initial feed-list rejection inside the panel", async () => {
     policyMocks.fetchMock.mockImplementation(async (input, init) => {
       const request = requestFrom(input, init);
@@ -288,7 +334,7 @@ describe("Atrium feed query policy", () => {
     const client = productionPolicyClient();
     client.setQueryData(feedsKey, feedList, { updatedAt: 0 });
     client.setQueryData(
-      allEntriesKey,
+      atriumEntriesKey(8),
       {
         pages: [{ entries: [cachedEntry], next_cursor: null }],
         pageParams: [undefined],
@@ -318,7 +364,7 @@ describe("Atrium feed query policy", () => {
     const client = productionPolicyClient();
     client.setQueryData(feedsKey, feedList, { updatedAt: Date.now() });
     client.setQueryData(
-      allEntriesKey,
+      atriumEntriesKey(8),
       {
         pages: [{ entries: [cachedEntry], next_cursor: null }],
         pageParams: [undefined],

@@ -264,6 +264,7 @@ impl Modify for SchemaOverrides {
         crate::api::feeds::list_feeds,
         crate::api::feeds::subscribe_feed,
         crate::api::feeds::update_feed,
+        crate::api::feeds::set_feed_preferences,
         crate::api::feeds::delete_feed,
         crate::api::feeds::refresh_feeds,
         crate::api::feeds::refresh_feed,
@@ -564,6 +565,8 @@ impl Modify for SchemaOverrides {
             crate::api::deeplink::ResolveResponse,
             // Feeds
             crate::api::feeds::FeedDto,
+            crate::api::feeds::FeedVisibilityDto,
+            crate::api::feeds::FeedPreferencesRequest,
             crate::api::feeds::FeedGroupDto,
             crate::api::feeds::FeedDiagnosticDto,
             crate::api::feeds::FeedEntryCountsDto,
@@ -575,6 +578,7 @@ impl Modify for SchemaOverrides {
             crate::api::feeds::ManifestMutationResponse,
             crate::api::feeds::RefreshFeedsResponse,
             crate::api::feeds::EntryViewDto,
+            crate::api::feeds::EntryLayoutDto,
             crate::api::feeds::FeedEntryDto,
             crate::api::feeds::FeedEntryPageResponse,
             crate::api::feeds::PatchFeedEntryRequest,
@@ -1203,6 +1207,7 @@ mod tests {
         for (path, methods) in [
             ("/api/vault/feeds", &["get", "post"][..]),
             ("/api/vault/feeds/{id}", &["patch", "delete"][..]),
+            ("/api/vault/feeds/{id}/preferences", &["put"][..]),
             ("/api/vault/feeds/refresh", &["post"][..]),
             ("/api/vault/feeds/refresh/{id}", &["post"][..]),
             ("/api/vault/feeds/entries", &["get"][..]),

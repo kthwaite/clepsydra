@@ -1,6 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
-import { useFeeds } from "#/api/feeds";
 import { ContentsBadge } from "#/components/codex/ContentsBadge";
 import type { CodexView } from "#/components/codex/useCodexView";
 import {
@@ -32,13 +31,6 @@ function Eyebrow({ children }: { children: string }) {
   );
 }
 
-/** Mounted only while Feeds is enabled, so the feeds query never runs
- *  otherwise. */
-function FeedsLabel() {
-  const unread = useFeeds().data?.counts.unread ?? 0;
-  return <>{unread > 0 ? `Feeds · ${unread}` : "Feeds"}</>;
-}
-
 /** Shortcuts for the screens outside the bottom bar and Contents for all views. */
 export function MobileGoTo({ onGo }: { onGo: () => void }) {
   const features = useFeatureFlags();
@@ -65,7 +57,7 @@ export function MobileGoTo({ onGo }: { onGo: () => void }) {
             onClick={() => go(view)}
             className={SHORTCUT}
           >
-            {view === "feeds" ? <FeedsLabel /> : VIEW_REGISTRY[view].label}
+            {VIEW_REGISTRY[view].label}
           </button>
         ))}
         <button

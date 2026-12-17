@@ -180,13 +180,7 @@ vi.mock("#/components/codex/AgendaTile", () => ({
 vi.mock("#/components/codex/FeedRiverPanel", () => ({
   FeedRiverPanel: () => {
     atriumMocks.feedHook();
-    return (
-      <section
-        aria-label="Feed river panel"
-        className="col-span-12"
-        data-testid="feed-river-panel"
-      />
-    );
+    return <section aria-label="Latest from feeds" />;
   },
 }));
 
@@ -259,7 +253,7 @@ describe("Atrium composition", () => {
     const daystart = closestSection(screen.getByText(/^Week \d+$/));
     const recents = closestSection(screen.getByText(/^\d+ of [\d,]+$/));
     const agenda = screen.getByRole("region", { name: "Outstanding agenda" });
-    const feed = screen.getByRole("region", { name: "Feed river panel" });
+    const feed = screen.getByRole("region", { name: "Latest from feeds" });
     const wotd = closestSection(
       screen.getByRole("heading", { name: "Word of the Day" }),
     );
@@ -289,7 +283,7 @@ describe("Atrium composition", () => {
     render(<Atrium />);
 
     expect(atriumMocks.wotdDateCalls).toContain("2026-08-09");
-    const feed = screen.getByRole("region", { name: "Feed river panel" });
+    const feed = screen.getByRole("region", { name: "Latest from feeds" });
     const wotd = closestSection(
       screen.getByRole("heading", { name: "Word of the Day" }),
     );
@@ -307,7 +301,7 @@ describe("Atrium composition", () => {
     render(<Atrium />);
 
     expect(
-      screen.queryByRole("region", { name: "Feed river panel" }),
+      screen.queryByRole("region", { name: "Latest from feeds" }),
     ).not.toBeInTheDocument();
     expect(atriumMocks.feedHook).not.toHaveBeenCalled();
   });

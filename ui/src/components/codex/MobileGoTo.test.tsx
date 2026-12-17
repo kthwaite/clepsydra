@@ -2,10 +2,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { flags, navigateMock, unread } = vi.hoisted(() => ({
+const { flags, navigateMock } = vi.hoisted(() => ({
   flags: { academic: true, feeds: true },
   navigateMock: vi.fn(),
-  unread: { n: 3 },
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -13,9 +12,6 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("#/components/FeatureFlagsProvider", () => ({
   useFeatureFlags: () => flags,
-}));
-vi.mock("#/api/feeds", () => ({
-  useFeeds: () => ({ data: { counts: { unread: unread.n } } }),
 }));
 vi.mock("#/api/index", () => ({
   useSyncConflicts: () => ({ data: { total: 0 } }),
@@ -33,7 +29,6 @@ describe("MobileGoTo", () => {
     vi.clearAllMocks();
     flags.academic = true;
     flags.feeds = true;
-    unread.n = 3;
   });
 
   it("offers a shortcut per other screen plus Contents", () => {
@@ -42,18 +37,12 @@ describe("MobileGoTo", () => {
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
       "Gazetteer",
       "Bases",
-      "Feeds · 3",
+      "Feeds",
       "Academic",
       "Constellation",
       "Rubbish",
       "Contents…",
     ]);
-  });
-
-  it("drops the unread count when there is none", () => {
-    unread.n = 0;
-    render(<MobileGoTo onGo={() => {}} />);
-    expect(screen.getByRole("button", { name: "Feeds" })).toBeVisible();
   });
 
   it("hides screens whose feature is off", () => {

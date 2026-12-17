@@ -1,5 +1,5 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { components } from "#/api/schema";
@@ -10,6 +10,9 @@ const routeMocks = vi.hoisted(() => ({
   featureFlags: { academic: true, feeds: true },
   search: {
     view: "saved" as "unread" | "all" | "saved",
+    source: undefined as number | undefined,
+    q: undefined as string | undefined,
+    layout: undefined as "timeline" | "sources" | undefined,
     group: ["Engineering"] as string[] | undefined,
     ungrouped: false,
     feed: [7] as number[] | undefined,
@@ -95,6 +98,7 @@ vi.mock("#/api/feeds", () => ({
     data: {
       counts: { all: 12, unread: 4, saved: 2 },
       diagnostics: [],
+      entry_tags: ["ops", "rust"],
       groups: [
         {
           name: "Engineering",
@@ -126,7 +130,7 @@ vi.mock("#/api/feeds", () => ({
               fetch_url: "https://loose.example/feed.xml",
               site_url: "https://loose.example",
               group: "",
-              tags: ["ops"],
+              tags: ["subscription-only"],
               last_fetch_at: null,
               next_fetch_at: null,
               error_count: 0,
@@ -183,13 +187,21 @@ vi.mock("#/components/codex/FeedRiver", () => ({
     selectedEntryId,
     onSelectEntry,
   }: {
-    filters: { group?: string[]; feed?: number[]; tag?: string };
+    filters: {
+      group?: string[];
+      feed?: number[];
+      tag?: string;
+      layout?: string;
+      q?: string;
+    };
     selectedEntryId?: number;
     onSelectEntry?: (id: number) => void;
   }) => (
     <section
       aria-label="Feed river fixture"
       data-selected-entry={selectedEntryId}
+      data-layout={filters.layout}
+      data-query={filters.q}
       data-group={filters.group?.join(",") ?? "__all__"}
       data-feed={filters.feed?.join(",") ?? "__all__"}
       data-tag={filters.tag ?? "__all__"}
@@ -209,6 +221,10 @@ vi.mock("#/components/codex/FeedRiver", () => ({
   ),
 }));
 
+vi.mock("#/components/codex/FeedPreferences", () => ({
+  FeedPreferences: () => null,
+}));
+
 vi.mock("#/components/codex/FeedManagement", () => ({
   FeedManagement: () => <div />,
 }));
@@ -225,6 +241,9 @@ beforeEach(() => {
   routeMocks.featureFlags.academic = true;
   routeMocks.featureFlags.feeds = true;
   routeMocks.search.view = "saved";
+  routeMocks.search.source = undefined;
+  routeMocks.search.q = undefined;
+  routeMocks.search.layout = undefined;
   routeMocks.search.group = ["Engineering"];
   routeMocks.search.ungrouped = false;
   routeMocks.search.feed = [7];
@@ -245,6 +264,14 @@ beforeEach(() => {
   routeMocks.captureState.error = null;
   routeMocks.captureAsync.mockResolvedValue({ path: "journals/20260815.md" });
 });
+
+async function openFilters(user: UserEvent) {
+  const collapsed = screen.queryByRole("button", {
+    name: "Filter",
+    expanded: false,
+  });
+  if (collapsed) await user.click(collapsed);
+}
 
 describe("feeds route controls", () => {
   it("renders not found without mounting Feed API hooks when disabled", () => {
@@ -302,6 +329,36 @@ describe("feeds route controls", () => {
     });
   });
 
+  it("opens one source’s complete history without stale group, tag or saved filters", () => {
+    routeMocks.search.source = 8;
+    render(<FeedsPage />);
+    const list = screen.getByLabelText("Feed river fixture");
+    expect(list).toHaveAttribute("data-layout", "history");
+    expect(list).toHaveAttribute("data-feed", "8");
+    expect(list).toHaveAttribute("data-tag", "__all__");
+    expect(list).toHaveAttribute("data-group", "__all__");
+    expect(screen.getByRole("heading", { name: "Loose Source" })).toBeVisible();
+  });
+
+  it("browses Sources without a preview by default and searches titles and sources", async () => {
+    routeMocks.search.view = "all";
+    routeMocks.search.group = undefined;
+    routeMocks.search.feed = undefined;
+    routeMocks.search.tag = undefined;
+    const page = render(<FeedsPage />);
+    expect(screen.queryByRole("region", { name: "Feed reader" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /group filter/i })).toBeNull();
+    const list = screen.getByLabelText("Feed river fixture");
+    expect(list).toHaveAttribute("data-layout", "sources");
+    await userEvent.setup().type(screen.getByRole("searchbox"), "lighthouse");
+    const last = routeMocks.navigate.mock.calls.at(-1)?.[0];
+    Object.assign(routeMocks.search, last.search(routeMocks.search));
+    page.rerender(<FeedsPage />);
+    await waitFor(() =>
+      expect(list).toHaveAttribute("data-query", "lighthouse"),
+    );
+  });
+
   it("selects a real sentinel-like group name through the group select and clears it by toggling", async () => {
     routeMocks.search.view = "all";
     routeMocks.search.group = undefined;
@@ -311,6 +368,7 @@ describe("feeds route controls", () => {
 
     const user = userEvent.setup();
     const page = render(<FeedsPage />);
+    await openFilters(user);
     await user.click(screen.getByRole("button", { name: /group filter/i }));
     await user.click(screen.getByRole("button", { name: "__ungrouped__" }));
     await user.keyboard("{Escape}");
@@ -354,6 +412,7 @@ describe("feeds route controls", () => {
 
     const user = userEvent.setup();
     const page = render(<FeedsPage />);
+    await openFilters(user);
     await user.click(screen.getByRole("button", { name: /feed filter/i }));
     await user.click(screen.getByRole("button", { name: "Source Ledger" }));
     await user.keyboard("{Escape}");
@@ -384,6 +443,7 @@ describe("feeds route controls", () => {
 
     const user = userEvent.setup();
     const page = render(<FeedsPage />);
+    await openFilters(user);
     await user.click(screen.getByRole("button", { name: /feed filter/i }));
     await user.click(screen.getByRole("button", { name: "Loose Source" }));
     await user.keyboard("{Escape}");
@@ -414,6 +474,7 @@ describe("feeds route controls", () => {
 
     const user = userEvent.setup();
     render(<FeedsPage />);
+    await openFilters(user);
     await user.click(screen.getByRole("button", { name: /feed filter/i }));
 
     expect(screen.getByRole("button", { name: "Source Ledger" })).toBeVisible();
@@ -432,6 +493,7 @@ describe("feeds route controls", () => {
 
     const user = userEvent.setup();
     render(<FeedsPage />);
+    await openFilters(user);
     await user.click(screen.getByRole("button", { name: /feed filter/i }));
 
     expect(screen.getByRole("button", { name: "Source Ledger" })).toBeVisible();
@@ -450,6 +512,7 @@ describe("feeds route controls", () => {
 
     const user = userEvent.setup();
     render(<FeedsPage />);
+    await openFilters(user);
     await user.click(screen.getByRole("button", { name: /feed filter/i }));
 
     expect(screen.getByRole("button", { name: "Source Ledger" })).toBeVisible();
@@ -468,6 +531,7 @@ describe("feeds route controls", () => {
 
     const user = userEvent.setup();
     const page = render(<FeedsPage />);
+    await openFilters(user);
     await user.click(screen.getByRole("button", { name: /group filter/i }));
     await user.click(screen.getByRole("button", { name: "Engineering" }));
     await user.keyboard("{Escape}");
@@ -498,6 +562,7 @@ describe("feeds route controls", () => {
 
     const user = userEvent.setup();
     render(<FeedsPage />);
+    await openFilters(user);
     await user.click(screen.getByRole("button", { name: /group filter/i }));
     await user.click(screen.getByRole("button", { name: "__ungrouped__" }));
     await user.keyboard("{Escape}");
@@ -522,6 +587,7 @@ describe("feeds route controls", () => {
 
     const user = userEvent.setup();
     render(<FeedsPage />);
+    await openFilters(user);
     await user.click(screen.getByRole("button", { name: /group filter/i }));
     await user.click(screen.getByRole("button", { name: "Ungrouped" }));
     await user.keyboard("{Escape}");
@@ -546,6 +612,7 @@ describe("feeds route controls", () => {
 
     const user = userEvent.setup();
     render(<FeedsPage />);
+    await openFilters(user);
     await user.click(screen.getByRole("button", { name: /group filter/i }));
     await user.click(screen.getByRole("button", { name: "Engineering" }));
     await user.keyboard("{Escape}");
@@ -570,6 +637,7 @@ describe("feeds route controls", () => {
 
     const user = userEvent.setup();
     render(<FeedsPage />);
+    await openFilters(user);
     await user.click(screen.getByRole("button", { name: /feed filter/i }));
     await user.click(screen.getByRole("button", { name: "Loose Source" }));
     await user.keyboard("{Escape}");
@@ -594,6 +662,7 @@ describe("feeds route controls", () => {
 
     const user = userEvent.setup();
     render(<FeedsPage />);
+    await openFilters(user);
     await user.click(screen.getByRole("button", { name: /tag filter/i }));
     await user.click(screen.getByRole("button", { name: "ops" }));
 
@@ -617,6 +686,7 @@ describe("feeds route controls", () => {
 
     const user = userEvent.setup();
     render(<FeedsPage />);
+    await openFilters(user);
     await user.click(screen.getByRole("button", { name: /group filter/i }));
     await user.click(screen.getByRole("button", { name: "Ungrouped" }));
     await user.keyboard("{Escape}");
@@ -716,13 +786,13 @@ describe("feeds route controls", () => {
 
     const user = userEvent.setup();
     render(<FeedsPage />);
-    await user.click(screen.getByRole("radio", { name: "Unread" }));
+    await user.click(screen.getByRole("button", { name: "Timeline" }));
 
     const navigation = routeMocks.navigate.mock.calls.at(-1)?.[0] as {
       search: (current: typeof routeMocks.search) => typeof routeMocks.search;
     };
     expect(navigation.search(routeMocks.search)).toMatchObject({
-      view: "unread",
+      layout: "timeline",
       entry: 501,
     });
   });
@@ -779,6 +849,7 @@ describe("feeds route controls", () => {
 
     const user = userEvent.setup();
     render(<FeedsPage />);
+    await openFilters(user);
     await user.click(screen.getByRole("button", { name: /group filter/i }));
     await user.click(screen.getByRole("button", { name: "Ungrouped" }));
     await user.keyboard("{Escape}");
@@ -800,7 +871,7 @@ describe("feeds route controls", () => {
 
     const user = userEvent.setup();
     render(<FeedsPage />);
-
+    await openFilters(user);
     await user.click(screen.getByRole("button", { name: /group filter/i }));
     await user.click(screen.getByRole("button", { name: "__ungrouped__" }));
     await user.keyboard("{Escape}");
@@ -1133,7 +1204,7 @@ describe("feeds route controls", () => {
     // The feeds frame sits directly under the shell navbar.
     expect(routePage?.className).not.toMatch(/(^|\s)(md:)?pt-(?!0\b)/);
     expect(reader.parentElement).toHaveClass("md:h-full");
-    expect(reader).toHaveClass("md:h-full", "overflow-y-auto");
+    expect(reader).toHaveClass("h-full", "overflow-y-auto");
     expect(screen.getByRole("region", { name: "Entry list" })).toHaveClass(
       "overflow-y-auto",
     );
@@ -1153,13 +1224,14 @@ describe("feeds route controls", () => {
     expect(routeMocks.fetchMock).not.toHaveBeenCalled();
   });
 
-  it("heads the page with a title and the unread and source counts", () => {
+  it("shows the source count without an unread total", () => {
     render(<FeedsPage />);
 
     expect(
       screen.getByRole("heading", { level: 1, name: "Feeds" }),
     ).toBeVisible();
-    expect(screen.getByText("4 unread · 3 sources")).toBeVisible();
+    expect(screen.getByText("3 sources")).toBeVisible();
+    expect(screen.queryByText(/4 unread/)).toBeNull();
     expect(screen.queryByText(/incoming ledger/i)).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Manage subscriptions" }),
@@ -1177,45 +1249,31 @@ describe("feeds route controls", () => {
     ]);
   });
 
-  it("switches the view with the All / Unread / Saved segmented control without changing other search state", async () => {
+  it("switches between sources, timeline, unread and saved without losing facets", async () => {
     const user = userEvent.setup();
     routeMocks.search.view = "all";
     const page = render(<FeedsPage />);
-
-    const show = screen.getByRole("radiogroup", { name: "Show" });
-    expect(within(show).getByRole("radio", { name: "All" })).toBeChecked();
     expect(
-      within(show).getByRole("radio", { name: "Unread" }),
-    ).not.toBeChecked();
-    expect(
-      within(show).getByRole("radio", { name: "Saved" }),
-    ).not.toBeChecked();
-
-    await user.click(within(show).getByRole("radio", { name: "Unread" }));
-    const enabled = routeMocks.navigate.mock.calls[0]?.[0] as {
-      search: (current: typeof routeMocks.search) => typeof routeMocks.search;
-    };
-    expect(enabled.search(routeMocks.search)).toEqual({
-      ...routeMocks.search,
-      view: "unread",
-    });
-
-    routeMocks.search.view = "unread";
-    page.rerender(<FeedsPage />);
-    await user.click(screen.getByRole("radio", { name: "All" }));
-    const disabled = routeMocks.navigate.mock.calls[1]?.[0] as {
-      search: (current: typeof routeMocks.search) => typeof routeMocks.search;
-    };
-    expect(disabled.search(routeMocks.search)).toEqual({
-      ...routeMocks.search,
-      view: "all",
-    });
-
-    await user.click(screen.getByRole("radio", { name: "Saved" }));
-    const saved = routeMocks.navigate.mock.calls[2]?.[0] as {
-      search: (current: typeof routeMocks.search) => typeof routeMocks.search;
-    };
-    expect(saved.search(routeMocks.search)).toMatchObject({ view: "saved" });
+      screen.getByRole("button", { name: "Sources", pressed: true }),
+    ).toBeVisible();
+    for (const [name, view, layout] of [
+      ["Timeline", "all", "timeline"],
+      ["Unread only", "unread", "timeline"],
+      ["Saved", "saved", "timeline"],
+      ["Sources", "all", "sources"],
+    ]) {
+      await user.click(screen.getByRole("button", { name }));
+      const navigation = routeMocks.navigate.mock.calls.at(-1)?.[0];
+      Object.assign(routeMocks.search, navigation.search(routeMocks.search));
+      expect(routeMocks.search).toMatchObject({
+        view,
+        layout,
+        group: ["Engineering"],
+        feed: [7],
+        tag: "rust",
+      });
+      page.rerender(<FeedsPage />);
+    }
   });
 
   it("offers tag options derived from loaded feed tags, deduped and sorted", async () => {

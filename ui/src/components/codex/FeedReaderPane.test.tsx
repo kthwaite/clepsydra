@@ -45,11 +45,7 @@ const paneMocks = vi.hoisted(() => ({
     reset: vi.fn(),
   },
   captureAsync: vi.fn(),
-  captureState: {
-    isPending: false,
-    error: null as unknown,
-    reset: vi.fn(),
-  },
+  captureState: { isPending: false },
   openTodayJournal: vi.fn(),
   copy: vi.fn().mockResolvedValue(undefined),
   copyState: { copied: false },
@@ -131,13 +127,6 @@ function deferred<T>() {
   return { promise, reject, resolve };
 }
 
-function rejectCaptureOnce(error: unknown) {
-  paneMocks.captureAsync.mockImplementationOnce(async () => {
-    paneMocks.captureState.error = error;
-    throw error;
-  });
-}
-
 function renderPane(
   selectedEntryId: number | null = 101,
   overrides: Partial<{
@@ -170,11 +159,6 @@ beforeEach(() => {
   paneMocks.patchState.isPending = false;
   paneMocks.patchState.error = null;
   paneMocks.captureState.isPending = false;
-  paneMocks.captureState.error = null;
-  paneMocks.captureState.reset.mockImplementation(() => {
-    paneMocks.captureState.isPending = false;
-    paneMocks.captureState.error = null;
-  });
   paneMocks.captureAsync.mockResolvedValue(capturedJournal);
   paneMocks.patchEntryAsync.mockResolvedValue(storedEntry);
   paneMocks.copyState.copied = false;
@@ -259,6 +243,60 @@ describe("FeedReaderPane", () => {
       "2026-08-09T12:00:00Z",
     );
     expect(article.querySelector("iframe")).not.toBeInTheDocument();
+  });
+
+  it("restores the previous article's scroll position only after its body loads", () => {
+    const page = renderPane();
+    const reader = screen.getByRole("region", { name: "Feed reader" });
+    reader.scrollTop = 320;
+    fireEvent.scroll(reader);
+
+    const select = (id: number) =>
+      page.rerender(
+        <FeedReaderPane
+          selectedEntryId={id}
+          onBack={vi.fn()}
+          onMissing={vi.fn()}
+        />,
+      );
+    paneMocks.query.data = secondEntry;
+    select(secondEntry.id);
+    expect(reader.scrollTop).toBe(0);
+    reader.scrollTop = 76;
+    fireEvent.scroll(reader);
+    paneMocks.query.data = undefined;
+    paneMocks.query.isLoading = true;
+    select(storedEntry.id);
+    expect(reader.scrollTop).toBe(0);
+
+    paneMocks.query.data = storedEntry;
+    paneMocks.query.isLoading = false;
+    select(storedEntry.id);
+    expect(reader.scrollTop).toBe(320);
+    page.unmount();
+    paneMocks.query.data = secondEntry;
+    renderPane(secondEntry.id);
+    const mounted = screen.getByRole("region", { name: "Feed reader" });
+    expect(mounted.scrollTop).toBe(76);
+  });
+
+  it("keeps wide tables and code keyboard-scrollable without losing the caption", () => {
+    paneMocks.query.data = {
+      ...storedEntry,
+      content_html:
+        "<table><caption>Rates</caption><tbody><tr><td>Rate</td></tr></tbody></table><pre>Example</pre>",
+    };
+    const width = vi
+      .spyOn(Element.prototype, "scrollWidth", "get")
+      .mockReturnValue(800);
+    try {
+      renderPane();
+      const table = screen.getByRole("table", { name: "Rates" });
+      expect(table.tabIndex).toBe(0);
+      expect(screen.getByText("Example").tabIndex).toBe(0);
+    } finally {
+      width.mockRestore();
+    }
   });
 
   it("links the title to the source in a new tab", () => {
@@ -500,7 +538,9 @@ describe("FeedReaderPane", () => {
 
   it("preserves an exact failed draft and retries its trimmed content", async () => {
     const user = userEvent.setup();
-    rejectCaptureOnce(new Error("journal unavailable"));
+    paneMocks.captureAsync.mockRejectedValueOnce(
+      new Error("journal unavailable"),
+    );
     renderPane();
 
     await user.click(
@@ -534,7 +574,9 @@ describe("FeedReaderPane", () => {
 
   it("clears a persisted capture error when canceling and reopening", async () => {
     const user = userEvent.setup();
-    rejectCaptureOnce(new Error("journal unavailable"));
+    paneMocks.captureAsync.mockRejectedValueOnce(
+      new Error("journal unavailable"),
+    );
     renderPane();
 
     await user.click(
@@ -544,17 +586,10 @@ describe("FeedReaderPane", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "journal unavailable",
     );
-    expect(paneMocks.captureState.error).toEqual(
-      new Error("journal unavailable"),
-    );
-
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(paneMocks.captureState.error).toBeNull();
-    paneMocks.captureState.error = new Error("stale mutation error");
     await user.click(
       screen.getByRole("button", { name: "Capture in journal" }),
     );
-    expect(paneMocks.captureState.error).toBeNull();
 
     expect(
       screen.getByRole("textbox", { name: "Journal entry" }),
@@ -564,22 +599,15 @@ describe("FeedReaderPane", () => {
 
   it("shows fallback copy for an empty mutation error", async () => {
     const user = userEvent.setup();
-    const page = renderPane();
+    paneMocks.captureAsync.mockRejectedValueOnce("");
+    renderPane();
 
     await user.click(
       screen.getByRole("button", { name: "Capture in journal" }),
     );
-    paneMocks.captureState.error = "";
-    page.rerender(
-      <FeedReaderPane
-        selectedEntryId={101}
-        feedName="Source Ledger"
-        onBack={vi.fn()}
-        onMissing={vi.fn()}
-      />,
-    );
+    await user.click(screen.getByRole("button", { name: "Capture" }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent(
+    expect(await screen.findByRole("alert")).toHaveTextContent(
       "Capture failed. Try again.",
     );
   });
@@ -611,7 +639,9 @@ describe("FeedReaderPane", () => {
 
   it("resets capture editing and settlement state between entries", async () => {
     const user = userEvent.setup();
-    rejectCaptureOnce(new Error("journal unavailable"));
+    paneMocks.captureAsync.mockRejectedValueOnce(
+      new Error("journal unavailable"),
+    );
     const page = renderPane();
 
     await user.click(
@@ -634,8 +664,6 @@ describe("FeedReaderPane", () => {
         onMissing={vi.fn()}
       />,
     );
-    expect(paneMocks.captureState.error).toBeNull();
-
     expect(
       screen.queryByRole("textbox", { name: "Journal entry" }),
     ).not.toBeInTheDocument();
@@ -871,6 +899,9 @@ describe("feedEntryMarkdownLink", () => {
     expect(
       feedEntryMarkdownLink(String.raw`A \ B`, "https://source.example/slash"),
     ).toBe(String.raw`[A \\ B](https://source.example/slash)`);
+    expect(
+      feedEntryMarkdownLink("New\nline", "https://source.example/path)"),
+    ).toBe("[New line](<https://source.example/path)>)");
     expect(feedEntryMarkdownLink("Unsafe", "javascript:alert(1)")).toBeNull();
     expect(feedEntryMarkdownLink("Missing", null)).toBeNull();
   });

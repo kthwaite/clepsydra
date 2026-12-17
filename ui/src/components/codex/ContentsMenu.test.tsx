@@ -82,14 +82,12 @@ describe("ContentsMenu", () => {
     expect(within(bases).queryByText("core")).toBeNull();
   });
 
-  it("shows the unread and conflict badges", async () => {
+  it("shows conflict counts without an unread badge for feeds", async () => {
     render(<Harness />);
     const { sheet } = await open();
     expect(
-      within(within(sheet).getByRole("option", { name: /Feeds/ })).getByText(
-        "14",
-      ),
-    ).toBeVisible();
+      within(within(sheet).getByRole("option", { name: /Feeds/ })).queryByText("14"),
+    ).toBeNull();
     expect(
       within(
         within(sheet).getByRole("option", { name: /Conflicts/ }),

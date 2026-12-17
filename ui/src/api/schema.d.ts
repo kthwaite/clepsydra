@@ -1200,6 +1200,22 @@ export interface paths {
         patch: operations["update_feed"];
         trace?: never;
     };
+    "/api/vault/feeds/{id}/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_feed_preferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vault/folders": {
         parameters: {
             query?: never;
@@ -3300,6 +3316,8 @@ export interface components {
             version: number;
         };
         /** @enum {string} */
+        EntryLayoutDto: "sources" | "atrium" | "history" | "timeline";
+        /** @enum {string} */
         EntryViewDto: "all" | "unread" | "saved";
         ExternalEmbedResponse: {
             reason: string | null;
@@ -3346,6 +3364,7 @@ export interface components {
         FeedDto: {
             /** Format: int32 */
             error_count: number;
+            exclusions?: string[];
             fetch_url?: string | null;
             group: string;
             /** Format: int64 */
@@ -3360,6 +3379,8 @@ export interface components {
             title: string;
             title_override?: string | null;
             url: string;
+            /** @description Local to this vault's feed database. Defaults to following. */
+            visibility?: components["schemas"]["FeedVisibilityDto"];
         };
         FeedEntryCountsDto: {
             /** Format: int64 */
@@ -3398,6 +3419,8 @@ export interface components {
         FeedListResponse: {
             counts: components["schemas"]["FeedEntryCountsDto"];
             diagnostics: components["schemas"]["FeedDiagnosticDto"][];
+            /** @description Article tags available to the entry filter, independent of subscription labels. */
+            entry_tags?: string[];
             groups: components["schemas"]["FeedGroupDto"][];
             manifest_revision: string;
             preference_namespace: string;
@@ -3406,6 +3429,13 @@ export interface components {
             feed: components["schemas"]["FeedDto"];
             manifest_revision: string;
         };
+        FeedPreferencesRequest: {
+            /** @description Literal title substrings. Up to 64 distinct values of 200 characters each. */
+            exclusions: string[];
+            visibility: components["schemas"]["FeedVisibilityDto"];
+        };
+        /** @enum {string} */
+        FeedVisibilityDto: "following" | "occasional" | "quiet";
         /** @description A single field-level difference between local and source metadata. */
         FieldDiff: {
             field: string;
@@ -3587,6 +3617,7 @@ export interface components {
             before?: string | null;
             feed?: number[];
             group?: string[];
+            layout?: null | components["schemas"]["EntryLayoutDto"];
             tag?: string | null;
         };
         MarkFeedEntriesReadResponse: {
@@ -8282,11 +8313,16 @@ export interface operations {
         parameters: {
             query?: {
                 view?: components["schemas"]["EntryViewDto"];
+                /** @description Explicit layouts return summaries without article HTML. History requires one feed. */
+                layout?: components["schemas"]["EntryLayoutDto"];
+                /** @description Case-insensitive literal substring of the headline or source name. */
+                q?: string;
                 /** @description Repeat the parameter to widen the scope: `feed=1&feed=2`. */
                 feed?: number[];
                 /** @description Repeat the parameter to widen the scope: `group=News&group=Work`. */
                 group?: string[];
                 tag?: string;
+                /** @description Counts sources for sources/atrium and individual posts otherwise. */
                 limit?: number;
                 cursor?: string;
             };
@@ -8687,6 +8723,56 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    set_feed_preferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Feed identifier */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedPreferencesRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

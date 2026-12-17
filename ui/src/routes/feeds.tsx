@@ -3,30 +3,27 @@ import {
   type SearchSchemaInput,
   useNavigate,
 } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { SlidersHorizontal, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { type EntryView, useFeedEntry, useFeeds } from "#/api/feeds";
 import { FeedFacetSelect } from "#/components/codex/FeedFacetSelect";
 import { canonicalFeedGroups } from "#/components/codex/FeedGroupComboBox";
 import { FeedManagement } from "#/components/codex/FeedManagement";
+import { FeedPreferences } from "#/components/codex/FeedPreferences";
 import { FeedReaderPane } from "#/components/codex/FeedReaderPane";
 import { FeedRiver, type FeedRiverFilters } from "#/components/codex/FeedRiver";
 import { FeatureGate } from "#/components/FeatureGate";
 import { Button } from "#/components/ui/button";
-import { SegmentedControl } from "#/components/ui/segmented-control";
+import { SearchField } from "#/components/ui/search-field";
+import { useDebounce } from "#/hooks/useDebounce";
 import { useMobileLayout } from "#/hooks/useMobileLayout";
 import { useFooterContext } from "#/store/footerContext";
 
-const VIEW_OPTIONS = [
-  { id: "all", label: "All" },
-  { id: "unread", label: "Unread" },
-  { id: "saved", label: "Saved" },
-] as const;
-
-function isEntryView(value: string): value is EntryView {
-  return VIEW_OPTIONS.some((option) => option.id === value);
-}
-
-type FeedsSearch = FeedRiverFilters & {
+type FeedsSearch = Pick<FeedRiverFilters, "group" | "feed" | "tag"> & {
+  view: EntryView;
+  layout?: "sources" | "timeline";
+  source?: number;
+  q?: string;
   manage: boolean;
   ungrouped: boolean;
   entry?: number;
@@ -43,12 +40,12 @@ export const Route = createFileRoute("/feeds")({
   validateSearch: (
     search: Record<string, unknown> & SearchSchemaInput,
   ): FeedsSearch => {
-    const parsedEntry =
-      typeof search.entry === "number"
-        ? search.entry
-        : typeof search.entry === "string"
-          ? Number(search.entry)
-          : undefined;
+    function positiveId(raw: unknown) {
+      const id = typeof raw === "string" ? Number(raw) : raw;
+      return typeof id === "number" && Number.isSafeInteger(id) && id > 0
+        ? id
+        : undefined;
+    }
     const parsedGroups = searchList(search.group).filter(
       (group) => typeof group === "string" && group !== "",
     ) as string[];
@@ -66,12 +63,10 @@ export const Route = createFileRoute("/feeds")({
       tag:
         typeof search.tag === "string" && search.tag ? search.tag : undefined,
       manage: search.manage === true || search.manage === "true",
-      entry:
-        parsedEntry !== undefined &&
-        Number.isSafeInteger(parsedEntry) &&
-        parsedEntry > 0
-          ? parsedEntry
-          : undefined,
+      entry: positiveId(search.entry),
+      source: positiveId(search.source),
+      q: typeof search.q === "string" ? search.q : undefined,
+      layout: search.layout === "timeline" ? "timeline" : "sources",
     };
   },
   component: FeedsRoute,
@@ -107,21 +102,30 @@ function FeedsPage() {
   const apiGroups = search.ungrouped
     ? [...selectedGroups, UNGROUPED_GROUP_FACET]
     : selectedGroups;
-  const filters: FeedRiverFilters = {
-    view: search.view,
-    group: apiGroups.length > 0 ? apiGroups : undefined,
-    feed: selectedFeeds.length > 0 ? selectedFeeds : undefined,
-    tag: search.tag,
-  };
+  const q = useDebounce(search.q?.trim(), 160) || undefined;
+  const layout =
+    search.view === "all" ? (search.layout ?? "sources") : "timeline";
+  const activeTab = search.view === "saved" ? "saved" : layout;
+  const filters: FeedRiverFilters =
+    search.source !== undefined
+      ? {
+          view: "all",
+          layout: "history",
+          feed: [search.source],
+          q,
+        }
+      : {
+          view: search.view,
+          layout,
+          q,
+          group: apiGroups.length > 0 ? apiGroups : undefined,
+          feed: selectedFeeds.length > 0 ? selectedFeeds : undefined,
+          tag: search.tag,
+        };
   const groups = feedsQuery.data?.groups ?? [];
   const feeds = groups.flatMap((group) => group.feeds);
-  const unreadCount = feedsQuery.data?.counts?.unread;
+  const source = feeds.find((feed) => feed.id === search.source);
   const sourceSummary = `${feeds.length} ${feeds.length === 1 ? "source" : "sources"}`;
-  const headerMeta = feedsQuery.data
-    ? unreadCount === undefined
-      ? sourceSummary
-      : `${unreadCount} unread · ${sourceSummary}`
-    : null;
   useFooterContext(
     search.entry === undefined ? ["Feeds"] : ["Feeds", `Entry ${search.entry}`],
   );
@@ -163,14 +167,14 @@ function FeedsPage() {
       value: String(feed.id),
       label: feed.title_override || feed.title,
     }));
-  const tagOptions = [...new Set(feeds.flatMap((feed) => feed.tags))]
-    .sort()
-    .map((tag) => ({ value: tag, label: tag }));
+  const tagOptions = (feedsQuery.data?.entry_tags ?? []).map((tag) => ({
+    value: tag,
+    label: tag,
+  }));
 
   // A reader left open on an entry the new facets exclude misreports what you
   // are looking at, so the selection closes with the filter that excluded it.
-  // The view (unread/saved) is deliberately excluded: opening an unread entry
-  // marks it read, and that must not close the reader under the reader.
+  // Changing read or saved state should not dismiss an explicit preview.
   const selectedEntry =
     selectedEntryQuery.data?.id === search.entry
       ? selectedEntryQuery.data
@@ -210,7 +214,7 @@ function FeedsPage() {
     search.ungrouped ||
     selectedFeeds.length > 0 ||
     search.tag !== undefined;
-  // Clearing only widens the river, so whatever is open still belongs in it.
+  const [showFilters, setShowFilters] = useState(hasActiveFacets);
   const onClearFacets = () =>
     updateSearch(
       {
@@ -285,48 +289,146 @@ function FeedsPage() {
     };
   }, [isMobile, search.entry]);
 
+  useEffect(() => {
+    if (search.entry === undefined || search.manage) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing)
+        return;
+      if (
+        document.querySelector(
+          '[role="dialog"], [role="menu"], [role="listbox"]',
+        )
+      )
+        return;
+      if (
+        event.target instanceof HTMLInputElement ||
+        event.target instanceof HTMLTextAreaElement
+      )
+        return;
+      void navigate({
+        search: (current) => ({ ...current, entry: undefined }),
+      });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navigate, search.entry, search.manage]);
+  const mobilePreview =
+    isMobile && search.entry !== undefined && !search.manage;
   return (
     <div
       data-feeds-page=""
-      className="grid w-full auto-rows-min gap-4 px-4 py-4 md:h-full md:grid-rows-[auto_minmax(0,1fr)] md:contain-paint md:overflow-hidden md:px-10 md:pb-6"
+      data-mobile-preview={mobilePreview || undefined}
+      className="mx-auto grid w-full max-w-[1256px] auto-rows-min px-4 py-4 md:h-full md:grid-rows-[auto_minmax(0,1fr)] md:contain-paint md:overflow-hidden md:px-10 md:py-6"
     >
       <section
         aria-label="Feed controls"
-        className="flex min-w-0 flex-col gap-6"
+        className="min-w-0"
+        hidden={mobilePreview}
       >
-        <div className="flex min-w-0 flex-wrap items-end gap-x-8 gap-y-3">
-          <div className="flex flex-col gap-2.5">
-            <h1 className="font-black tracking-[-0.04em] text-[44px] leading-none text-ink md:text-[46px]">
-              Feeds
-            </h1>
-          </div>
-          {headerMeta ? (
-            <span className="pb-2 text-[14px] text-mute">{headerMeta}</span>
-          ) : null}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-4">
+          <h1 className="text-[36px] leading-none font-black tracking-[-0.04em] md:text-[46px]">
+            Feeds
+          </h1>
+          {feedsQuery.data && (
+            <span className="text-sm text-mute max-md:hidden">
+              {sourceSummary}
+            </span>
+          )}
           <Button
             variant="secondary"
-            className="ml-auto shrink-0"
+            className="ml-auto"
             onPress={() => updateSearch({ manage: !search.manage })}
           >
-            {search.manage ? "Return to river" : "Manage subscriptions"}
+            {search.manage ? "Back to feeds" : "Manage subscriptions"}
           </Button>
         </div>
-
-        {search.manage ? null : (
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <SegmentedControl
-              label="Show"
-              value={search.view}
-              options={VIEW_OPTIONS}
-              onChange={(next) => {
-                if (isEntryView(next) && next !== search.view) {
-                  updateSearch({ view: next });
+        {!search.manage && (
+          <>
+            <div className="feed-toolbar">
+              <div className="feed-views">
+                {(["sources", "timeline", "saved"] as const).map((tab) => (
+                  <button
+                    type="button"
+                    key={tab}
+                    aria-pressed={
+                      search.source === undefined && activeTab === tab
+                    }
+                    onClick={() =>
+                      updateSearch({
+                        source: undefined,
+                        layout: tab === "sources" ? "sources" : "timeline",
+                        view: tab === "saved" ? "saved" : "all",
+                      })
+                    }
+                  >
+                    {
+                      {
+                        sources: "Sources",
+                        timeline: "Timeline",
+                        saved: "Saved",
+                      }[tab]
+                    }
+                  </button>
+                ))}
+              </div>
+              {search.source === undefined && activeTab === "timeline" && (
+                <button
+                  type="button"
+                  className="min-h-9 cursor-pointer px-2 text-sm text-mute hover:bg-hover aria-pressed:bg-ink aria-pressed:text-ground"
+                  aria-pressed={search.view === "unread"}
+                  onClick={() =>
+                    updateSearch({
+                      view: search.view === "unread" ? "all" : "unread",
+                      layout: "timeline",
+                    })
+                  }
+                >
+                  Unread only
+                </button>
+              )}
+              <SearchField
+                key={search.source ?? "all"}
+                className="ml-auto w-64 max-md:ml-0 max-md:w-auto max-md:flex-1 max-md:basis-1/2"
+                aria-label="Search feeds"
+                placeholder={
+                  search.source
+                    ? "Search this source"
+                    : "Search sources and headlines"
                 }
-              }}
-              className="mr-2"
-              itemClassName="h-[30px] px-3.5 text-[13.5px]"
-            />
-
+                defaultValue={search.q ?? ""}
+                onChange={(value) =>
+                  updateSearch({ q: value || undefined }, true)
+                }
+              />
+              {search.source === undefined && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Filter"
+                  aria-expanded={showFilters}
+                  onPress={() => setShowFilters(!showFilters)}
+                >
+                  <SlidersHorizontal className="size-4" aria-hidden /> Filter
+                  {hasActiveFacets && !showFilters ? " (active)" : ""}
+                </Button>
+              )}
+            </div>
+            {search.source !== undefined && (
+              <div className="flex items-center gap-3 border-b border-rule py-2">
+                <h2 className="text-[21px] font-[850] tracking-tight [overflow-wrap:anywhere]">
+                  {source?.title_override ||
+                    source?.title ||
+                    (feedsQuery.isPending
+                      ? "Loading source…"
+                      : "Source unavailable")}
+                </h2>
+                {source && <FeedPreferences feed={source} />}
+              </div>
+            )}
+          </>
+        )}
+        {!search.manage && showFilters && search.source === undefined && (
+          <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-rule py-2">
             <FeedFacetSelect
               multiple
               label="Group"
@@ -386,13 +488,19 @@ function FeedsPage() {
       {search.manage ? (
         <FeedManagement />
       ) : (
-        <div className="grid min-h-0 gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div
+          className={
+            search.entry === undefined
+              ? "grid min-h-0 min-w-0"
+              : "grid min-h-0 min-w-0 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+          }
+        >
           <section
             ref={listRegionRef}
             tabIndex={-1}
             aria-label="Entry list"
             hidden={isMobile && search.entry !== undefined}
-            className="min-h-0 overflow-y-auto bg-raise p-3 outline-none md:p-4"
+            className="min-h-0 min-w-0 overflow-y-auto outline-none"
           >
             <FeedRiver
               filters={filters}
@@ -406,18 +514,32 @@ function FeedsPage() {
               }}
             />
           </section>
-          <div
-            ref={readerRegionRef}
-            hidden={isMobile && search.entry === undefined}
-            className="min-h-0 md:h-full"
-          >
-            <FeedReaderPane
-              showBack={isMobile}
-              selectedEntryId={search.entry}
-              onBack={() => updateSearch({ entry: undefined })}
-              onMissing={() => updateSearch({ entry: undefined }, true)}
-            />
-          </div>
+          {search.entry !== undefined && (
+            <div
+              ref={readerRegionRef}
+              className="relative min-h-0 min-w-0 md:grid md:h-full md:grid-rows-[auto_minmax(0,1fr)] md:border-l md:border-keyline"
+            >
+              {!isMobile && (
+                <div className="flex items-center justify-between border-b border-rule bg-raise py-1 pr-1 pl-5 text-sm font-bold">
+                  Preview
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Close preview"
+                    onPress={() => updateSearch({ entry: undefined })}
+                  >
+                    <X className="size-4" aria-hidden />
+                  </Button>
+                </div>
+              )}
+              <FeedReaderPane
+                showBack={isMobile}
+                selectedEntryId={search.entry}
+                onBack={() => updateSearch({ entry: undefined })}
+                onMissing={() => updateSearch({ entry: undefined }, true)}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -202,7 +202,7 @@ export const VIEW_REGISTRY: Record<CodexView, ViewDescriptor> = {
   feeds: {
     label: "Feeds",
     group: "Gather",
-    description: "Subscriptions and the river.",
+    description: "Browse sources and saved posts.",
     shortcut: null,
     showsSheaf: false,
     feature: "feeds",

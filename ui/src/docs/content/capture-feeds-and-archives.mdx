@@ -161,10 +161,33 @@ subscriptions. The human-readable manifest is `feeds.md`; malformed lines are
 reported as diagnostics, and reconciliation preserves the last good
 subscription set rather than replacing it with a warning-bearing candidate.
 
-Return to the river and set **Show** to **All**, **Unread**, or **Saved**. Filter
-by any number of groups and feeds at once, and by a single tag; an empty
-selection means every group or feed. Entry read and bookmark state, cached content, fetch
-metadata, and counters live in `.clepsydra/feeds.db`. The scheduler runs an
+**Sources** shows up to three posts per publication, ordered by the most recent
+eligible post from each. **Latest from feeds** on the Atrium shows one headline
+from each of the eight most recently active followed sources (four on mobile
+Today). Open a source name for its full retained history. **Timeline** lists
+posts by date and offers **Unread only**. **Saved** keeps your bookmarks.
+
+A headline opens the publisher in a new tab and marks the entry read. Visited
+headlines remain visible in Sources. Use the entry menu’s **Preview** to read
+the stored copy instead. If a post lacks a safe link, its headline opens the
+preview directly. From a focused headline, use `j` and `k` to move, `Enter`
+to open, `s` to toggle Save and `Space` to preview.
+
+Search by publication name or headline. **Filter** narrows results by any
+number of groups and feeds and one tag. Use **Manage subscriptions** or the
+source menu to change where a publication appears:
+
+- **Following** (default): home, Sources and Timeline.
+- **Occasional**: Sources and Timeline.
+- **Quiet**: Timeline only.
+
+Choose **Hide similar titles…** on a post and edit the suggested phrase before
+saving. A title containing that phrase, ignoring case, disappears from home,
+Sources and Timeline. The source’s full history still shows matching posts,
+why they were hidden and how to remove the rule. Saved posts stay in Saved.
+
+Visibility, title exclusions, read and bookmark state, cached content, fetch
+metadata and counters live in `.clepsydra/feeds.db`. The scheduler runs an
 automatic 60-second due sweep and also wakes when **Refresh feeds** marks
 subscriptions due. A success or `304` uses the configured fetch interval, whose
 default is a 30-minute base interval. Repeated failures use exponential backoff
@@ -172,9 +195,10 @@ from that base, capped at 24 hours.
 
 For an entry with a safe HTTP(S) source URL, **Capture in journal** opens an
 editable Markdown draft and appends the submitted text to today’s journal.
-The reader stays in place and does not change read or bookmark state. **Copy
-link** copies the entry title and source URL as a Markdown link. Neither action
-copies the stored article body.
+The reader stays in place and does not change read or bookmark state.
+**Copy Markdown link** copies the title and source URL. Neither action copies
+the stored article body. When archiving is enabled, **Archive** asks the server
+to fetch and preserve the original URL as an archive Folio.
 
 Age retention defaults to 30 days for read entries and 90 days for unread
 entries. Quotas retain at most 5,000 entries or 128 MiB per feed and 50,000
