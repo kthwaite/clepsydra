@@ -415,7 +415,7 @@ function FeedsPage() {
             </div>
             {search.source !== undefined && (
               <div className="flex items-center gap-3 border-b border-rule py-2">
-                <h2 className="text-[21px] font-[850] tracking-tight [overflow-wrap:anywhere]">
+                <h2 className="text-[21px] font-[850] tracking-[-0.025em] [overflow-wrap:anywhere]">
                   {source?.title_override ||
                     source?.title ||
                     (feedsQuery.isPending
