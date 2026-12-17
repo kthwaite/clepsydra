@@ -1,3 +1,4 @@
+mod backup_command;
 mod config_command;
 mod dictionary_command;
 mod macos_url_handler;
@@ -204,6 +205,8 @@ enum Commands {
             help = "Directory in which to create the backup archive"
         )]
         destination: PathBuf,
+        #[arg(long, help = "Emit the backup report as JSON on stdout")]
+        json: bool,
     },
     #[command(
         about = "Inspect or create application config",
@@ -492,12 +495,23 @@ async fn run_cli(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
             );
             Ok(0)
         }
-        Commands::Backup { destination } => {
+        Commands::Backup { destination, json } => {
             let cwd = std::env::current_dir()?;
             let (settings, config_path) = clep_api::Settings::load(&cwd)?;
             let vault_root = clep_api::resolve_vault_root(&settings.vault.root, &config_path, &cwd);
-            let archive = create_backup(&vault_root, &destination, chrono::Utc::now())?;
-            println!("{}", archive.display());
+            let report = create_backup(&vault_root, &destination, chrono::Utc::now())?;
+            if json {
+                let mut stdout = std::io::stdout().lock();
+                backup_command::render_json(&report, &mut stdout)?;
+            } else {
+                {
+                    let mut stdout = std::io::stdout().lock();
+                    writeln!(stdout, "{}", report.path.display())?;
+                    stdout.flush()?;
+                }
+                let mut stderr = anstream::AutoStream::auto(std::io::stderr().lock());
+                backup_command::render_summary(&report, &mut stderr)?;
+            }
             Ok(0)
         }
         Commands::Config { command } => match command {
@@ -1315,7 +1329,23 @@ mod cli_tests {
         let cli = Cli::try_parse_from(["clep", "backup", "--destination", "out"]).unwrap();
         assert!(matches!(
             cli.command,
-            Commands::Backup { destination } if destination == std::path::Path::new("out")
+            Commands::Backup {
+                destination,
+                json: false,
+            } if destination == std::path::Path::new("out")
+        ));
+    }
+
+    #[test]
+    fn backup_accepts_json_flag() {
+        let cli =
+            Cli::try_parse_from(["clep", "backup", "--destination", "out", "--json"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Commands::Backup {
+                destination,
+                json: true,
+            } if destination == std::path::Path::new("out")
         ));
     }
 

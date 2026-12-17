@@ -39,7 +39,7 @@ See [Configuration](/docs/configuration).
 |---|---|
 | `clep init` | `[PATH]`, default `.` |
 | `clep new` | `<TITLE>`, optional `-b, --body <TEXT>` |
-| `clep backup` | `--destination <DIRECTORY>` |
+| `clep backup` | `--destination <DIRECTORY>`, optional `--json` |
 | `clep config` | nested `show`, `path`, or `create` command |
 | `clep previews` | nested `install` command |
 | `clep previews install` | provision native screenshot support; requires Node.js and npm |
@@ -110,20 +110,27 @@ clep new "Inbox" --body "- [ ] follow up"
 ## `clep backup`
 
 ```text
-clep backup --destination <DIRECTORY>
+clep backup --destination <DIRECTORY> [--json]
 ```
 
 Requires application config and a readable vault. The destination directory is
 created when needed. The command writes a timestamped
-`clepsydra-backup-YYYYMMDDTHHMMSSZ.tar` and prints its path. It does not follow
-symlinks, excludes the rebuildable index cache and live feed database sidecars,
-and places a consistent feed-database snapshot in the archive when one exists.
-A partial archive is removed after a failed write. Invalid vault roots,
-unreadable files, feed-snapshot failures, destination conflicts, and filesystem
-errors return `1`.
+`clepsydra-backup-YYYYMMDDTHHMMSSZ.tar`. On success, stdout prints only the
+archive path (so shell scripts can capture it safely), while stderr prints an
+aligned summary covering archive size, pages, attachments, CAS blobs, bases and
+rubbish items (when present), feeds snapshot size, total archived files, and
+elapsed duration. Passing `--json` emits the full structured report on stdout
+instead and leaves stderr empty on success.
+
+It does not follow symlinks, excludes the rebuildable index cache and live feed
+database sidecars, and places a consistent feed-database snapshot in the archive
+when one exists. A partial archive is removed after a failed write. Invalid
+vault roots, unreadable files, feed-snapshot failures, destination conflicts,
+and filesystem errors return `1`.
 
 ```bash
 clep backup --destination ~/Backups
+clep backup --destination ~/Backups --json
 ```
 
 ## `clep config`

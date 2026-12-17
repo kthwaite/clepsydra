@@ -1,7 +1,8 @@
 use std::fs::{self, File, OpenOptions};
 #[cfg(unix)]
 use std::os::fd::OwnedFd;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
+use std::time::Instant;
 
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::Serialize;
@@ -18,8 +19,9 @@ use crate::feeds::store::{
     lock_feed_generation_shared, open_feed_lock_file, snapshot_database_file,
 };
 
+use crate::vault::Vault;
 use crate::vault::cas::ContentStore;
-use crate::vault::config::VaultConfig;
+use crate::vault::path::VaultPath;
 
 const CAS_ARCHIVE_ROOT: &str = ".clepsydra/cas";
 const CAS_DATABASE_ARCHIVE_PATH: &str = ".clepsydra/cas/cas.db";
@@ -83,11 +85,31 @@ pub enum BackupError {
     Manifest(#[from] serde_json::Error),
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BackupReport {
+    pub path: PathBuf,
+    pub created_at: String,
+    pub archive_bytes: u64,
+    pub duration_ms: u64,
+    pub pages: u64,
+    pub pages_bytes: u64,
+    pub attachments: u64,
+    pub attachments_bytes: u64,
+    pub cas_blobs: u64,
+    pub cas_bytes: u64,
+    pub bases: u64,
+    pub rubbish_items: u64,
+    pub feeds_included: bool,
+    pub feeds_bytes: Option<u64>,
+    pub total_files: u64,
+}
+
 pub fn create_backup(
     vault_root: &Path,
     destination: &Path,
     timestamp: DateTime<Utc>,
-) -> Result<PathBuf, BackupError> {
+) -> Result<BackupReport, BackupError> {
+    let started = Instant::now();
     fs::create_dir_all(destination)
         .map_err(|source| io_error("create backup destination", destination, source))?;
     let destination = destination
@@ -122,10 +144,12 @@ pub fn create_backup(
     let partial_path = destination.join(partial_filename);
 
     let config_path = vault_root.join(".clepsydra/config.toml");
-    let vault_config = VaultConfig::load(&vault_root).map_err(|source| BackupError::Config {
+    let vault = Vault::open(&vault_root).map_err(|source| BackupError::Config {
         path: config_path.clone(),
         message: source.to_string(),
     })?;
+    let vault_config = vault.config();
+    let attachment_folder = normalize_attachment_folder(&vault_config.vault.attachment_folder);
     let unresolved_cas_path =
         crate::vault::config::resolve_cas_path(&vault_config.archive.cas_path, &vault_root);
     let cas_store = ContentStore::open_existing(&unresolved_cas_path)
@@ -188,9 +212,10 @@ pub fn create_backup(
             path: cas_root.clone(),
             expected: "UTF-8 path representable in the backup manifest",
         })?;
+    let created_at = timestamp.to_rfc3339_opts(SecondsFormat::Secs, true);
     let manifest = BackupManifest {
         format_version: BACKUP_FORMAT_VERSION,
-        created_at: timestamp.to_rfc3339_opts(SecondsFormat::Secs, true),
+        created_at: created_at.clone(),
         cas: BackupManifestCas {
             configured_path: &vault_config.archive.cas_path,
             resolved_source_path,
@@ -236,6 +261,14 @@ pub fn create_backup(
         })?;
     entries.sort_by(|left, right| left.path().cmp(right.path()));
 
+    let mut pages = 0_u64;
+    let mut pages_bytes = 0_u64;
+    let mut attachments = 0_u64;
+    let mut attachments_bytes = 0_u64;
+    let mut bases = 0_u64;
+    let mut rubbish_items = 0_u64;
+    let mut total_files = 0_u64;
+
     for entry in entries {
         let path = entry.path();
         if path == vault_root {
@@ -260,21 +293,60 @@ pub fn create_backup(
             .builder
             .as_mut()
             .expect("uncommitted archive has a builder");
-        let result = if entry.file_type().is_dir() {
+        let is_dir = entry.file_type().is_dir();
+        let result = if is_dir {
             builder.append_dir(relative, path)
         } else {
             builder.append_path_with_name(path, relative)
         };
         result.map_err(|source| io_error("append backup entry", path, source))?;
+
+        if !is_dir {
+            total_files += 1;
+            if entry.file_type().is_file() {
+                let size = entry
+                    .metadata()
+                    .map_err(|source| BackupError::Walk {
+                        root: vault_root.clone(),
+                        source,
+                    })?
+                    .len();
+                if is_live_page(&vault, relative) {
+                    pages += 1;
+                    pages_bytes += size;
+                }
+                if attachment_folder
+                    .as_deref()
+                    .is_some_and(|folder| relative != folder && relative.starts_with(folder))
+                {
+                    attachments += 1;
+                    attachments_bytes += size;
+                }
+                if is_base_definition(relative) {
+                    bases += 1;
+                }
+                if is_rubbish_manifest(relative) {
+                    rubbish_items += 1;
+                }
+            }
+        }
     }
 
+    let mut feeds_included = false;
+    let mut feeds_bytes = None;
     if let Some((_temporary, snapshot)) = &feed_snapshot {
+        let size = fs::metadata(snapshot)
+            .map_err(|source| io_error("inspect feed database snapshot", snapshot, source))?
+            .len();
         partial
             .builder
             .as_mut()
             .expect("uncommitted archive has a builder")
             .append_path_with_name(snapshot, Path::new(".clepsydra/feeds.db"))
             .map_err(|source| io_error("append feed database snapshot", snapshot, source))?;
+        feeds_included = true;
+        feeds_bytes = Some(size);
+        total_files += 1;
     }
 
     let builder = partial
@@ -298,6 +370,9 @@ pub fn create_backup(
                 source,
             )
         })?;
+    total_files += 1;
+    let mut cas_blobs = 0_u64;
+    let mut cas_bytes = 0_u64;
     let mut last_blob_directory = None;
     for blob in cas_snapshot.blobs() {
         let blob_directory = blob
@@ -331,6 +406,9 @@ pub fn create_backup(
                 Ok(())
             })
             .map_err(|source| cas_error("append blob snapshot", &cas_root, source))?;
+        cas_blobs += 1;
+        cas_bytes += blob.size();
+        total_files += 1;
     }
     append_generated_file(
         builder,
@@ -338,8 +416,68 @@ pub fn create_backup(
         &manifest_bytes,
         timestamp,
     )?;
+    total_files += 1;
 
-    partial.commit(&final_path)
+    let (path, archive_bytes) = partial.commit(&final_path)?;
+    let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    Ok(BackupReport {
+        path,
+        created_at,
+        archive_bytes,
+        duration_ms,
+        pages,
+        pages_bytes,
+        attachments,
+        attachments_bytes,
+        cas_blobs,
+        cas_bytes,
+        bases,
+        rubbish_items,
+        feeds_included,
+        feeds_bytes,
+        total_files,
+    })
+}
+
+fn normalize_attachment_folder(configured: &str) -> Option<PathBuf> {
+    let mut normalized = PathBuf::new();
+    for segment in configured.replace('\\', "/").split('/') {
+        match segment {
+            "" | "." => continue,
+            ".." => return None,
+            part => normalized.push(part),
+        }
+    }
+    (!normalized.as_os_str().is_empty()).then_some(normalized)
+}
+
+fn is_live_page(vault: &Vault, relative: &Path) -> bool {
+    if relative.extension().and_then(|ext| ext.to_str()) != Some("md") {
+        return false;
+    }
+    let rel_str = relative.to_string_lossy().replace('\\', "/");
+    VaultPath::new(&rel_str).is_ok_and(|vp| !vault.is_excluded(&vp))
+}
+
+fn is_base_definition(relative: &Path) -> bool {
+    relative.parent() == Some(Path::new("bases"))
+        && relative
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.ends_with(".base.toml"))
+}
+
+fn is_rubbish_manifest(relative: &Path) -> bool {
+    let Ok(subpath) = relative.strip_prefix(".clepsydra/rubbish") else {
+        return false;
+    };
+    let mut components = subpath.components();
+    let (Some(Component::Normal(item_id)), Some(Component::Normal(file_name)), None) =
+        (components.next(), components.next(), components.next())
+    else {
+        return false;
+    };
+    file_name == "manifest.json" && !item_id.to_string_lossy().starts_with('.')
 }
 
 #[derive(Serialize)]
@@ -427,7 +565,7 @@ struct PartialArchive {
 }
 
 impl PartialArchive {
-    fn commit(mut self, final_path: &Path) -> Result<PathBuf, BackupError> {
+    fn commit(mut self, final_path: &Path) -> Result<(PathBuf, u64), BackupError> {
         let mut builder = self
             .builder
             .take()
@@ -439,11 +577,16 @@ impl PartialArchive {
             .get_mut()
             .sync_all()
             .map_err(|source| io_error("sync backup archive", &self.path, source))?;
+        let archive_bytes = builder
+            .get_ref()
+            .metadata()
+            .map_err(|source| io_error("inspect backup archive", &self.path, source))?
+            .len();
         drop(builder);
         crate::vault::atomic_file::install_noreplace(&self.path, final_path)
             .map_err(|source| io_error("install backup archive", final_path, source))?;
         self.committed = true;
-        Ok(final_path.to_path_buf())
+        Ok((final_path.to_path_buf(), archive_bytes))
     }
 }
 
@@ -723,7 +866,9 @@ mod tests {
         let (_temp, vault) = populated_vault();
         let destination = vault.parent().unwrap().join("backups");
 
-        let archive = create_backup(&vault, &destination, timestamp()).unwrap();
+        let archive = create_backup(&vault, &destination, timestamp())
+            .unwrap()
+            .path;
         let paths = archive_paths(&archive);
 
         assert!(paths.contains(Path::new("notes/a.md")));
@@ -742,7 +887,9 @@ mod tests {
         fs::write(cas.join("unreferenced"), b"not authoritative").unwrap();
         let destination = temp.path().join("backups");
 
-        let archive = create_backup(&vault, &destination, timestamp()).unwrap();
+        let archive = create_backup(&vault, &destination, timestamp())
+            .unwrap()
+            .path;
         let paths = archive_paths(&archive);
         let archived_database = Path::new(".clepsydra/cas/cas.db");
         let archived_blob = stable_blob_path(&stored.hash);
@@ -766,7 +913,9 @@ mod tests {
         fs::write(cas.join("unreferenced"), b"not authoritative").unwrap();
         let destination = temp.path().join("backups");
 
-        let archive = create_backup(&vault, &destination, timestamp()).unwrap();
+        let archive = create_backup(&vault, &destination, timestamp())
+            .unwrap()
+            .path;
         let paths = archive_path_list(&archive);
         let source_relative = cas.strip_prefix(&vault).unwrap();
         let archived_blob = stable_blob_path(&stored.hash);
@@ -824,7 +973,9 @@ mod tests {
         );
         let destination = temp.path().join("backups");
 
-        let archive = create_backup(&vault, &destination, timestamp()).unwrap();
+        let archive = create_backup(&vault, &destination, timestamp())
+            .unwrap()
+            .path;
         let extracted = temp.path().join("archived-cas.db");
         fs::write(
             &extracted,
@@ -896,7 +1047,7 @@ mod tests {
         fs::rename(&replacement, &cas).unwrap();
         barrier.wait();
 
-        let archive = worker.join().unwrap().unwrap();
+        let archive = worker.join().unwrap().unwrap().path;
         let extracted = temp.path().join("identity-cas-snapshot.db");
         fs::write(
             &extracted,
@@ -928,7 +1079,9 @@ mod tests {
         .unwrap();
         let destination = temp.path().join("backups");
 
-        let archive = create_backup(&vault, &destination, timestamp()).unwrap();
+        let archive = create_backup(&vault, &destination, timestamp())
+            .unwrap()
+            .path;
         let paths = archive_path_list(&archive);
         let manifest_path = Path::new(".clepsydra/backup-manifest.json");
         let manifest: serde_json::Value =
@@ -978,7 +1131,9 @@ mod tests {
         fs::write(cas.join("orphan.bin"), b"orphan").unwrap();
         let destination = temp.path().join("backups");
 
-        let archive = create_backup(&vault, &destination, timestamp()).unwrap();
+        let archive = create_backup(&vault, &destination, timestamp())
+            .unwrap()
+            .path;
         let paths = archive_paths(&archive);
         assert!(paths.contains(Path::new(".clepsydra/cas/cas.db")));
         assert!(paths.contains(&stable_blob_path(&stored.hash)));
@@ -1025,7 +1180,9 @@ mod tests {
         reset_backup_blob_verification_passes(&stored.hash);
         let destination = temp.path().join("backups");
 
-        let archive = create_backup(&vault, &destination, timestamp()).unwrap();
+        let archive = create_backup(&vault, &destination, timestamp())
+            .unwrap()
+            .path;
 
         assert_eq!(
             backup_blob_verification_passes(&stored.hash),
@@ -1156,7 +1313,9 @@ mod tests {
         assert!(live_shm.is_file(), "fixture must have a live SHM file");
         let destination = vault.parent().unwrap().join("backups");
 
-        let archive = create_backup(&vault, &destination, timestamp()).unwrap();
+        let archive = create_backup(&vault, &destination, timestamp())
+            .unwrap()
+            .path;
         let file = File::open(&archive).unwrap();
         let archived_paths: Vec<PathBuf> = tar::Archive::new(file)
             .entries()
@@ -1255,7 +1414,7 @@ mod tests {
         fs::rename(&replacement_metadata, &metadata).unwrap();
         barrier.wait();
 
-        let archive = backup.join().unwrap().unwrap();
+        let archive = backup.join().unwrap().unwrap().path;
         let extracted = temp.path().join("identity-checked-feeds.db");
         fs::write(
             &extracted,
@@ -1405,7 +1564,9 @@ mod tests {
         let (_temp, vault) = populated_vault();
         let destination = vault.parent().unwrap().join("missing/backups");
 
-        let archive = create_backup(&vault, &destination, timestamp()).unwrap();
+        let archive = create_backup(&vault, &destination, timestamp())
+            .unwrap()
+            .path;
 
         assert!(destination.is_dir());
         assert!(archive.is_file());
@@ -1420,7 +1581,9 @@ mod tests {
         let (_temp, vault) = populated_vault();
         let destination = vault.join("backups");
 
-        let archive = create_backup(&vault, &destination, timestamp()).unwrap();
+        let archive = create_backup(&vault, &destination, timestamp())
+            .unwrap()
+            .path;
         let partial = PathBuf::from(format!("{}.partial", archive.display()));
         let resolved_vault = vault.canonicalize().unwrap();
         let archive_relative = archive.strip_prefix(&resolved_vault).unwrap();
@@ -1448,7 +1611,9 @@ mod tests {
         fs::write(outside.join("secret.txt"), "not in archive").unwrap();
         symlink(&outside, vault.join("linked-outside")).unwrap();
 
-        let archive = create_backup(&vault, &destination, timestamp()).unwrap();
+        let archive = create_backup(&vault, &destination, timestamp())
+            .unwrap()
+            .path;
         let file = File::open(archive).unwrap();
         let mut archive_reader = tar::Archive::new(file);
         let mut entries = archive_reader.entries().unwrap();
@@ -1554,5 +1719,173 @@ mod tests {
         drop(guard);
 
         assert!(!partial_path.exists());
+    }
+
+    fn non_directory_tar_entry_count(path: &Path) -> u64 {
+        let file = File::open(path).unwrap();
+        tar::Archive::new(file)
+            .entries()
+            .unwrap()
+            .filter(|entry| !entry.as_ref().unwrap().header().entry_type().is_dir())
+            .count() as u64
+    }
+
+    #[test]
+    fn reports_archive_size_counts_and_bytes_for_vault_contents() {
+        let temp = tempfile::tempdir().unwrap();
+        let vault = temp.path().join("vault");
+        let cas = temp.path().join("stats-cas");
+        fs::create_dir_all(vault.join("notes")).unwrap();
+        fs::create_dir_all(vault.join("_attachments/sub")).unwrap();
+        fs::create_dir_all(vault.join("bases/sub")).unwrap();
+        fs::create_dir_all(vault.join(".clepsydra/rubbish/item-1")).unwrap();
+        fs::create_dir_all(vault.join(".clepsydra/rubbish/item-2")).unwrap();
+        fs::create_dir_all(vault.join(".clepsydra/rubbish/.purge-old")).unwrap();
+        fs::create_dir_all(vault.join(".clepsydra/rubbish/.stage-wip")).unwrap();
+        fs::create_dir_all(vault.join(".git")).unwrap();
+        configure_cas(&vault, &cas.display().to_string());
+
+        let page_a = b"# Alpha\nHello world\n";
+        let page_b = b"# Beta\nSecond page\n";
+        fs::write(vault.join("notes/a.md"), page_a).unwrap();
+        fs::write(vault.join("top.md"), page_b).unwrap();
+        // Reserved and excluded markdown files must not count as live pages.
+        fs::write(vault.join("feeds.md"), "# Feeds manifest\n").unwrap();
+        fs::write(vault.join(".git/readme.md"), "git internal\n").unwrap();
+        fs::write(vault.join("bases/notes.md"), "excluded base md\n").unwrap();
+
+        let att_a = [1_u8, 2, 3, 4];
+        let att_b = [9_u8; 17];
+        fs::write(vault.join("_attachments/image.bin"), att_a).unwrap();
+        fs::write(vault.join("_attachments/sub/doc.pdf"), att_b).unwrap();
+
+        fs::write(
+            vault.join("bases/reading.base.toml"),
+            "name = \"Reading\"\n",
+        )
+        .unwrap();
+        fs::write(
+            vault.join("bases/projects.base.toml"),
+            "name = \"Projects\"\n",
+        )
+        .unwrap();
+        fs::write(
+            vault.join("bases/sub/nested.base.toml"),
+            "name = \"Nested\"\n",
+        )
+        .unwrap();
+
+        for dir in ["item-1", "item-2", ".purge-old", ".stage-wip"] {
+            let item = vault.join(".clepsydra/rubbish").join(dir);
+            fs::write(item.join("manifest.json"), "{}\n").unwrap();
+            fs::write(item.join("page.md"), "# deleted\n").unwrap();
+        }
+
+        let store = ContentStore::open(&cas).unwrap();
+        let blob_a = b"first cas payload";
+        let blob_b = b"second larger cas payload!!";
+        store.store(blob_a, "text/plain").unwrap();
+        store.store(blob_b, "text/plain").unwrap();
+
+        let feeds_db = vault.join(".clepsydra/feeds.db");
+        let conn = Connection::open(&feeds_db).unwrap();
+        conn.execute_batch("CREATE TABLE items (id INTEGER PRIMARY KEY);")
+            .unwrap();
+        drop(conn);
+
+        let destination = temp.path().join("backups");
+        let report: BackupReport = create_backup(&vault, &destination, timestamp()).unwrap();
+
+        let expected_path = destination
+            .canonicalize()
+            .unwrap()
+            .join("clepsydra-backup-20260808T123456Z.tar");
+        assert_eq!(report.path, expected_path);
+        assert_eq!(report.created_at, "2026-08-08T12:34:56Z");
+        assert_eq!(
+            report.archive_bytes,
+            fs::metadata(&report.path).unwrap().len()
+        );
+        assert!(report.archive_bytes > 0);
+        assert_eq!(report.pages, 2);
+        assert_eq!(report.pages_bytes, (page_a.len() + page_b.len()) as u64);
+        assert_eq!(report.attachments, 2);
+        assert_eq!(report.attachments_bytes, (att_a.len() + att_b.len()) as u64);
+        assert_eq!(report.cas_blobs, 2);
+        assert_eq!(report.cas_bytes, (blob_a.len() + blob_b.len()) as u64);
+        assert_eq!(report.bases, 2);
+        assert_eq!(report.rubbish_items, 2);
+        assert!(report.feeds_included);
+        assert_eq!(
+            report.feeds_bytes,
+            Some(archive_entry_bytes(&report.path, Path::new(".clepsydra/feeds.db")).len() as u64)
+        );
+        assert_eq!(
+            report.total_files,
+            non_directory_tar_entry_count(&report.path)
+        );
+    }
+
+    #[test]
+    fn reports_zero_optional_counts_and_absent_feeds_for_minimal_vault() {
+        let temp = tempfile::tempdir().unwrap();
+        let vault = temp.path().join("vault");
+        let cas = temp.path().join("empty-cas");
+        fs::create_dir_all(vault.join(".clepsydra")).unwrap();
+        configure_cas(&vault, &cas.display().to_string());
+        drop(ContentStore::open(&cas).unwrap());
+        let page = b"# Only Page\n";
+        fs::write(vault.join("only.md"), page).unwrap();
+
+        let destination = temp.path().join("backups");
+        let report: BackupReport = create_backup(&vault, &destination, timestamp()).unwrap();
+
+        assert_eq!(report.pages, 1);
+        assert_eq!(report.pages_bytes, page.len() as u64);
+        assert_eq!(report.attachments, 0);
+        assert_eq!(report.attachments_bytes, 0);
+        assert_eq!(report.cas_blobs, 0);
+        assert_eq!(report.cas_bytes, 0);
+        assert_eq!(report.bases, 0);
+        assert_eq!(report.rubbish_items, 0);
+        assert!(!report.feeds_included);
+        assert_eq!(report.feeds_bytes, None);
+        assert_eq!(
+            report.total_files,
+            non_directory_tar_entry_count(&report.path)
+        );
+    }
+
+    #[test]
+    fn counts_attachments_under_custom_attachment_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let vault = temp.path().join("vault");
+        let cas = temp.path().join("custom-att-cas");
+        fs::create_dir_all(vault.join(".clepsydra")).unwrap();
+        fs::create_dir_all(vault.join("media/files")).unwrap();
+        fs::create_dir_all(vault.join("media/files_other")).unwrap();
+        fs::write(
+            vault.join(".clepsydra/config.toml"),
+            format!(
+                "[vault]\nattachment_folder = \"media/files\"\n\n[archive]\ncas_path = {:?}\n",
+                cas.display().to_string()
+            ),
+        )
+        .unwrap();
+        drop(ContentStore::open(&cas).unwrap());
+
+        let asset = b"custom attachment payload";
+        fs::write(vault.join("media/files/photo.png"), asset).unwrap();
+        fs::write(
+            vault.join("media/files_other/not-an-attachment.bin"),
+            b"nope",
+        )
+        .unwrap();
+
+        let destination = temp.path().join("backups");
+        let report: BackupReport = create_backup(&vault, &destination, timestamp()).unwrap();
+
+        assert_eq!(report.attachments, 1);
+        assert_eq!(report.attachments_bytes, asset.len() as u64);
     }
 }
