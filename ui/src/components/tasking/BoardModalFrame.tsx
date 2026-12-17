@@ -26,7 +26,7 @@ export function ModalEscChip({
     <button
       type="button"
       className={cn(
-        "ml-auto inline-flex h-7 cursor-pointer items-center rounded-full px-2.5 text-[12.5px] text-mute transition-colors hover:bg-sink hover:text-ink",
+        "ml-auto inline-flex h-7 cursor-pointer items-center border border-rule px-2 text-[12.5px] font-semibold text-mute hover:bg-hover hover:text-ink",
         FOCUS_RING_NATIVE,
       )}
       onClick={onClose}
@@ -67,7 +67,7 @@ export function BoardModalFrame({
         if (!open) onClose();
       }}
       isDismissable={isDismissable}
-      className="fixed inset-0 z-[9000] flex justify-center bg-scrim pt-[9vh]"
+      className="fixed inset-0 z-[9000] flex items-center justify-center overflow-y-auto bg-scrim py-4"
       data-testid={backdropTestId}
     >
       <Modal className={cn(widthClassName, "max-w-[94vw]")}>
@@ -76,8 +76,10 @@ export function BoardModalFrame({
             onKeyDown={onKeyDown}
             onSubmit={(event) => event.preventDefault()}
             className={cn(
-              "flex flex-col overflow-hidden rounded-2xl bg-raise shadow-[0_18px_60px_rgb(0_0_0/0.18)]",
-              constrainHeight && "max-h-[82vh]",
+              "flex flex-col border border-keyline bg-raise text-ink",
+              constrainHeight
+                ? "max-h-[min(90dvh,920px)] overflow-hidden"
+                : "max-h-[90dvh] overflow-y-auto",
             )}
             data-testid={modalTestId}
           >

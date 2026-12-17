@@ -1,26 +1,27 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geist";
-@import "@fontsource/instrument-serif/400.css";
-@import "@fontsource/instrument-serif/400-italic.css";
-@import "@fontsource-variable/jetbrains-mono";
 
-/* =============================================================================
-   CLEPSYDRA — Stone & Lamp tokens (spec: docs/superpowers/specs/
-   2026-09-25-stone-and-lamp-redesign-design.md). Charcoal is :root; bone is
-   `.paper`. Cobalt is the only accent. Sans (Geist) for UI and prose, serif
-   (Instrument Serif) as accent, mono (JetBrains Mono) for code only.
-   ============================================================================= */
+@font-face {
+    font-family: "Satoshi";
+    font-style: normal;
+    font-weight: 300 900;
+    font-display: swap;
+    src: url("/fonts/Satoshi-Variable.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Satoshi";
+    font-style: italic;
+    font-weight: 300 900;
+    font-display: swap;
+    src: url("/fonts/Satoshi-VariableItalic.woff2") format("woff2");
+}
 
 @theme {
-    /* Typography stacks ---------------------------------------------------- */
-    --font-sans:
-        "Geist Variable", "Geist", ui-sans-serif, system-ui, "Helvetica Neue", Arial, sans-serif;
-    --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
-    --font-mono:
-        "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-    /* Colours: every Tailwind colour points at a bare property defined per
-       theme on :root (charcoal) / .paper (bone). One source of truth. Role
-       names from spec §3.1. */
+    --font-sans: "Satoshi", sans-serif;
+    --font-mono: var(--font-sans);
+    --color-keyline: var(--keyline);
+    --color-grid: var(--grid);
+    --color-hover: var(--hover);
     --color-ground: var(--ground);
     --color-raise: var(--raise);
     --color-sink: var(--sink);
@@ -35,84 +36,72 @@
     --color-hot: var(--hot);
     --color-scrim: var(--scrim);
 
-    /* Radius: surfaces 12px (spec decision 13) */
-    --radius: 12px;
-
-    /* Elevation: overlays only (spec decision 14); values per theme */
-    --shadow-sm: var(--elev-1);
-    --shadow-md: var(--elev-2);
-    --shadow-lg: var(--elev-3);
-    --shadow-xl: var(--elev-4);
+    --radius-*: initial;
+    --radius: 0px;
+    --shadow-*: initial;
 }
 
-/* Bare custom properties, read by the @theme colours above and by inline
-   var() calls. Charcoal is the base — defined on :root so it renders with no
-   class (no FOUC). */
+/* Keep colour roles shared by Tailwind, canvases and portalled content. */
 :root {
     color-scheme: dark;
-    /* Charcoal */
-    --ground: #151412;
-    --raise: #262420;
-    --sink: #1f1d1a;
-    --ink: #eee8db;
-    --ink-2: #cbc5b8;
-    --mute: #9a948a;
-    --faint: #57524a;
-    --accent: #809cff;
-    --warn: #e08a6a;
-    --hot: #e08a6a;
-    /* Quire (tab-group) hues; ids unchanged, indigo carries plum */
-    --quire-sepia: #c19e82;
-    --quire-verdigris: #7fc0a8;
-    --quire-slate: #93afc6;
-    --quire-madder: #e08a80;
-    --quire-ochre: #d2a95a;
-    /* Code strings and literals: the quire hues, which read at AA on sink. */
-    --code-string: #7fc0a8;
-    --code-literal: #d2a95a;
-    --quire-indigo: #b996cc;
-    --rule: #34312c;
-    --accent-tint: rgba(128, 156, 255, 0.15);
-    --elev-1: 0 1px 2px rgba(0, 0, 0, 0.3);
-    --elev-2: 0 8px 24px rgba(0, 0, 0, 0.35);
-    --elev-3: 0 24px 60px rgba(0, 0, 0, 0.45);
-    --elev-4: 0 40px 100px rgba(0, 0, 0, 0.55);
-    /* Modal/sheet backdrop. Not ink-based: ink is light in charcoal, which
-       would fog the page instead of dimming it. */
-    --scrim: rgb(0 0 0 / 0.45);
+    --ground: #101010;
+    --raise: #191919;
+    --sink: #242424;
+    --ink: #f3f3f3;
+    --ink-2: #dadada;
+    --mute: #adadad;
+    --faint: #999999;
+    --accent: #f3f3f3;
+    --warn: #f3f3f3;
+    --hot: #f3f3f3;
+    --keyline: #747474;
+    --rule: #383838;
+    --grid: #2b2b2b;
+    --hover: #242424;
+    --accent-tint: #242424;
+    --scrim: rgb(0 0 0 / 0.6);
+    --code-string: #dadada;
+    --code-literal: #adadad;
+    /* Preserve stored group identifiers. Labels identify the groups. */
+    --quire-sepia: #adadad;
+    --quire-verdigris: #dadada;
+    --quire-slate: #999999;
+    --quire-madder: #f3f3f3;
+    --quire-ochre: #bbbbbb;
+    --quire-indigo: #cccccc;
 }
 
-/* Bone (light). Toggled by `.paper` on <html>. Re-binds bare properties only;
-   the @theme --color-* aliases follow automatically. */
 .paper {
-    --scrim: rgb(14 26 58 / 0.26);
     color-scheme: light;
-    --ground: #f4efe4;
-    --raise: #fbf8f2;
-    --sink: #eae3d3;
-    --ink: #0e1a3a;
-    --ink-2: #343b50;
-    --mute: #5f6372;
-    --faint: #a9a89f;
-    --accent: #1747e6;
-    --warn: #b3401f;
-    --hot: #b3401f;
-    --quire-sepia: #7a5c45;
-    --quire-verdigris: #3f7f6a;
-    --quire-slate: #4e6a80;
-    --quire-madder: #a2463f;
-    --quire-ochre: #8a6424;
-    /* Code strings and literals: darker than the quire hues, which fall
-       below AA for 13px text on sink in bone. */
-    --code-string: #2f6b58;
-    --code-literal: #7a561c;
-    --quire-indigo: #7a4f8c;
-    --rule: #ddd5c3;
-    --accent-tint: rgba(23, 71, 230, 0.09);
-    --elev-1: 0 1px 2px rgba(14, 26, 58, 0.08);
-    --elev-2: 0 8px 24px rgba(14, 26, 58, 0.12);
-    --elev-3: 0 24px 60px rgba(14, 26, 58, 0.18);
-    --elev-4: 0 40px 100px rgba(14, 26, 58, 0.24);
+    --ground: #ffffff;
+    --raise: #ffffff;
+    --sink: #f3f3f3;
+    --ink: #101010;
+    --ink-2: #1c1c1c;
+    --mute: #606060;
+    --faint: #696969;
+    --accent: #101010;
+    --warn: #101010;
+    --hot: #101010;
+    --keyline: #101010;
+    --rule: #d4d4d4;
+    --grid: #e8e8e8;
+    --hover: #f3f3f3;
+    --accent-tint: #f3f3f3;
+    --scrim: rgb(0 0 0 / 0.28);
+    --code-string: #1c1c1c;
+    --code-literal: #606060;
+    --quire-sepia: #606060;
+    --quire-verdigris: #1c1c1c;
+    --quire-slate: #696969;
+    --quire-madder: #101010;
+    --quire-ochre: #494949;
+    --quire-indigo: #323232;
+}
+
+html {
+    background: var(--ground);
+    scrollbar-color: var(--faint) var(--ground);
 }
 
 body {
@@ -121,13 +110,20 @@ body {
     font-family: var(--font-sans);
     font-size: 14px;
     line-height: 1.5;
-    letter-spacing: 0;
+    letter-spacing: -0.01em;
+    font-weight: 500;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
 }
 
 /* Base layer, so a list's own padding utilities (p-0, px-*) win over it. */
 @layer base {
+    :focus-visible {
+        outline-color: var(--ink);
+    }
+    input {
+        accent-color: var(--ink);
+    }
     ul {
         /* Indent each item by one line height, so the bullet sits in a
            square of white space. */
@@ -136,8 +132,8 @@ body {
 }
 
 ::selection {
-    background: var(--accent-tint);
-    color: inherit;
+    background: var(--ink);
+    color: var(--ground);
 }
 
 /* Slate placeholder must not appear selected (Cmd/Ctrl+A still paints the
@@ -159,20 +155,14 @@ body {
     font-family: var(--font-sans);
     font-size: 14px;
     line-height: 1.5;
-    letter-spacing: 0.005em;
+    letter-spacing: -0.01em;
     -webkit-font-smoothing: antialiased;
     text-rendering: geometricPrecision;
 }
 
-.cl-root *::selection {
-    background: var(--accent-tint);
-    color: inherit;
-}
-
-/* Code is the only monospace (spec decision 3). Source editors (TOML,
-   template markdown) opt in with `data-code-editor`. */
 :where(pre, code, kbd, samp, [data-code-editor]) {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
     font-feature-settings:
         "calt" 0,
         "liga" 0;
@@ -403,7 +393,7 @@ body {
 }
 
 .folio-math--invalid {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     color: var(--hot);
     border-bottom: 1px dashed currentColor;
     white-space: pre-wrap;
@@ -450,8 +440,8 @@ body {
 
 .feed-entry-content :is(h1, h2, h3, h4, h5, h6) {
     color: var(--ink);
-    font-family: var(--font-serif);
-    font-weight: 400;
+    font-weight: 850;
+    letter-spacing: -0.035em;
     line-height: 1.2;
 }
 
@@ -499,11 +489,9 @@ body {
 
 .feed-entry-content blockquote {
     margin-inline: 0;
-    border-radius: 12px;
-    background: var(--ground);
-    padding: 16px 22px;
+    border-block: 1px solid var(--rule);
+    padding: 16px 0;
     color: var(--ink);
-    font-family: var(--font-serif);
     font-size: 1.25em;
     line-height: 1.45;
     font-style: italic;
@@ -511,19 +499,17 @@ body {
 
 .feed-entry-content :is(pre, code) {
     max-width: 100%;
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-size: 0.9em;
 }
 
 .feed-entry-content code {
     background: var(--sink);
     padding: 0.1em 0.3em;
-    border-radius: 6px;
 }
 
 .feed-entry-content pre {
     overflow-x: auto;
-    border-radius: 12px;
     background: var(--sink);
     padding: 1em;
 }
@@ -541,6 +527,7 @@ body {
 }
 
 .feed-entry-content :is(th, td) {
+    border-bottom: 1px solid var(--rule);
     padding: 0.4em 0.6em;
     text-align: start;
 }

@@ -48,8 +48,8 @@ type Command = {
   /** Stable identity (command id, page path, tag or dictionary entry). Never shown. */
   id: string;
   title: string;
-  /** Render the title in display serif (used for note titles and matched dictionary headwords). */
-  serifTitle?: boolean;
+  /** Emphasise the title (used for note titles and matched dictionary headwords). */
+  prominentTitle?: boolean;
   /** Right-hand meta: shortcut chord, short page code, tag count or part of speech. */
   hint?: string;
   /** Optional line beneath the title (a page's search snippet or lead definition). */
@@ -408,7 +408,7 @@ function CommandPaletteContent() {
       kind: "dict",
       id: `dict.${entry.id}`,
       title: entry.headword,
-      serifTitle: true,
+      prominentTitle: true,
       hint: entry.part_of_speech ?? undefined,
       sub: entry.lead_definition,
       action: () => openDictionary({ word: entry.headword }),
@@ -497,12 +497,12 @@ function CommandPaletteContent() {
       maxWidthClassName="max-w-[640px]"
       onDismiss={close}
       onKeyDown={onKey}
-      panelClassName="flex flex-col rounded-[18px]"
+      panelClassName="flex flex-col"
       widthClassName="w-[92%]"
     >
       {mobile ? (
         <div className="flex items-center gap-2.5 px-4 pt-5">
-          <label className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-ground px-4 shadow-[0_0_0_2px_var(--accent)]">
+          <label className="flex h-11 min-w-0 flex-1 items-center gap-2.5 border-b border-keyline bg-ground px-2 focus-within:border-b-2">
             <Search aria-hidden size={18} className="shrink-0 text-mute" />
             <input
               ref={inputRef}
@@ -528,7 +528,7 @@ function CommandPaletteContent() {
           </button>
         </div>
       ) : (
-        <label className="flex h-[72px] items-center gap-3.5 px-[26px]">
+        <label className="flex h-14 items-center gap-3.5 border-b border-keyline px-5">
           <input
             ref={inputRef}
             value={q}
@@ -588,7 +588,7 @@ function CommandPaletteContent() {
           return (
             <Fragment key={`${c.kind}:${c.id}`}>
               {startsGroup && (
-                <h3 className="flex items-center gap-2.5 px-3 pt-3.5 pb-1.5 font-serif text-[17px] italic text-mute">
+                <h3 className="flex items-center gap-2.5 px-3 pt-3.5 pb-1.5 font-[800] tracking-[-0.025em] text-[17px] text-mute">
                   <Tick />
                   {GROUP_LABEL[c.kind]}
                 </h3>
@@ -603,7 +603,7 @@ function CommandPaletteContent() {
                   close();
                 }}
                 className={cn(
-                  "flex w-full min-w-0 cursor-pointer flex-col rounded-xl px-3 py-2.5 text-left",
+                  "flex w-full min-w-0 cursor-pointer flex-col px-3 py-2.5 text-left",
                   active && "bg-accent-tint",
                 )}
               >
@@ -611,8 +611,8 @@ function CommandPaletteContent() {
                   <span
                     className={cn(
                       "min-w-0 truncate text-ink",
-                      c.kind === "note" || c.serifTitle
-                        ? "font-serif text-[20px] leading-tight"
+                      c.kind === "note" || c.prominentTitle
+                        ? "font-[800] tracking-[-0.025em] text-[20px] leading-tight"
                         : "text-[15.5px]",
                     )}
                   >
@@ -625,7 +625,7 @@ function CommandPaletteContent() {
                     </span>
                   )}
                 </span>
-                {(c.kind === "note" || c.serifTitle) && c.sub && (
+                {(c.kind === "note" || c.prominentTitle) && c.sub && (
                   <span className="mt-0.5 w-full truncate text-[13.5px] text-mute">
                     {c.sub}
                   </span>

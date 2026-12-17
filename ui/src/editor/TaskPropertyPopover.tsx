@@ -237,10 +237,10 @@ const PRIORITY_CHOICES: ReadonlyArray<{ value: string; label: string }> = [
 const LABEL_CLASS = "block text-[12.5px] text-mute";
 
 const INPUT_CLASS =
-  "h-9 min-w-0 flex-1 rounded-[10px] bg-sink px-3 text-[14px] text-ink outline-none focus:ring-[1.5px] focus:ring-inset focus:ring-accent";
+  "h-9 min-w-0 flex-1 bg-sink px-3 text-[14px] text-ink outline-none focus:ring-[1.5px] focus:ring-inset focus:ring-accent";
 
 const CLEAR_BUTTON_CLASS = cn(
-  "flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-[17px] text-mute hover:bg-sink hover:text-ink",
+  "flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center text-[17px] text-mute hover:bg-sink hover:text-ink",
   FOCUS_RING_NATIVE,
 );
 
@@ -335,7 +335,7 @@ export function TaskPropertyPopover({
           ref={refs.setFloating}
           style={floatingStyles}
           contentEditable={false}
-          className="z-50 flex w-[272px] flex-col gap-3 rounded-2xl bg-raise px-4 pt-4 pb-[18px] text-[14px] text-ink shadow-lg"
+          className="z-50 flex w-[272px] flex-col gap-3 bg-raise px-4 pt-4 pb-[18px] text-[14px] text-ink border border-keyline"
           {...getFloatingProps({
             "aria-labelledby": titleId,
             onKeyDown: handleKeyDown,
@@ -343,7 +343,7 @@ export function TaskPropertyPopover({
         >
           <p id={titleId} className="flex items-center gap-2.5">
             <Tick />
-            <span className="font-serif text-[19px] italic text-mute">
+            <span className="font-[800] tracking-[-0.025em] text-[19px] text-mute">
               Todo properties
             </span>
           </p>
@@ -440,7 +440,7 @@ export function TaskPropertyPopover({
           </div>
           <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0 pl-[17px]">
             <legend className={cn(LABEL_CLASS, "mb-1.5 p-0")}>Priority</legend>
-            <div className="flex gap-1 rounded-[20px] bg-sink p-1">
+            <div className="flex gap-1 bg-sink p-1">
               {PRIORITY_CHOICES.map((choice) => {
                 const active = draft.priority === choice.value;
                 return (
@@ -453,10 +453,10 @@ export function TaskPropertyPopover({
                       setField("priority", active ? "" : choice.value)
                     }
                     className={cn(
-                      "h-[30px] flex-1 cursor-pointer rounded-[15px] text-[13.5px]",
+                      "h-[30px] flex-1 cursor-pointer text-[13.5px]",
                       FOCUS_RING_NATIVE,
                       active
-                        ? "bg-raise font-medium text-ink shadow-sm"
+                        ? "bg-ink font-semibold text-ground"
                         : "text-mute hover:text-ink",
                     )}
                   >
@@ -470,10 +470,7 @@ export function TaskPropertyPopover({
             <button
               type="button"
               onClick={() => finish("discard")}
-              className={cn(
-                "rounded-full px-3 py-2 text-mute",
-                FOCUS_RING_NATIVE,
-              )}
+              className={cn("px-3 py-2 text-mute", FOCUS_RING_NATIVE)}
             >
               Cancel
             </button>
@@ -481,7 +478,7 @@ export function TaskPropertyPopover({
               type="button"
               onClick={() => finish("commit")}
               className={cn(
-                "rounded-full bg-accent px-3 py-2 text-ground",
+                "bg-accent px-3 py-2 text-ground",
                 FOCUS_RING_NATIVE,
               )}
             >

@@ -1010,11 +1010,18 @@ describe("service-worker capture feedback", () => {
 		await vi.waitFor(async () => {
 			expect((await currentStatus(worker))?.phase).toBe("done");
 		});
+		const doneBadge = worker.badgeText.mock.lastCall?.[0];
 		await worker.dispatch({ type: "capture_start", tabId: 7 });
+		const newBadge = worker.badgeText.mock.lastCall?.[0];
+		expect(newBadge).not.toEqual(doneBadge);
+		expect(newBadge).toMatchObject({
+			text: expect.stringMatching(/\S/),
+			tabId: 7,
+		});
 
 		await vi.advanceTimersByTimeAsync(5_000);
 
-		expect(worker.badgeText).toHaveBeenLastCalledWith({ text: "…", tabId: 7 });
+		expect(worker.badgeText).toHaveBeenLastCalledWith(newBadge);
 		expect((await currentStatus(worker))?.phase).toBe("capturing");
 	});
 

@@ -393,7 +393,7 @@ export function BaseMemberDraft({
   return (
     <form
       aria-label="New base member"
-      className="rounded-xl bg-sink"
+      className="bg-sink"
       onKeyDown={handleKeyDown}
     >
       <fieldset disabled={isSaving} className="m-0 border-0 p-0">

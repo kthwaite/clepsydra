@@ -192,6 +192,44 @@ describe("MobileTasking", () => {
     expect(screen.queryByText(/Cycle /)).not.toBeInTheDocument();
   });
 
+  it("names blocked and overdue work without marking completed tasks late", async () => {
+    m.board = board({
+      tasks: [
+        task("a", "TRIAGE", { blocked: true, due: "2001-01-01" }),
+        task("b", "SEALED", { due: "2001-01-01" }),
+      ],
+    });
+    render(<MobileTasking />);
+    const ready = screen.getByRole("button", { name: /Task a/ });
+    expect(ready).toHaveTextContent("Blocked");
+    expect(ready).toHaveTextContent("Overdue");
+    await userEvent.click(screen.getByRole("tab", { name: "Done 1" }));
+    expect(
+      screen.getByRole("button", { name: /Task b/ }),
+    ).not.toHaveTextContent("Overdue");
+  });
+
+  it("supports cancelling and submitting a quick task without a keyboard", async () => {
+    const user = userEvent.setup();
+    render(<MobileTasking />);
+    await user.click(screen.getByRole("button", { name: "+ New task" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "New task title" }),
+      "Skip",
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel new task" }));
+    expect(m.create).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "+ New task" }));
+    const input = screen.getByRole("textbox", { name: "New task title" });
+    expect(input).toHaveValue("");
+    await user.type(input, "  Check gauge  ");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(m.create).toHaveBeenCalledWith(
+      { title: "Check gauge", status: "TRIAGE", project: null },
+      expect.anything(),
+    );
+  });
+
   it("creates a task in the current status and project", async () => {
     useBoardStore.setState({ opFilter: "clepsydra" });
     render(<MobileTasking />);

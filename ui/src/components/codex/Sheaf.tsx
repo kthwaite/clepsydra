@@ -8,35 +8,34 @@ import {
   attachClosestEdge,
   extractClosestEdge,
 } from "@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge";
-import { Plus, X } from "lucide-react";
-import type { MouseEvent as ReactMouseEvent } from "react";
+import { useRouterState } from "@tanstack/react-router";
+import { ChevronDown, Grid2X2, Plus, X } from "lucide-react";
+import type { KeyboardEvent } from "react";
 import {
   useCallback,
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
-import { SheafContextMenu } from "#/components/codex/SheafContextMenu";
-import { TabPreviewCard } from "#/components/codex/TabPreviewCard";
-import { shouldPreviewTab } from "#/components/codex/tab-preview";
-import { KindIcon } from "#/components/KindIcon";
 import {
-  ReorderAnnouncement,
-  reorderEdgeShadow,
-} from "#/components/ui/reorder-feedback";
+  PageActionsMenu,
+  SheafContextMenu,
+} from "#/components/codex/SheafContextMenu";
+import { TabPreviewCard } from "#/components/codex/TabPreviewCard";
+import {
+  duplicateTabLabels,
+  shouldPreviewTab,
+} from "#/components/codex/tab-preview";
+import { routeViewFromMatches } from "#/components/codex/useCodexView";
+import { ReorderAnnouncement } from "#/components/ui/reorder-feedback";
 import { useActivateTabWithFolioHistory } from "#/hooks/useFolioHistoryNavigation";
 import { useFolioReorder } from "#/hooks/useFolioReorder";
 import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
-import { resolveKindFromPath } from "#/lib/kind";
-import {
-  type Quire,
-  quireColorVar,
-  sheafRuns,
-  sheafSegments,
-} from "#/store/quires";
+import { type Quire, sheafRuns, sheafSegments } from "#/store/quires";
 import { useUiStore } from "#/store/ui";
 import {
   type TabDescriptor,
@@ -45,10 +44,8 @@ import {
 } from "#/store/workspace";
 
 type SheafProps = {
-  activeTabId: string | null;
-  /** Whether the active tab's page is the one rendered in the content window.
-   * True on Folio; false on the other sheaf-bearing views (Tasking,
-   * Gazetteer), where the active tab previews like any other. */
+  activeTabId?: string | null;
+  /** Off Folio, the active page previews like any other. */
   activeTabVisible?: boolean;
   className?: string;
 };
@@ -62,7 +59,7 @@ type SheafTabDragData = {
 };
 
 type SheafDropFeedback =
-  | { kind: "tab"; tabId: string; edge: "left" | "right" }
+  | { kind: "tab"; tabId: string; edge: "top" | "bottom" }
   | { kind: "quire"; quireId: string }
   | null;
 
@@ -72,25 +69,82 @@ function getSheafTabId(data: Record<string, unknown>): string | null {
     : null;
 }
 
+const ROW_SELECTOR = "[data-folio-id], [data-quire-id]";
+
+// Pressable wraps context-menu triggers and consumes keyboard presses. Keep
+// plain button activation native; Shift+F10 still reaches the menu.
+function keepNativeActivation(event: KeyboardEvent<HTMLButtonElement>) {
+  if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+}
+
+function navigateRows(event: KeyboardEvent<HTMLButtonElement>) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const { key, currentTarget } = event;
+  if (
+    key !== "ArrowUp" &&
+    key !== "ArrowDown" &&
+    key !== "Home" &&
+    key !== "End"
+  )
+    return;
+  const rows = currentTarget
+    .closest("[data-page-list]")
+    ?.querySelectorAll<HTMLButtonElement>(ROW_SELECTOR);
+  if (!rows) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const index = Array.prototype.indexOf.call(rows, currentTarget);
+  if (key === "Home") rows[0].focus();
+  else if (key === "End") rows[rows.length - 1].focus();
+  else rows[index + (key === "ArrowUp" ? -1 : 1)]?.focus();
+}
+
 export function Sheaf({
-  activeTabId,
-  activeTabVisible = true,
+  activeTabId: activeId,
+  activeTabVisible: visible,
   className,
 }: SheafProps) {
+  const activeTabId = useWorkspaceStore((s) =>
+    activeId === undefined ? s.activeTabId : activeId,
+  );
+  const onWorkspace = useRouterState({
+    select: (s) => routeViewFromMatches(s.matches) === "workspace",
+  });
+  const activeTabVisible = visible ?? onWorkspace;
   const openInscribe = useUiStore((state) => state.openInscribe);
+  const setTabGridOpen = useUiStore((state) => state.setTabGridOpen);
   const tabs = useWorkspaceStore((s) => s.tabs);
   const quires = useWorkspaceStore((s) => s.quires);
   const activateTab = useActivateTabWithFolioHistory();
   const toggleQuireCollapse = useWorkspaceStore((s) => s.toggleQuireCollapse);
-  const pageTabs = tabs.filter((tab) => tab.type === "page");
-  const runs = sheafRuns(sheafSegments(pageTabs, quires));
+  const pageTabs = useMemo(
+    () => tabs.filter((tab) => tab.type === "page"),
+    [tabs],
+  );
+  const repeated = useMemo(() => duplicateTabLabels(pageTabs), [pageTabs]);
+  const runs = useMemo(
+    () => sheafRuns(sheafSegments(pageTabs, quires)),
+    [pageTabs, quires],
+  );
 
   const [hovered, setHovered] = useState<{ id: string; rect: DOMRect } | null>(
     null,
   );
   const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
-  const [dropFeedback, setDropFeedback] = useState<SheafDropFeedback>(null);
+  const [dropFeedback, setFeedback] = useState<SheafDropFeedback>(null);
+  const setDropFeedback = useCallback((next: SheafDropFeedback) => {
+    setFeedback((current) =>
+      current?.kind === "tab" &&
+      next?.kind === "tab" &&
+      current.tabId === next.tabId &&
+      current.edge === next.edge
+        ? current
+        : next,
+    );
+  }, []);
   const sheafRef = useRef<HTMLDivElement>(null);
+  const createRef = useRef<HTMLButtonElement>(null);
+  const closedIndex = useRef<number | null>(null);
   const { announcement, move, moveBy, cancel } = useFolioReorder(sheafRef);
   const reorderHintId = useId();
   const openTimer = useRef<number | null>(null);
@@ -109,7 +163,7 @@ export function Sheaf({
       clearOpenTimer();
       setHovered(null);
       setDraggedTabId(tabId);
-      setDropFeedback(null);
+      setFeedback(null);
     },
     [clearOpenTimer],
   );
@@ -118,8 +172,34 @@ export function Sheaf({
     clearOpenTimer();
     setHovered(null);
     setDraggedTabId(null);
-    setDropFeedback(null);
+    setFeedback(null);
   }, [clearOpenTimer]);
+
+  const onClose = (id: string) => {
+    const { closeTab } = useWorkspaceStore.getState();
+    const controls =
+      sheafRef.current?.querySelectorAll<HTMLElement>("[data-folio-id]");
+    if (controls) {
+      closedIndex.current = Array.prototype.findIndex.call(
+        controls,
+        (tab: HTMLElement) => tab.dataset.folioId === id,
+      );
+    }
+    closeTab(id);
+    // A guard may have deferred the close to ask about unsaved changes.
+    if (useWorkspaceStore.getState().tabs === tabs) closedIndex.current = null;
+  };
+
+  useLayoutEffect(() => {
+    const index = closedIndex.current;
+    if (index === null) return;
+    closedIndex.current = null;
+    const controls =
+      sheafRef.current?.querySelectorAll<HTMLElement>("[data-folio-id]");
+    const next =
+      controls?.[index] ?? controls?.[index - 1] ?? createRef.current;
+    next?.focus();
+  });
 
   const onTabEnter = (
     id: string,
@@ -129,7 +209,9 @@ export function Sheaf({
     if (draggedTabId !== null) return;
     if (!shouldPreviewTab(path, id, activeTabId, activeTabVisible)) return;
     clearOpenTimer();
-    const show = () => setHovered({ id, rect: el.getBoundingClientRect() });
+    const show = () => {
+      if (el.isConnected) setHovered({ id, rect: el.getBoundingClientRect() });
+    };
     // Instant-scrub: if a card is already open, switch with no re-delay.
     if (hovered) {
       show();
@@ -153,28 +235,63 @@ export function Sheaf({
     ? (pageTabs.find((t) => t.id === hovered.id)?.path ?? null)
     : null;
 
-  useEffect(
-    () =>
+  useEffect(() => {
+    const list = sheafRef.current;
+    if (!list) return;
+    let frame = 0;
+    let speed = 0;
+    const stopScroll = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+    };
+    const scroll = () => {
+      const before = list.scrollTop;
+      list.scrollTop += speed;
+      frame = list.scrollTop === before ? 0 : requestAnimationFrame(scroll);
+    };
+    return combine(
+      stopScroll,
       monitorForElements({
         canMonitor: ({ source }) => getSheafTabId(source.data) !== null,
         onDragStart: ({ source }) => {
           const sourceTabId = getSheafTabId(source.data);
           if (sourceTabId) onTabDndStart(sourceTabId);
         },
+        onDrag: ({ location }) => {
+          const { clientX, clientY } = location.current.input;
+          const { left, right, top, bottom, height } =
+            list.getBoundingClientRect();
+          if (
+            clientX < left ||
+            clientX > right ||
+            clientY < top ||
+            clientY > bottom
+          )
+            return stopScroll();
+          const zone = Math.min(40, height / 3);
+          const distance = Math.min(clientY - top, bottom - clientY);
+          if (distance >= zone) return stopScroll();
+          speed =
+            Math.ceil((zone - distance) / 4) * (clientY - top < zone ? -1 : 1);
+          if (!frame) frame = requestAnimationFrame(scroll);
+        },
         onDrop: ({ source, location }) => {
+          stopScroll();
           onTabDndEnd();
           const tabId = getSheafTabId(source.data);
           if (tabId && location.current.dropTargets.length === 0) cancel(tabId);
         },
       }),
-    [cancel, onTabDndEnd, onTabDndStart],
-  );
+    );
+  }, [cancel, onTabDndEnd, onTabDndStart]);
 
   const renderTab = (tab: TabDescriptor) => (
     <FolioTab
       key={tab.id}
       tab={tab}
+      duplicate={repeated.has(tab.label)}
       active={tab.id === activeTabId}
+      onClose={onClose}
       dragged={tab.id === draggedTabId}
       move={move}
       moveBy={moveBy}
@@ -195,78 +312,103 @@ export function Sheaf({
 
   return (
     <div
-      ref={sheafRef}
       className={cn(
-        "cl-noscroll mx-10 flex h-12 flex-shrink-0 items-stretch gap-7 overflow-x-auto text-[13.5px]",
+        "flex h-full min-h-0 w-full min-w-0 flex-col bg-ground text-[13.5px] font-[610] tracking-[-0.01em] text-ink",
         className,
       )}
     >
+      <div className="flex h-[38px] shrink-0 items-center justify-between border-b border-rule pr-2 pl-4">
+        <h2 className="text-[15px] font-extrabold tracking-[-0.025em]">
+          Open pages
+        </h2>
+        <button
+          ref={createRef}
+          type="button"
+          aria-label="New page"
+          title="New page"
+          onClick={openInscribe}
+          className={cn(
+            "grid size-8 cursor-pointer place-items-center hover:bg-hover",
+            FOCUS_RING_NATIVE,
+          )}
+        >
+          <Plus aria-hidden size={19} />
+        </button>
+      </div>
       <p id={reorderHintId} className="sr-only">
-        Reorder with Alt+ArrowLeft or Alt+ArrowRight. Moving across a quire
+        Reorder with Alt+ArrowUp or Alt+ArrowDown. Moving across a quire
         boundary joins the destination quire.
       </p>
       <ReorderAnnouncement role="status" announcement={announcement} />
-      {runs.map((run, index) =>
-        run.kind === "quire" ? (
-          <Segment
-            key={run.quire.id}
-            label={run.quire.name}
-            rule={quireRule(run.quire)}
-            drop={{ quireId: run.quire.id }}
-            move={move}
-          >
-            <QuireHeader
-              quire={run.quire}
+      <div
+        ref={sheafRef}
+        data-page-list
+        onScroll={onTabLeave}
+        className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-x-hidden overflow-y-auto overscroll-contain px-2 py-1.5"
+      >
+        {runs.map((run, index) =>
+          run.kind === "quire" ? (
+            <Segment
+              key={run.quire.id}
+              label={run.quire.name}
+              drop={{ quireId: run.quire.id }}
               move={move}
-              memberCount={run.members.length}
-              highlighted={
-                dropFeedback?.kind === "quire" &&
-                dropFeedback.quireId === run.quire.id
-              }
-              setDropFeedback={setDropFeedback}
-              onToggle={() => toggleQuireCollapse(run.quire.id)}
-            />
-            {!run.quire.collapsed && run.members.map(renderTab)}
-          </Segment>
-        ) : (
-          <Segment
-            // Loose runs have no stable id; their position is their identity.
-            // biome-ignore lint/suspicious/noArrayIndexKey: see above
-            key={`loose-${index}`}
-            label="Ungrouped"
-            rule="var(--rule)"
-            grow={index === runs.length - 1}
-            drop={looseDrop(run.tabs, index === runs.length - 1)}
-            move={move}
-          >
-            {run.tabs.map(renderTab)}
-            {index === runs.length - 1 && (
-              <button
-                type="button"
-                aria-label="New page"
-                title="New page"
-                onClick={openInscribe}
-                className={cn(
-                  "flex flex-shrink-0 cursor-pointer items-center rounded-full px-2.5 text-faint hover:text-accent focus-visible:text-accent",
-                  FOCUS_RING_NATIVE,
-                )}
-              >
-                <Plus aria-hidden="true" size={16} />
-              </button>
-            )}
-          </Segment>
-        ),
-      )}
-
-      {hoveredPath && hovered && (
-        <TabPreviewCard path={hoveredPath} rect={hovered.rect} />
-      )}
+            >
+              <QuireHeader
+                quire={run.quire}
+                move={move}
+                memberCount={run.members.length}
+                highlighted={
+                  dropFeedback?.kind === "quire" &&
+                  dropFeedback.quireId === run.quire.id
+                }
+                setDropFeedback={setDropFeedback}
+                onToggle={() => toggleQuireCollapse(run.quire.id)}
+              />
+              {!run.quire.collapsed && run.members.map(renderTab)}
+            </Segment>
+          ) : (
+            <Segment
+              // biome-ignore lint/suspicious/noArrayIndexKey: Loose runs have no stable id.
+              key={`loose-${index}`}
+              label="Ungrouped"
+              grow={index === runs.length - 1}
+              drop={looseDrop(run.tabs, index === runs.length - 1)}
+              move={move}
+            >
+              {run.tabs.map(renderTab)}
+            </Segment>
+          ),
+        )}
+      </div>
+      <div className="flex h-9 shrink-0 items-center justify-between border-t border-rule px-2">
+        <button
+          type="button"
+          onClick={() => setTabGridOpen(true)}
+          className={cn(
+            "flex h-8 cursor-pointer items-center gap-2 px-2 text-[13px] font-[650] hover:bg-hover",
+            FOCUS_RING_NATIVE,
+          )}
+        >
+          <Grid2X2 aria-hidden size={17} />
+          All tabs
+        </button>
+        <PageActionsMenu />
+      </div>
+      {hoveredPath &&
+        hovered &&
+        shouldPreviewTab(
+          hoveredPath,
+          hovered.id,
+          activeTabId,
+          activeTabVisible,
+        ) && <TabPreviewCard path={hoveredPath} rect={hovered.rect} />}
     </div>
   );
 }
 
 /** Where a drop on a loose segment's own space lands: the trailing segment
- *  means "end of the row"; an earlier one means "after its last tab". */
+ *  means "end of the list"; an earlier one means "after its last tab". */
 function looseDrop(tabs: TabDescriptor[], trailing: boolean): TabMoveTarget {
   const last = tabs.at(-1);
   return trailing || !last
@@ -274,20 +416,15 @@ function looseDrop(tabs: TabDescriptor[], trailing: boolean): TabMoveTarget {
     : { tabId: last.id, position: "after" };
 }
 
-/** One C3 segment: a run of tabs over a 1px rule in its quire's hue (or the
- *  neutral rule for ungrouped tabs). Its own space is a drop target, so a
- *  drop between its tabs never falls through; the gaps between segments
- *  accept nothing. */
+/** Empty space within a run accepts drops; gaps between runs do not. */
 function Segment({
   label,
-  rule,
   grow,
   drop,
   move,
   children,
 }: {
   label: string;
-  rule: string;
   grow?: boolean;
   drop: TabMoveTarget;
   move: (tabId: string, target: TabMoveTarget) => void;
@@ -332,20 +469,16 @@ function Segment({
       ref={ref}
       role="group"
       aria-label={label}
-      className={cn("flex flex-shrink-0 items-stretch", grow && "flex-1")}
-      style={{
-        boxShadow: highlighted
-          ? "inset 0 -2px 0 0 var(--accent)"
-          : `inset 0 -1px 0 0 ${rule}`,
-      }}
+      className={cn(
+        "flex shrink-0 flex-col border-t border-rule pt-1.5 first:border-0 first:pt-0 empty:border-0",
+        grow && "min-h-8 grow",
+        highlighted && "bg-hover outline-2 -outline-offset-2 outline-ink",
+      )}
     >
       {children}
     </div>
   );
 }
-
-const quireRule = (q: Quire) =>
-  `color-mix(in srgb, ${quireColorVar(q.color)} 55%, transparent)`;
 
 type QuireHeaderProps = {
   quire: Quire;
@@ -390,27 +523,29 @@ function QuireHeader({
         ref={ref}
         type="button"
         data-quire-id={quire.id}
+        data-drop-target={highlighted || undefined}
         onClick={onToggle}
-        aria-label={`quire ${quire.name}, ${memberCount} folios${
+        onKeyDownCapture={keepNativeActivation}
+        onKeyDown={navigateRows}
+        aria-expanded={!quire.collapsed}
+        aria-label={`quire ${quire.name}, ${memberCount} ${memberCount === 1 ? "folio" : "folios"}${
           quire.collapsed ? ", collapsed" : ""
         }`}
+        title={quire.name}
         className={cn(
-          "flex flex-shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-md pr-2.5",
+          "flex h-[30px] shrink-0 cursor-pointer items-center gap-[5px] pr-2 pl-1 text-left font-[780] hover:bg-hover data-drop-target:bg-hover data-drop-target:outline-2 data-drop-target:-outline-offset-2 data-drop-target:outline-ink",
           FOCUS_RING_NATIVE,
         )}
-        style={{
-          color: quireColorVar(quire.color),
-          outline: highlighted ? "1px solid var(--accent)" : undefined,
-          outlineOffset: highlighted ? "-1px" : undefined,
-        }}
       >
-        <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
-        <span className="font-serif text-[17px] italic leading-none">
-          {quire.name}
+        <ChevronDown
+          aria-hidden
+          size={15}
+          className={cn("shrink-0", quire.collapsed && "-rotate-90")}
+        />
+        <span className="truncate">{quire.name}</span>
+        <span className="ml-auto text-xs font-[550] text-mute tabular-nums">
+          {memberCount}
         </span>
-        {quire.collapsed && (
-          <span className="text-[12.5px] text-mute">·{memberCount}</span>
-        )}
       </button>
     </SheafContextMenu>
   );
@@ -418,12 +553,14 @@ function QuireHeader({
 
 type FolioTabProps = {
   tab: TabDescriptor;
+  duplicate: boolean;
   active: boolean;
+  onClose: (id: string) => void;
   dragged: boolean;
   move: (tabId: string, target: TabMoveTarget) => void;
   moveBy: (tabId: string, delta: -1 | 1) => void;
   reorderHintId: string;
-  dropEdge: "left" | "right" | null;
+  dropEdge: "top" | "bottom" | null;
   setDropFeedback: (feedback: SheafDropFeedback) => void;
   onDndStart: (tabId: string) => void;
   onActivate: (id: string) => void;
@@ -434,7 +571,9 @@ type FolioTabProps = {
 
 function FolioTab({
   tab: t,
+  duplicate,
   active,
+  onClose,
   dragged,
   dropEdge,
   move,
@@ -447,15 +586,17 @@ function FolioTab({
   onEnter,
   onLeave,
 }: FolioTabProps) {
-  const closeTab = useWorkspaceStore((s) => s.closeTab);
   const dragHandleRef = useRef<HTMLButtonElement>(null);
   const ref = useRef<HTMLDivElement>(null);
-
-  const kind = resolveKindFromPath(t.path ?? "");
-  const onClose = (e: ReactMouseEvent) => {
-    e.stopPropagation();
-    closeTab(t.id);
+  const label = t.label || t.path || "(untitled)";
+  const name = duplicate && t.path ? `${label}, ${t.path}` : label;
+  const showPreview = () => {
+    if (ref.current) onEnter(t.id, t.path, ref.current);
   };
+
+  useLayoutEffect(() => {
+    if (active) ref.current?.scrollIntoView?.({ block: "nearest" });
+  }, [active]);
 
   useEffect(() => {
     const element = ref.current;
@@ -479,12 +620,12 @@ function FolioTab({
         getData: ({ input }) =>
           attachClosestEdge(
             { kind: "sheaf-tab-target", tabId: t.id },
-            { element, input, allowedEdges: ["left", "right"] },
+            { element, input, allowedEdges: ["top", "bottom"] },
           ),
         onDragEnter: ({ self }) => {
           const edge = extractClosestEdge(self.data);
           setDropFeedback(
-            edge === "left" || edge === "right"
+            edge === "top" || edge === "bottom"
               ? { kind: "tab", tabId: t.id, edge }
               : null,
           );
@@ -492,7 +633,7 @@ function FolioTab({
         onDrag: ({ self }) => {
           const edge = extractClosestEdge(self.data);
           setDropFeedback(
-            edge === "left" || edge === "right"
+            edge === "top" || edge === "bottom"
               ? { kind: "tab", tabId: t.id, edge }
               : null,
           );
@@ -502,86 +643,86 @@ function FolioTab({
           setDropFeedback(null);
           const sourceTabId = getSheafTabId(source.data);
           const edge = extractClosestEdge(self.data);
-          if (!sourceTabId || (edge !== "left" && edge !== "right")) return;
+          if (!sourceTabId || (edge !== "top" && edge !== "bottom")) return;
           move(sourceTabId, {
             tabId: t.id,
-            position: edge === "left" ? "before" : "after",
+            position: edge === "top" ? "before" : "after",
           });
         },
       }),
     );
   }, [move, onDndEnd, onDndStart, setDropFeedback, t.id]);
-  // Rules paint on the wrapper so they span the full tab, close control
-  // included — the label button alone stops short of the ✕. The quire's
-  // own rule lives on its Segment.
-  const rules = [
-    active ? "inset 0 -2px 0 0 var(--accent)" : null,
-    reorderEdgeShadow(dropEdge),
-  ].filter(Boolean);
 
   return (
     <div
       ref={ref}
+      data-drop-edge={dropEdge ?? undefined}
       className={cn(
-        "group flex max-w-[260px] flex-shrink-0 items-stretch whitespace-nowrap",
-        active ? "font-medium text-ink" : "text-mute hover:text-ink",
+        "group relative flex h-[29px] shrink-0 items-stretch whitespace-nowrap",
+        active ? "bg-ink font-[750] text-ground" : "text-ink-2 hover:bg-hover",
+        dropEdge &&
+          "after:pointer-events-none after:absolute after:inset-x-0 after:h-[3px] after:bg-current",
+        dropEdge === "top" && "after:top-0",
+        dropEdge === "bottom" && "after:bottom-0",
       )}
-      style={rules.length ? { boxShadow: rules.join(", ") } : undefined}
     >
       <SheafContextMenu target={{ kind: "tab", tabId: t.id }}>
         <button
           ref={dragHandleRef}
           type="button"
           data-folio-id={t.id}
-          aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+          onKeyDownCapture={keepNativeActivation}
+          aria-current={active ? "page" : undefined}
+          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
           aria-describedby={reorderHintId}
           onKeyDown={(event) => {
-            if (
-              !event.altKey ||
-              event.ctrlKey ||
-              event.metaKey ||
-              event.shiftKey
-            )
-              return;
-            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            if (event.key === "Escape") onLeave();
+            if (!event.altKey) return navigateRows(event);
+            if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
             event.preventDefault();
             event.stopPropagation();
             onLeave();
-            moveBy(t.id, event.key === "ArrowLeft" ? -1 : 1);
+            moveBy(t.id, event.key === "ArrowUp" ? -1 : 1);
           }}
           onClick={() => onActivate(t.id)}
-          onMouseEnter={(e) => onEnter(t.id, t.path, e.currentTarget)}
+          onMouseEnter={showPreview}
           onMouseLeave={onLeave}
-          title={t.path ? undefined : t.label}
-          aria-label={t.label || t.path || "untitled folio"}
+          onFocus={showPreview}
+          onBlur={onLeave}
+          onContextMenu={onLeave}
+          title={duplicate || !t.path ? name : undefined}
+          aria-label={name}
           className={cn(
-            "flex min-w-0 cursor-pointer items-center gap-2 rounded-md pl-2.5",
+            "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left",
+            t.quireId ? "pl-6" : "pl-2.5",
+            !active &&
+              "pr-2 group-focus-within:pr-[30px] group-hover:pr-[30px] pointer-coarse:pr-[30px]",
             FOCUS_RING_NATIVE,
             dragged && "opacity-50",
           )}
         >
-          <KindIcon
-            kind={kind}
-            tone="mono"
-            size={14}
-            className={cn("flex-shrink-0", active && "text-accent")}
-          />
-          <span className="max-w-[180px] overflow-hidden text-ellipsis select-none">
-            {t.label || t.path || "(untitled)"}
-          </span>
+          <span className="truncate select-none">{label}</span>
+          {duplicate && t.path && (
+            <span className="min-w-0 flex-1 truncate text-xs font-medium">
+              {t.path}
+            </span>
+          )}
         </button>
       </SheafContextMenu>
       <button
         type="button"
-        onClick={onClose}
+        onClick={() => onClose(t.id)}
         aria-label="close folio"
+        aria-description={name}
         className={cn(
-          "flex-shrink-0 cursor-pointer rounded-md pr-2.5 pl-1 leading-none text-faint transition-opacity motion-reduce:transition-none hover:text-ink focus-visible:opacity-100",
+          "grid w-[30px] shrink-0 cursor-pointer place-items-center hover:bg-current/10 focus-visible:opacity-100",
           FOCUS_RING_NATIVE,
-          active ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+          !active &&
+            "absolute inset-y-0 right-0 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100",
         )}
       >
-        <X size={12} />
+        <X aria-hidden size={15} />
       </button>
     </div>
   );

@@ -105,9 +105,12 @@ it("remains a passive pointer-transparent card", () => {
   expect(document.querySelector(".pointer-events-none")).not.toBeNull();
 });
 
-it("is a raised, rounded card with a soft shadow and no border", () => {
-  render(<TabPreviewCard path="notes/target.md" rect={rect} />);
-  const card = document.body.querySelector(":scope > div.pointer-events-none");
-  expect(card).toHaveClass("bg-raise", "rounded-xl", "shadow-lg");
-  expect(card?.className).not.toMatch(/border/);
+it("opens beside the rail and stays on screen near the bottom", () => {
+  const low = new DOMRect(8, window.innerHeight - 72, 192, 29);
+  render(<TabPreviewCard path="notes/target.md" rect={low} />);
+  const card = document.body.querySelector<HTMLElement>(
+    ":scope > div.pointer-events-none",
+  );
+  expect(Number.parseFloat(card?.style.left ?? "")).toBeGreaterThan(low.right);
+  expect(Number.parseFloat(card?.style.top ?? "")).toBeLessThan(low.top);
 });

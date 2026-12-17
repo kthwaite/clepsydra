@@ -23,10 +23,10 @@ export interface MobileFolioLayoutProps {
 
 /** Touch targets for controls rendered inside the page and the sheet. */
 const TOUCH =
-  "[&_button]:min-h-11 [&_input:not([type=checkbox]):not([type=radio])]:min-h-11 [&_select]:min-h-11";
+  "[&_button]:min-h-11 [&_input:not([type=checkbox]):not([type=radio])]:min-h-11 [&_input]:text-base [&_select]:min-h-11 [&_select]:text-base";
 
 const SEGMENT =
-  "flex h-[34px] items-center justify-center rounded-full pb-0 text-[14px] data-[selected]:bg-raise data-[selected]:no-underline data-[selected]:shadow-[0_1px_2px_rgb(14_26_58/0.08)]";
+  "flex min-h-11 items-center justify-center border-b-[3px] border-transparent px-1 pt-[3px] pb-0 text-center text-sm font-medium tabular-nums data-[selected]:border-ink data-[selected]:font-bold data-[selected]:no-underline data-[focus-visible]:-outline-offset-2";
 
 /** Folio on a phone (spec §9 Q3): a reading bar, the page, a progress
  *  line, and a details sheet with Outline, Properties and Linked. */
@@ -52,33 +52,33 @@ export function MobileFolioLayout({
   const read = Math.round(Math.max(0, Math.min(1, progress)) * 100);
 
   return (
-    <div className={`flex h-full min-h-0 min-w-0 flex-col bg-ground ${TOUCH}`}>
+    <div
+      className={`flex h-full min-h-0 min-w-0 flex-col bg-ground pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] ${TOUCH}`}
+    >
       <nav
         aria-label="Page controls"
-        className="cl-mobile-top flex h-14 shrink-0 items-center gap-1 pr-2.5 pl-2"
+        className="cl-mobile-top flex min-h-[calc(46px+env(safe-area-inset-top))] shrink-0 items-center gap-1 border-b border-keyline px-1 text-ink"
       >
-        <IconButton aria-label="Back" onPress={onBack} className="h-11 w-11">
+        <IconButton
+          aria-label="Back"
+          onPress={onBack}
+          className="h-11 w-11 shrink-0 text-ink"
+        >
           <ChevronLeft />
         </IconButton>
         {group && (
-          <span
-            className="flex min-w-0 items-center gap-1.5 font-serif text-[16px] italic"
-            style={{ color: group.color }}
-          >
-            <span
-              aria-hidden
-              className="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
-            />
-            <span className="truncate">{group.name}</span>
+          <span className="min-w-0 truncate text-[15px] font-bold tracking-[-0.02em]">
+            {group.name}
           </span>
         )}
         <span className="min-w-0 flex-1" />
-        <span className="min-w-0 shrink">{status}</span>
+        <span className="min-w-0 shrink-0 text-xs tabular-nums">{status}</span>
         <IconButton
           aria-label="Page details"
           aria-haspopup="dialog"
+          aria-expanded={detailsOpen}
           onPress={() => setDetailsOpen(true)}
-          className="h-11 w-11"
+          className="h-11 w-11 shrink-0 text-ink"
         >
           <AlignLeft />
         </IconButton>
@@ -88,19 +88,19 @@ export function MobileFolioLayout({
         aria-label="Page document"
         className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
       >
-        <div className="shrink-0 px-6 pt-4">{header}</div>
+        <div className="shrink-0 px-4 pt-3 text-[13px] tabular-nums">
+          {header}
+        </div>
         <div className="min-h-0 min-w-0 flex-1 overflow-hidden">{document}</div>
       </main>
 
       <div
-        aria-hidden
-        data-testid="reading-progress"
-        className="mx-6 mb-2.5 h-[3px] shrink-0 overflow-hidden rounded-full bg-rule"
+        role="progressbar"
+        aria-label="Reading progress"
+        aria-valuenow={read}
+        className="h-[3px] shrink-0 overflow-hidden bg-rule"
       >
-        <span
-          className="block h-full bg-accent"
-          style={{ width: `${read}%` }}
-        />
+        <span className="block h-full bg-ink" style={{ width: `${read}%` }} />
       </div>
 
       <BottomSheet
@@ -112,7 +112,7 @@ export function MobileFolioLayout({
         <Tabs defaultSelectedKey="outline">
           <TabList
             aria-label="Details"
-            className="grid grid-cols-3 gap-0.5 rounded-full bg-sink p-[3px]"
+            className="sticky top-0 z-10 grid grid-cols-3 gap-0 border-b border-keyline bg-raise"
           >
             <Tab id="outline" className={SEGMENT}>
               Outline
@@ -124,7 +124,7 @@ export function MobileFolioLayout({
               {`Linked · ${linkedCount}`}
             </Tab>
           </TabList>
-          <TabPanel id="outline" className="pt-5">
+          <TabPanel id="outline" className="pt-4">
             {/* An outline row jumps to its heading; the sheet must not keep
                 covering it. */}
             {/* biome-ignore lint/a11y/noStaticElementInteractions: delegates clicks of the outline's own buttons */}
@@ -138,10 +138,10 @@ export function MobileFolioLayout({
               {contents}
             </div>
           </TabPanel>
-          <TabPanel id="properties" className="pt-5">
+          <TabPanel id="properties" className="pt-4">
             {details}
           </TabPanel>
-          <TabPanel id="linked" className="pt-5">
+          <TabPanel id="linked" className="pt-4">
             {relationships}
           </TabPanel>
         </Tabs>

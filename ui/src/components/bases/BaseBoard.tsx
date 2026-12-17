@@ -170,10 +170,7 @@ export function BaseBoard({
             <section
               key={id}
               aria-label={name}
-              className={cn(
-                "shrink-0 rounded-xl bg-sink p-2",
-                open ? "w-72" : "max-w-52",
-              )}
+              className={cn("shrink-0 bg-sink p-2", open ? "w-72" : "max-w-52")}
               onDragOver={(event) => {
                 if (drag.current && !moving) {
                   event.stopPropagation();
@@ -194,7 +191,7 @@ export function BaseBoard({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-auto whitespace-normal text-left font-serif text-xl font-normal italic"
+                  className="h-auto whitespace-normal text-left font-[800] tracking-[-0.025em] text-xl"
                   aria-expanded={open}
                   isDisabled={!toggle}
                   onPress={() => toggle?.(id)}
@@ -232,7 +229,7 @@ export function BaseBoard({
                           event.stopPropagation();
                           drag.current = null;
                         }}
-                        className="group relative grid gap-1.5 rounded-xl bg-raise px-3 py-2.5 text-sm [--title:14.5px]"
+                        className="group relative grid gap-1.5 bg-raise px-3 py-2.5 text-sm [--title:14.5px]"
                       >
                         {columns.map((column) => (
                           <div key={column} className="min-w-0">
@@ -302,7 +299,7 @@ export function BaseBoard({
         {addGroup && (
           <form
             aria-label="New group"
-            className="grid w-52 shrink-0 gap-2 rounded-xl bg-sink p-3"
+            className="grid w-52 shrink-0 gap-2 bg-sink p-3"
             onSubmit={async (event) => {
               event.preventDefault();
               const name = newGroup.trim();

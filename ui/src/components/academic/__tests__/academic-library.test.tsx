@@ -204,7 +204,6 @@ describe("AcademicLibrary", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Academic library" }),
     ).toBeVisible();
-    expect(screen.getByText("Research")).toBeVisible();
     expect(screen.getByText("2 works")).toBeVisible();
     expect(screen.getByText("Paper · 2017 · reading")).toBeVisible();
     const search = screen.getByTestId("filter-bar-input");

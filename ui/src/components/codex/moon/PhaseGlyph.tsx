@@ -10,9 +10,9 @@ export interface PhaseGlyphProps {
 }
 
 // Fixed moon tones, not theme tokens: the glyph depicts the Moon, so the lit
-// side stays lighter than the night side on bone and charcoal alike.
-const MOON_NIGHT = "#3b3934";
-const MOON_LIT = "#cdc8bb";
+// side stays lighter than the night side in either theme.
+const MOON_NIGHT = "#383838";
+const MOON_LIT = "#dadada";
 
 /** A small flat moon: dark disc with the lit portion drawn over it. */
 export function PhaseGlyph({

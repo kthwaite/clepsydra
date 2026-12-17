@@ -1,18 +1,31 @@
 import { useNavigate } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
 import { Component, type ReactNode } from "react";
 import { useTasks, useToggleTaskStatus } from "#/api/tasks";
 import { priorityLabel } from "#/components/agenda/AgendaItemList";
 import { TaskStatusButton } from "#/components/ui/task-status-button";
 import { useOpenTab } from "#/hooks/useOpenTab";
 import { cn } from "#/lib/cn";
-import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
+import { isoAddDays, localDateKey, parseLocalDate } from "#/lib/time";
+import "./atrium.css";
 
 /** Priority labels arrive in caps ("HIGH"); the Atrium reads sentence case. */
 const sentenceCase = (label: string) =>
   label.charAt(0) + label.slice(1).toLowerCase();
 
-import { localDateKey } from "#/lib/time";
-import { Section } from "./Section";
+const shortDate = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+});
+const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "long" });
+
+function dueLabel(due: string | null | undefined, today: string) {
+  if (!due) return "No due date";
+  if (due < today) return "Overdue";
+  if (due === today) return "Today";
+  if (due === isoAddDays(today, 1)) return "Tomorrow";
+  return weekday.format(parseLocalDate(due));
+}
 
 const AGENDA_FILTERS = { status: "todo", sort: "agenda", limit: 8 } as const;
 const MAX_ROWS = 8;
@@ -30,26 +43,38 @@ function AgendaFrame({ children, className, total }: AgendaFrameProps) {
   const navigate = useNavigate();
 
   return (
-    <Section
-      className={className}
-      label="Outstanding agenda"
-      caption={total === undefined ? undefined : `${total} outstanding`}
-      action={
+    <section className={className} aria-label="Outstanding agenda">
+      <div className="atrium-heading">
+        <h2 aria-label="Agenda">
+          <button
+            type="button"
+            onClick={() => navigate({ to: "/agenda" })}
+            aria-label="Open the full agenda"
+            title={
+              total === undefined
+                ? "Open agenda"
+                : `Open agenda · ${total} outstanding`
+            }
+            className="hover:underline"
+          >
+            Agenda
+          </button>
+        </h2>
+        {total !== undefined && (
+          <span className={total > MAX_ROWS ? undefined : "sr-only"}>
+            {total} outstanding
+          </span>
+        )}
         <button
           type="button"
-          onClick={() => navigate({ to: "/agenda" })}
-          aria-label="Open the full agenda"
-          className={cn(
-            "cursor-pointer rounded-sm text-[14px] text-accent hover:underline",
-            FOCUS_RING_NATIVE,
-          )}
+          onClick={() => navigate({ to: "/tasking" })}
+          className="inline-flex shrink-0 items-center gap-[7px] font-bold hover:underline"
         >
-          Agenda →
+          Task board <ArrowRight aria-hidden size={17} strokeWidth={1.5} />
         </button>
-      }
-    >
+      </div>
       {children}
-    </Section>
+    </section>
   );
 }
 
@@ -100,96 +125,79 @@ function AgendaTileContent({ className }: AgendaTileProps) {
 
   const tasks = query.data?.tasks.slice(0, MAX_ROWS) ?? [];
   const total = query.data?.total ?? 0;
+  const today = localDateKey(new Date());
 
   return (
     <AgendaFrame className={className} total={total}>
       {tasks.length === 0 ? (
         <p className="m-0 py-2 text-[14px] text-mute">No outstanding tasks.</p>
       ) : (
-        <ul className="flex flex-col gap-[18px]">
-          {tasks.map((task) => {
+        <ul className="atrium-agenda pl-0">
+          {tasks.map((task, i) => {
             const due = task.properties.due;
             const priority = task.properties.priority;
-            const overdue = due ? due < localDateKey(new Date()) : false;
+            const groupStart = i === 0 || tasks[i - 1].properties.due !== due;
             const source = task.page_title ?? task.page_path;
             const parent = task.parent_content;
 
             return (
-              <li
-                key={`${task.page_path}:${task.span_start}`}
-                className="grid min-w-0 grid-cols-[18px_minmax(0,1fr)] items-start gap-3"
-              >
-                <TaskStatusButton
-                  status={task.status}
-                  onToggle={() =>
-                    toggle.mutate({
-                      pagePath: task.page_path,
-                      spanStart: task.span_start,
-                      status: "done",
-                      expectedStatus: task.status,
-                      expectedContent: task.content,
-                    })
-                  }
-                  isDisabled={toggle.isPending}
-                />
-
-                <div
-                  className={cn(
-                    "flex min-w-0 flex-col gap-1",
-                    parent && "pl-2.5",
-                  )}
-                >
-                  {/* The agenda orders rows by date and priority across every
-                      page, so a nested Todo arrives without its parent. The
-                      parent line travels with the row instead: the indent
-                      shows there is one, this says which. */}
-                  {parent ? (
-                    <span
-                      data-testid="agenda-row-parent"
-                      title={parent}
-                      className="block truncate text-[12.5px] text-mute"
-                    >
-                      <span aria-hidden>↳ </span>
-                      {parent}
-                    </span>
-                  ) : null}
-                  <span
-                    title={task.content}
-                    className="block truncate text-[15.5px] leading-[1.4] text-ink"
+              <li key={`${task.page_path}:${task.span_start}`}>
+                {groupStart && (
+                  <h3>
+                    <span>{dueLabel(due, today)}</span>
+                    {due && (
+                      <time dateTime={due} title={due}>
+                        {shortDate.format(parseLocalDate(due))}
+                      </time>
+                    )}
+                  </h3>
+                )}
+                <div className="flex min-h-[var(--row)] items-center gap-[11px] border-b border-rule hover:bg-hover">
+                  <TaskStatusButton
+                    className="mt-0 size-[15px] bg-transparent focus-visible:outline-offset-[-4px]"
+                    accessibleLabel={`Mark Todo done: ${task.content} (${source})`}
+                    status={task.status}
+                    onToggle={() =>
+                      toggle.mutate({
+                        pagePath: task.page_path,
+                        spanStart: task.span_start,
+                        status: "done",
+                        expectedStatus: task.status,
+                        expectedContent: task.content,
+                      })
+                    }
+                    isDisabled={toggle.isPending}
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Open ${source}`}
+                    aria-description={
+                      parent ? `${parent}: ${task.content}` : task.content
+                    }
+                    title={`${task.content} · ${source}`}
+                    onClick={() => openTab("page", task.page_path, source)}
+                    className={cn(
+                      "min-w-0 flex-1 cursor-pointer py-1 text-left text-[15.5px] font-[600] hover:underline",
+                      parent && "pl-2.5",
+                    )}
                   >
-                    {task.content}
-                  </span>
-                  <div className="flex min-w-0 items-center gap-2.5 text-[12.5px] text-mute">
-                    {due ? (
-                      <>
-                        <span
-                          className={cn("tabular-nums", overdue && "text-hot")}
-                        >
-                          {due}
-                        </span>
-                        {overdue ? (
-                          <span className="font-medium text-hot">Overdue</span>
-                        ) : null}
-                      </>
-                    ) : null}
-                    {priority ? (
-                      <span>{sentenceCase(priorityLabel(priority))}</span>
-                    ) : null}
-                    {/* The row names a Todo written on a page; the source is
-                        the only way back to the line's context, so it opens
-                        the Folio the way the full agenda's rows do. */}
-                    <button
-                      type="button"
-                      aria-label={`Open ${source}`}
-                      onClick={() => openTab("page", task.page_path, source)}
-                      className={cn(
-                        "min-w-0 cursor-pointer truncate rounded-sm text-left text-mute underline decoration-faint underline-offset-2 hover:text-accent",
-                        FOCUS_RING_NATIVE,
-                      )}
-                    >
-                      {source}
-                    </button>
-                  </div>
+                    {parent && (
+                      <span
+                        data-testid="agenda-row-parent"
+                        title={parent}
+                        className="block truncate text-[12.5px] text-mute"
+                      >
+                        {parent}
+                      </span>
+                    )}
+                    <span className="block truncate">{task.content}</span>
+                    <span className="sr-only">{source}</span>
+                  </button>
+                  {priority && (
+                    <span className="text-[13px] text-mute">
+                      {sentenceCase(priorityLabel(priority))}
+                    </span>
+                  )}
                 </div>
               </li>
             );

@@ -13,10 +13,10 @@ const labels = { calls: "Calls", average_duration_ms: "Average duration" };
 const metrics = ["calls", "average_duration_ms"] as const;
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const control = cn(
-  "h-9 min-w-0 max-w-full rounded-xl bg-sink px-3 text-[14px] text-ink",
+  "h-9 min-w-0 max-w-full bg-sink px-3 text-[14px] text-ink",
   FOCUS_RING_NATIVE,
 );
-const card = "m-0 min-w-0 space-y-3 rounded-xl bg-raise p-4";
+const card = "m-0 min-w-0 space-y-3 bg-raise p-4";
 const title = "text-[15px] font-medium text-ink";
 const dayMs = 86_400_000;
 const dayIndex = (date: string) => Date.parse(`${date}T00:00:00Z`) / dayMs;
@@ -180,10 +180,10 @@ function AgentRanking({ agents, metric }: { agents: Agent[]; metric: Metric }) {
               </div>
               <div
                 aria-hidden="true"
-                className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-sink"
+                className="mt-1.5 h-1.5 overflow-hidden bg-sink"
               >
                 <div
-                  className="h-full rounded-full bg-accent"
+                  className="h-full bg-accent"
                   style={{ width: `${peak ? (value / peak) * 100 : 0}%` }}
                 />
               </div>

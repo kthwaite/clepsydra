@@ -115,7 +115,7 @@ function TagManagementDialog({ onClose }: { onClose: () => void }) {
         ) : tags.isPending ? (
           <p>Loading tags…</p>
         ) : (
-          <div className="max-h-64 overflow-auto rounded-xl bg-sink p-3">
+          <div className="max-h-64 overflow-auto bg-sink p-3">
             <table aria-label="Tags" className="w-full text-left text-sm">
               <thead className="text-mute">
                 <tr>
@@ -203,7 +203,7 @@ function TagManagementDialog({ onClose }: { onClose: () => void }) {
               </Button>
             </div>
             {preview && (
-              <div className="flex flex-col gap-4 rounded-xl bg-sink p-4">
+              <div className="flex flex-col gap-4 bg-sink p-4">
                 <p>
                   {preview.affected_count} editable{" "}
                   {preview.affected_count === 1 ? "page" : "pages"} affected;{" "}
@@ -224,10 +224,7 @@ function TagManagementDialog({ onClose }: { onClose: () => void }) {
                   ))}
                 </ul>
                 {preview.conflicts.length > 0 && (
-                  <div
-                    role="alert"
-                    className="rounded-xl bg-raise p-3 text-hot"
-                  >
+                  <div role="alert" className="bg-raise p-3 text-hot">
                     <p>
                       No pages will change until these conflicts are resolved:
                     </p>

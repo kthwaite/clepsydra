@@ -27,6 +27,7 @@ it.each([
 ] as const)(
   "%s shows a refusal and retries only at the refreshed offset",
   async (_, Surface) => {
+    const name = "Mark Todo done: Buy hops (Brew)";
     const user = userEvent.setup();
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -62,19 +63,15 @@ it.each([
         <Toaster />
       </QueryClientProvider>,
     );
-    await user.click(
-      await screen.findByRole("button", { name: /mark todo done/i }),
-    );
+    await user.click(await screen.findByRole("button", { name }));
     expect(
       await screen.findByText("Todo moved since it was listed"),
     ).toBeVisible();
     await waitFor(() =>
-      expect(
-        screen.getByRole("button", { name: /mark todo done/i }),
-      ).toBeEnabled(),
+      expect(screen.getByRole("button", { name })).toBeEnabled(),
     );
     expect(api.PUT).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByRole("button", { name: /mark todo done/i }));
+    await user.click(screen.getByRole("button", { name }));
     expect(api.PUT).toHaveBeenLastCalledWith("/api/vault/tasks/status", {
       body: {
         page_path: "brew.md",

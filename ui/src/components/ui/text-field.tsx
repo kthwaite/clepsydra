@@ -30,12 +30,12 @@ export function TextField({
 }: TextFieldProps) {
   return (
     <RACTextField {...props} className={cn("group flex flex-col", className)}>
-      <Label className="text-[12.5px] text-mute">{label}</Label>
+      <Label className="text-[13px] font-[650] text-ink">{label}</Label>
       <Input
         ref={inputRef}
         placeholder={placeholder}
         className={cn(
-          "mt-1.5 h-10 w-full rounded-full bg-sink px-4 text-[14px] text-ink placeholder:text-mute data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45 data-[invalid]:ring-2 data-[invalid]:ring-hot",
+          "mt-1 h-[38px] w-full min-w-0 border border-keyline bg-ground px-2.5 text-[14px] text-ink placeholder:text-mute data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45 data-[invalid]:border-2 data-[invalid]:border-dashed data-[invalid]:border-ink max-md:h-11 max-md:text-[16px]",
           FOCUS_RING,
         )}
       />
@@ -44,7 +44,7 @@ export function TextField({
           {description}
         </Text>
       )}
-      <FieldError className="mt-1.5 text-[12.5px] text-hot">
+      <FieldError className="mt-1.5 text-[13px] font-bold text-ink">
         {errorMessage}
       </FieldError>
     </RACTextField>

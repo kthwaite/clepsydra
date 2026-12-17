@@ -141,7 +141,7 @@ export function FeedReaderPane({
       aria-label="Feed reader"
       data-reader-focus={showBack ? undefined : ""}
       tabIndex={showBack ? undefined : -1}
-      className="min-h-0 overflow-y-auto rounded-2xl bg-raise outline-none md:h-full"
+      className="min-h-0 overflow-y-auto bg-raise outline-none md:h-full"
     >
       {showBack ? (
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-raise px-4 pt-3 pb-2">
@@ -165,7 +165,7 @@ export function FeedReaderPane({
 
       {selectedEntryId === undefined ? (
         <div className="grid min-h-64 place-content-center px-6 py-12 text-center">
-          <p className="font-serif text-[26px] leading-tight text-ink">
+          <p className="font-[800] tracking-[-0.025em] text-[26px] leading-tight text-ink">
             Select an entry to read
           </p>
           <p className="mt-2 max-w-sm text-[13.5px] text-mute">
@@ -193,7 +193,7 @@ export function FeedReaderPane({
       ) : entryQuery.isError ? (
         <div
           role="alert"
-          className="m-4 rounded-xl bg-hot/5 px-4 py-3 text-[13.5px] text-hot"
+          className="m-4 bg-hot/5 px-4 py-3 text-[13.5px] text-hot"
         >
           <p>
             Entry {selectedEntryId} could not be loaded.{" "}
@@ -357,16 +357,12 @@ function ReaderArticle({
           </a>
         ) : null}
         {markdownLink ? (
-          <Button size="sm" className="rounded-full" onPress={onOpenCapture}>
+          <Button size="sm" className="" onPress={onOpenCapture}>
             Capture in journal
           </Button>
         ) : null}
         {markdownLink ? (
-          <Button
-            size="sm"
-            className="rounded-full"
-            onPress={() => void copy(markdownLink)}
-          >
+          <Button size="sm" onPress={() => void copy(markdownLink)}>
             {copied ? "Copied" : "Copy link"}
           </Button>
         ) : null}
@@ -402,7 +398,7 @@ function ReaderArticle({
       {mutationError ? (
         <div
           role="alert"
-          className="mt-3 rounded-xl bg-hot/5 px-4 py-3 text-[13.5px] text-hot"
+          className="mt-3 bg-hot/5 px-4 py-3 text-[13.5px] text-hot"
         >
           {errorMessage(mutationError, "The entry change could not be saved.")}
         </div>
@@ -410,7 +406,7 @@ function ReaderArticle({
 
       {isCapturing ? (
         <form
-          className="mt-3 grid gap-2 rounded-xl bg-sink p-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+          className="mt-3 grid gap-2 bg-sink p-3 sm:grid-cols-[minmax(0,1fr)_auto]"
           onSubmit={(event) => {
             event.preventDefault();
             void onSubmitCapture();
@@ -424,7 +420,7 @@ function ReaderArticle({
               value={captureDraft}
               onChange={(event) => onCaptureDraftChange(event.target.value)}
               className={cn(
-                "mt-1 block min-h-20 w-full min-w-0 resize-y rounded-xl bg-raise px-3 py-2 text-[14px] text-ink",
+                "mt-1 block min-h-20 w-full min-w-0 resize-y bg-raise px-3 py-2 text-[14px] text-ink",
                 FOCUS_RING_NATIVE,
               )}
             />
@@ -451,7 +447,7 @@ function ReaderArticle({
           {hasCaptureFailure ? (
             <div
               role="alert"
-              className="rounded-xl bg-raise px-3 py-2 text-[13.5px] text-hot sm:col-span-2"
+              className="bg-raise px-3 py-2 text-[13.5px] text-hot sm:col-span-2"
             >
               {errorMessage(captureFailure, "Capture failed. Try again.")}
             </div>
@@ -460,7 +456,7 @@ function ReaderArticle({
       ) : null}
 
       {captured ? (
-        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-sink px-4 py-2.5">
+        <div className="mt-3 flex flex-wrap items-center gap-3 bg-sink px-4 py-2.5">
           <div
             role="status"
             aria-live="polite"
@@ -468,11 +464,7 @@ function ReaderArticle({
           >
             Captured in today’s journal.
           </div>
-          <Button
-            size="sm"
-            className="rounded-full bg-raise"
-            onPress={onOpenTodayJournal}
-          >
+          <Button size="sm" className="bg-raise" onPress={onOpenTodayJournal}>
             Open today’s journal
           </Button>
         </div>
@@ -480,7 +472,7 @@ function ReaderArticle({
 
       {isEditingTags ? (
         <form
-          className="mt-3 grid gap-2 rounded-xl bg-sink p-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+          className="mt-3 grid gap-2 bg-sink p-3 sm:grid-cols-[minmax(0,1fr)_auto]"
           onSubmit={(event) => {
             event.preventDefault();
             void onSaveTags();
@@ -493,7 +485,7 @@ function ReaderArticle({
               value={tagDraft}
               onChange={(event) => onTagDraftChange(event.target.value)}
               className={cn(
-                "mt-1 block h-9 w-full min-w-0 rounded-full bg-raise px-3 text-[14px] text-ink",
+                "mt-1 block h-9 w-full min-w-0 bg-raise px-3 text-[14px] text-ink",
                 FOCUS_RING_NATIVE,
               )}
             />
@@ -523,7 +515,7 @@ function ReaderArticle({
       <header className="mt-8 flex flex-col gap-3.5">
         <h2
           id={titleId}
-          className="font-serif text-[32px] leading-[1.08] tracking-[-0.01em] text-ink md:text-[40px]"
+          className="font-black tracking-[-0.04em] text-[32px] leading-[1.08] text-ink md:text-[40px]"
         >
           {originalUrl ? (
             <a
@@ -531,7 +523,7 @@ function ReaderArticle({
               target="_blank"
               rel="noreferrer"
               className={cn(
-                "rounded-[4px] decoration-accent decoration-2 underline-offset-[6px] hover:underline",
+                "decoration-accent decoration-2 underline-offset-[6px] hover:underline",
                 FOCUS_RING_NATIVE,
               )}
             >
@@ -550,7 +542,7 @@ function ReaderArticle({
           {entry.tags.map((tag) => (
             <span
               key={tag}
-              className="rounded-full bg-sink px-2.5 py-0.5 text-[12.5px] text-ink-2"
+              className="bg-sink px-2.5 py-0.5 text-[12.5px] text-ink-2"
             >
               #{tag}
             </span>

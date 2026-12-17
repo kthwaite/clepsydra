@@ -112,13 +112,26 @@ export function buildHeatmap(
   items: HeatItem[],
   now: Date = new Date(),
 ): Heatmap {
+  // Monday-first columns, including the incomplete current week.
+  const today = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
+  const start = new Date(today);
+  start.setUTCDate(
+    start.getUTCDate() - (HEATMAP_DAYS - 7) - ((today.getUTCDay() + 6) % 7),
+  );
+  const firstKey = dayKey(start);
+  const lastKey = dayKey(today);
   const counts = new Map<string, number>();
   const pagesByDay = new Map<string, HeatmapPage[]>();
   let total = 0;
   for (const item of items) {
     const activityAt = item.updated_at ?? item.created_at;
     if (!activityAt) continue;
-    const date = dayKeyOf(activityAt);
+    const at = new Date(activityAt);
+    if (!Number.isFinite(at.getTime())) continue;
+    const date = dayKey(at);
+    if (date < firstKey || date > lastKey) continue;
     counts.set(date, (counts.get(date) ?? 0) + 1);
     total += 1;
     if (!item.path) continue;
@@ -133,15 +146,6 @@ export function buildHeatmap(
         a.path.localeCompare(b.path),
     );
   }
-
-  // Today at UTC midnight; walk back to the Monday on/before (today - 181d).
-  const today = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-  );
-  const start = new Date(today);
-  start.setUTCDate(start.getUTCDate() - (HEATMAP_DAYS - 1));
-  // Monday-first columns: 0=Sun..6=Sat → days back to Monday = (dow + 6) % 7.
-  start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
 
   const weeks: HeatmapDay[][] = [];
   const monthLabels: string[] = [];

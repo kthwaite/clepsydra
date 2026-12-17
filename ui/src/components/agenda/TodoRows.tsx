@@ -23,7 +23,7 @@ import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 /** The source link under each row: mute, underlined in faint, cobalt on
  *  hover — the Atrium AgendaTile's idiom. */
 const SOURCE_LINK = cn(
-  "min-w-0 cursor-pointer truncate rounded-sm text-left text-mute underline decoration-faint underline-offset-2 hover:text-accent",
+  "min-w-0 cursor-pointer truncate text-left text-mute underline decoration-faint underline-offset-2 hover:text-accent",
   FOCUS_RING_NATIVE,
 );
 const ROW = "grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-3";

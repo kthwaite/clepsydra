@@ -1,9 +1,8 @@
+import { CloudCheck, CloudOff, RefreshCw, Save } from "lucide-react";
 import { useSyncState } from "#/components/SyncIndicator";
 import { useSaveStatus } from "#/hooks/useSaveStatus";
-import { cn } from "#/lib/cn";
 
-/** Mobile status (spec §9 Q3): one dot for sync and save state. Problems
- *  outrank saving; saving outranks the calm states. */
+/** Sync problems outrank saving; saving outranks the calm states. */
 export function StatusDot() {
   const sync = useSyncState();
   const { saving } = useSaveStatus();
@@ -17,17 +16,25 @@ export function StatusDot() {
         ? "connecting"
         : "synced";
   const word = showSaving ? "Saving…" : sync.word;
-  const dot = showSaving ? "bg-accent animate-pulse" : sync.dot;
+  const Icon = problem
+    ? CloudOff
+    : showSaving
+      ? Save
+      : state === "connecting"
+        ? RefreshCw
+        : CloudCheck;
 
   return (
     <span
       role="status"
       data-state={state}
       title={word}
-      className="flex h-11 w-5 items-center justify-center"
+      className="flex min-h-11 items-center gap-1 pr-2 text-xs font-medium text-mute tabular-nums"
     >
-      <span aria-hidden className={cn("h-[7px] w-[7px] rounded-full", dot)} />
-      <span className="sr-only">{word}</span>
+      <Icon aria-hidden size={16} />
+      <span className={problem ? "max-w-20 font-bold text-ink" : "sr-only"}>
+        {word}
+      </span>
     </span>
   );
 }

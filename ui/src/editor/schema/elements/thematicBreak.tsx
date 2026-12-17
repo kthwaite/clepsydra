@@ -21,7 +21,7 @@ export const thematicBreakDescriptor: ElementDescriptor<ThematicBreakElement> =
             key={mark}
             aria-hidden="true"
             data-break-mark=""
-            className="size-[5px] rounded-[1px] bg-faint"
+            className="size-[5px] bg-faint"
           />
         ))}
         {children}

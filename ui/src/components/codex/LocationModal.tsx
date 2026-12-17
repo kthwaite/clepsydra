@@ -23,11 +23,11 @@ export function LocationModal() {
       <div className="flex flex-col gap-2 px-5 pt-6">
         <span className="flex items-center gap-2.5">
           <Tick />
-          <span className="font-serif text-[18px] italic leading-none text-mute">
+          <span className="font-[800] tracking-[-0.025em] text-[18px] leading-none text-mute">
             Atrium sky
           </span>
         </span>
-        <h2 className="font-serif text-[30px] leading-[1.15] text-ink">
+        <h2 className="font-black tracking-[-0.04em] text-[30px] leading-[1.15] text-ink">
           Location
         </h2>
       </div>

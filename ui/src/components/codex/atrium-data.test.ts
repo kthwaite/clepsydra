@@ -44,7 +44,8 @@ describe("buildHeatmap", () => {
 
   it("returns 26 week-columns of 7 days each", () => {
     const h = buildHeatmap([], now);
-    expect(h.weeks).toHaveLength(27); // 26 full weeks + the partial current week
+    expect(h.weeks).toHaveLength(26);
+    expect(h.weeks[0][0].date).toBe("2025-11-03");
     for (const w of h.weeks) {
       expect(w).toHaveLength(7);
       for (const day of w) expect(day.level).toBe(0);
@@ -137,6 +138,19 @@ describe("buildHeatmap", () => {
     // 3 consecutive days ending today => current streak 3
     expect(h.currentStreak).toBe(3);
     expect(h.longestStreak).toBeGreaterThanOrEqual(3);
+  });
+
+  it("buckets offset timestamps in UTC and excludes captures outside the displayed days", () => {
+    const heat = buildHeatmap(
+      [
+        { updated_at: "2025-11-02T23:59:59Z" },
+        { updated_at: "2026-05-03T01:00:00+02:00" },
+        { updated_at: "2026-05-02T23:00:00-04:00" },
+      ],
+      now,
+    );
+    expect(heat.total).toBe(1);
+    expect(heatDay(heat, "2026-05-02").count).toBe(1);
   });
 
   it("maps counts to six levels (0..5)", () => {

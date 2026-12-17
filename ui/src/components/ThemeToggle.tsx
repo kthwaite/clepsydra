@@ -1,4 +1,4 @@
-import { Moon, Sun } from "lucide-react";
+import { Contrast } from "lucide-react";
 import { useTheme } from "#/components/ThemeProvider";
 
 type ThemeToggleProps = {
@@ -18,7 +18,7 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
       title={isDark ? "Switch to light mode" : "Switch to dark mode"}
     >
-      {isDark ? <Sun size={18} /> : <Moon size={18} />}
+      <Contrast aria-hidden size={17} />
     </button>
   );
 }

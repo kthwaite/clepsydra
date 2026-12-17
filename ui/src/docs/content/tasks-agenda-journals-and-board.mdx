@@ -172,7 +172,7 @@ page, and writes it back to the frontmatter. So an imported page without
 written. Set `created_at` in the frontmatter to move it. A page that still has
 no `created_at` in the index is not shown.
 
-**In Folio.** The right rail starts with a **Calendar** section. It shows one
+**In Folio.** The **Page** tab in the right inspector includes **Calendar**. It shows one
 month and follows the open page: it opens on the page's date and marks that
 day. Days with pages carry a coloured dot for each kind, up to four. Today has
 a ring. Use the previous and next buttons or **Today** to change month.
@@ -243,14 +243,9 @@ The Task Board has four views:
 - **Board** groups Task cards into **Ready**, **In Progress**, **Review**, and
   **Done**. **Inbox N** opens Inbox Tasks in List without changing their status
   or the selected Project; returning to Board removes the Inbox-only constraint.
-  Each column header has a tick; the Done tick is faint.
-  A card's priority code is toned by rank: Critical in the
-  warm hot colour, High in ink, Medium and Low muted. A small dot shows its
-  status: cobalt for In Progress, hot for Review, faint for Inbox and Done.
-  A typed Task shows its type (`FIX`, `FEATURE`, …) in a small chip after the
-  priority; `FIX` is hot, the rest muted. List and Cycles rows show the same
-  chip. Done cards have no fill. A blocked Task (an open Blocker or a hold)
-  shows a **Blocked** pill, and its reason when it has a hold. A card lists
+  Each lane shows the stage name and count. Entries show priority, type when set,
+  and due date when scheduled. Overdue dates are underlined. A blocked Task
+  (an open Blocker or a hold) shows **Blocked**, and its reason when it has a hold. A card lists
   each open Blocker as a **blocked by** chip; with more than two, it shows
   the first and a **+N** count. A Blocker code with no Task on the board is
   struck through. Choose a **blocked by** chip to open that Task in the
@@ -264,8 +259,8 @@ The Task Board has four views:
   Done (`SEALED`) Tasks by default; the **Show N completed** / **Hide completed**
   toggle beside the view tabs reveals them, and the choice persists with the
   other board settings.
-- **Cycles** shows the selected Cycle, its progress, and its Tasks. The strip
-  at the top lists every Cycle with its state; choose one to show it, or
+- **Cycles** shows the selected Cycle, its progress, and its Tasks. The left rail
+  lists the Cycles; choose one to show it, or
   choose **Backlog** for Tasks that are not assigned to a Cycle.
 - **Timeline** lays out scheduled Tasks across Projects and Cycles.
 

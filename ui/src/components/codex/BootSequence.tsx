@@ -36,12 +36,11 @@ export function BootSequence() {
       className="fixed inset-0 z-[10000] flex cursor-pointer flex-col items-center justify-center gap-5 bg-ground px-6 text-center outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
     >
       <span className="flex items-center gap-3">
-        <img
-          src={`${import.meta.env.BASE_URL}favicon.svg`}
-          alt=""
-          className="h-10 w-10 rounded-[10px]"
+        <span
+          aria-hidden
+          className="size-11 bg-current [mask:url(/favicon.svg)_center/contain_no-repeat]"
         />
-        <span className="font-serif text-[44px] leading-none text-ink">
+        <span className="text-[44px] font-black leading-none tracking-[-0.04em] text-ink">
           Clepsydra
         </span>
       </span>

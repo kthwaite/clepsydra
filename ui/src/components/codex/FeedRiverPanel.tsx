@@ -23,11 +23,8 @@ export function FeedRiverPanel() {
 
   if (feedsQuery.isError && !feedsQuery.data) {
     return (
-      <section aria-label="Feed river panel" className="col-span-12">
-        <div
-          role="alert"
-          className="rounded-xl bg-sink px-4 py-3 text-[13.5px] text-hot"
-        >
+      <section aria-label="Feed river panel" className="col-span-full">
+        <div role="alert" className="bg-sink px-4 py-3 text-[13.5px] text-hot">
           {queryErrorMessage}
         </div>
       </section>
@@ -36,11 +33,11 @@ export function FeedRiverPanel() {
 
   if (feedsQuery.isPending || feedsQuery.isLoading || !feedsQuery.data) {
     return (
-      <section aria-label="Feed river panel" className="col-span-12">
+      <section aria-label="Feed river panel" className="col-span-full">
         <div
           role="status"
           aria-label="Loading feed subscriptions"
-          className="rounded-xl bg-sink px-4 py-6 text-center text-[13.5px] text-mute"
+          className="bg-sink px-4 py-6 text-center text-[13.5px] text-mute"
         >
           Loading feed subscriptions…
         </div>
@@ -54,7 +51,7 @@ export function FeedRiverPanel() {
   );
 
   return (
-    <section aria-label="Feed river panel" className="col-span-12">
+    <section aria-label="Feed river panel" className="col-span-full">
       <Section
         label="Feed river"
         wrapHeader
@@ -68,7 +65,7 @@ export function FeedRiverPanel() {
           subscriptionCount > 0 ? (
             <AriaButton
               className={cn(
-                "shrink-0 cursor-pointer rounded-sm text-[14px] text-accent hover:underline",
+                "shrink-0 cursor-pointer text-[14px] text-accent hover:underline",
                 FOCUS_RING,
               )}
               onPress={() =>
@@ -86,7 +83,7 @@ export function FeedRiverPanel() {
         {feedsQuery.isError ? (
           <div
             role="alert"
-            className="mb-3 rounded-xl bg-sink px-4 py-3 text-[13.5px] text-hot"
+            className="mb-3 bg-sink px-4 py-3 text-[13.5px] text-hot"
           >
             {queryErrorMessage}
           </div>
@@ -95,7 +92,7 @@ export function FeedRiverPanel() {
         {feedsQuery.data.diagnostics.length > 0 ? (
           <div
             role="alert"
-            className="mb-3 rounded-xl bg-sink px-4 py-3 text-[13px] text-hot"
+            className="mb-3 bg-sink px-4 py-3 text-[13px] text-hot"
           >
             <p className="mb-1 font-medium">Manifest diagnostics</p>
             <ul className="space-y-1">
@@ -109,7 +106,7 @@ export function FeedRiverPanel() {
         ) : null}
 
         {subscriptionCount === 0 ? (
-          <div className="rounded-xl bg-sink px-4 py-8 text-center">
+          <div className="bg-sink px-4 py-8 text-center">
             <p className="text-[15px] font-medium text-ink">
               No feed subscriptions
             </p>
@@ -131,7 +128,7 @@ export function FeedRiverPanel() {
           </div>
         ) : (
           <>
-            <fieldset className="mb-6 flex w-fit min-w-0 gap-0.5 rounded-full border-0 bg-sink p-1">
+            <fieldset className="mb-6 flex w-fit min-w-0 gap-0.5 border-0 bg-sink p-1">
               <legend className="sr-only">Feed river view</legend>
               <AriaButton
                 aria-pressed={view === "unread"}
@@ -141,10 +138,10 @@ export function FeedRiverPanel() {
                   )
                 }
                 className={cn(
-                  "cursor-pointer rounded-full px-3 py-1 text-[13px]",
+                  "cursor-pointer px-3 py-1 text-[13px]",
                   FOCUS_RING,
                   view === "unread"
-                    ? "bg-raise font-medium text-ink shadow-sm"
+                    ? "bg-ink font-semibold text-ground"
                     : "text-mute hover:text-ink",
                 )}
               >
@@ -156,10 +153,10 @@ export function FeedRiverPanel() {
                   setView((current) => (current === "saved" ? "all" : "saved"))
                 }
                 className={cn(
-                  "cursor-pointer rounded-full px-3 py-1 text-[13px]",
+                  "cursor-pointer px-3 py-1 text-[13px]",
                   FOCUS_RING,
                   view === "saved"
-                    ? "bg-raise font-medium text-ink shadow-sm"
+                    ? "bg-ink font-semibold text-ground"
                     : "text-mute hover:text-ink",
                 )}
               >

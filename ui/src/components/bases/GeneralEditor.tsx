@@ -11,7 +11,7 @@ import type { BaseDraft } from "./definition-model";
 
 const LABEL = "text-[12.5px] text-mute";
 const FIELD = cn(
-  "mt-1.5 w-full rounded-[10px] bg-sink px-3 text-[14px] text-ink placeholder:text-mute aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-hot",
+  "mt-1.5 w-full bg-sink px-3 text-[14px] text-ink placeholder:text-mute aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-hot",
   FOCUS_RING_NATIVE,
 );
 
@@ -142,7 +142,7 @@ export function GeneralEditor({
           Hide properties on member pages
         </Checkbox>
 
-        <dl className="grid gap-4 rounded-[14px] bg-sink px-[18px] py-4 sm:grid-cols-2">
+        <dl className="grid gap-4 bg-sink px-[18px] py-4 sm:grid-cols-2">
           <div className="min-w-0">
             <dt className={LABEL}>Slug</dt>
             <dd className="mt-1.5 break-all text-[14px] text-ink">{slug}</dd>

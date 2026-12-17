@@ -179,6 +179,15 @@ for (const htmlPath of ["popup/popup.html", "options/options.html"]) {
 	}
 }
 
+// The font binaries are staged at build time, not stored in the checkout.
+// A missing face would silently fall back to the browser's default sans.
+for (const name of ["Satoshi-Variable.woff2", "Satoshi-VariableItalic.woff2"]) {
+	const font = await readFile(resolve(distDir, "fonts", name)).catch(() => null);
+	if (!font || font.toString("ascii", 0, 4) !== "wOF2") {
+		failures.push(`fonts/${name} is missing or not a WOFF2 font`);
+	}
+}
+
 // Task 11's frame responder. Its injection failure is swallowed on purpose — a
 // frame we may not script is not a reason to abandon the page — which means a
 // BUILD regression that drops this bundle would be completely invisible at

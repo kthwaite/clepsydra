@@ -45,17 +45,17 @@ export interface DictLinkProps {
 type PendingAction = { kind: "edit" } | { kind: "modal"; word: string } | null;
 
 const GHOST_ACTION = cn(
-  "inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-[12.5px] text-ink-2 transition-colors hover:bg-sink hover:text-ink",
+  "inline-flex h-7 cursor-pointer items-center gap-1 px-2 text-[12.5px] text-ink-2 transition-colors hover:bg-sink hover:text-ink",
   FOCUS_RING_NATIVE,
 );
 
 const PRIMARY_PEEK_ACTION = cn(
-  "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-accent px-3.5 text-[13px] font-medium text-raise transition-colors hover:bg-accent/90",
+  "inline-flex h-8 cursor-pointer items-center gap-1.5 bg-accent px-3.5 text-[13px] font-medium text-raise transition-colors hover:bg-accent/90",
   FOCUS_RING_NATIVE,
 );
 
 const QUIET_PEEK_ACTION = cn(
-  "inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-sink px-2.5 text-[12.5px] font-medium text-ink transition-colors hover:bg-accent-tint hover:text-accent",
+  "inline-flex h-7 cursor-pointer items-center gap-1 bg-sink px-2.5 text-[12.5px] font-medium text-ink transition-colors hover:bg-accent-tint hover:text-accent",
   FOCUS_RING_NATIVE,
 );
 
@@ -108,7 +108,9 @@ function DictLinkPeekCard({
   if (notInstalled) {
     return (
       <div>
-        <p className="font-serif text-[22px] leading-tight text-ink">{word}</p>
+        <p className="font-[800] tracking-[-0.025em] text-[22px] leading-tight text-ink">
+          {word}
+        </p>
         <p className="mt-1.5 text-[13.5px] leading-[1.55] text-ink-2">
           Webster&apos;s 1913 is not installed
         </p>
@@ -131,7 +133,9 @@ function DictLinkPeekCard({
   if (entryQuery.isPending) {
     body = (
       <div>
-        <p className="font-serif text-[22px] leading-tight text-ink">{word}</p>
+        <p className="font-[800] tracking-[-0.025em] text-[22px] leading-tight text-ink">
+          {word}
+        </p>
         <p role="status" className="mt-1.5 text-[13px] text-mute">
           Looking up…
         </p>
@@ -141,7 +145,9 @@ function DictLinkPeekCard({
     const suggestion = notFound.suggestions[0];
     body = (
       <div>
-        <p className="font-serif text-[22px] leading-tight text-ink">{word}</p>
+        <p className="font-[800] tracking-[-0.025em] text-[22px] leading-tight text-ink">
+          {word}
+        </p>
         <p className="mt-1.5 text-[13.5px] leading-[1.55] text-ink-2">
           No entry for “{word}”
         </p>
@@ -153,7 +159,7 @@ function DictLinkPeekCard({
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => onOpenWord(suggestion)}
               className={cn(
-                "cursor-pointer rounded text-accent underline decoration-1 underline-offset-2 hover:decoration-2",
+                "cursor-pointer text-accent underline decoration-1 underline-offset-2 hover:decoration-2",
                 FOCUS_RING_NATIVE,
               )}
             >
@@ -167,7 +173,9 @@ function DictLinkPeekCard({
   } else if (entryQuery.isError || !entryQuery.data) {
     body = (
       <div>
-        <p className="font-serif text-[22px] leading-tight text-ink">{word}</p>
+        <p className="font-[800] tracking-[-0.025em] text-[22px] leading-tight text-ink">
+          {word}
+        </p>
         <p role="status" className="mt-1.5 text-[13px] text-mute">
           Dictionary entry is unavailable right now.
         </p>
@@ -178,7 +186,7 @@ function DictLinkPeekCard({
     const summary = entry.lead_definition.trim() || entry.raw_text.trim();
     body = (
       <div>
-        <p className="font-serif text-[22px] leading-tight text-ink">
+        <p className="font-[800] tracking-[-0.025em] text-[22px] leading-tight text-ink">
           {entry.headword}
         </p>
         {entry.pronunciation || entry.part_of_speech ? (
@@ -463,7 +471,7 @@ export function DictLink({
               ref={refs.setFloating}
               style={floatingStyles}
               contentEditable={false}
-              className="z-50 w-[320px] max-w-[calc(100vw-24px)] rounded-xl bg-raise p-3.5 text-ink shadow-lg"
+              className="z-50 w-[320px] max-w-[calc(100vw-24px)] bg-raise p-3.5 text-ink border border-keyline"
               {...getFloatingProps({
                 "aria-label": `Dictionary entry for ${word}`,
                 onFocusCapture: handleFloatingFocusCapture,

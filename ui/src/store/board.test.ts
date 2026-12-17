@@ -8,6 +8,7 @@ beforeEach(() => {
     opFilter: "ALL",
     cycleSel: "",
     railOpen: true,
+    railWidth: null,
     showCompleted: false,
     editTaskId: null,
     taskModal: null,
@@ -129,6 +130,7 @@ describe("useBoardStore persist partialize", () => {
       opFilter: "OPS-1",
       cycleSel: "2026-Q2",
       railOpen: false,
+      railWidth: 232,
       columnWidths: { INTAKE: 300 },
       showCompleted: true,
       editTaskId: "task-123",
@@ -143,6 +145,7 @@ describe("useBoardStore persist partialize", () => {
       opFilter: "OPS-1",
       cycleSel: "2026-Q2",
       railOpen: false,
+      railWidth: 232,
       columnWidths: { INTAKE: 300 },
       showCompleted: true,
     });

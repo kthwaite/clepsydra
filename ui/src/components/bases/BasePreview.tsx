@@ -174,7 +174,7 @@ export function BasePreview({
         {errorMessages.length > 0 ? (
           <div
             role="alert"
-            className="mt-3 rounded-xl bg-sink px-4 py-3 text-[13.5px] text-hot"
+            className="mt-3 bg-sink px-4 py-3 text-[13.5px] text-hot"
           >
             <p className="font-medium">
               Preview could not be evaluated cleanly.

@@ -1,3 +1,4 @@
+import { ListPlus, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { type BoardTask, useBoard, useCreateTask } from "#/api/board";
@@ -14,78 +15,71 @@ import {
   fmtCycleWindow,
   isDone,
   isEpic,
-  priColor,
+  PriChip,
+  StatePip,
   taskStatusLabel,
 } from "#/components/tasking/board-constants";
-import { TypeChip } from "#/components/tasking/board-presentation";
+import {
+  BoardCalendar,
+  TaskDueDate,
+  TypeChip,
+} from "#/components/tasking/board-presentation";
 import { deriveProjectScopes } from "#/components/tasking/board-projects";
 import { NewTaskModal } from "#/components/tasking/NewTaskModal";
 import { TaskEditPanel } from "#/components/tasking/TaskEditPanel";
 import { filterTasks } from "#/components/tasking/TaskingScreen";
 import { Button } from "#/components/ui/button";
+import { IconButton } from "#/components/ui/icon-button";
 import { Select, SelectItem } from "#/components/ui/select";
 import { Tab, TabList, TabPanel, Tabs } from "#/components/ui/tabs";
 import { useResolveWikilinkTarget } from "#/editor/useResolveWikilinkTarget";
 import { useOpenTab } from "#/hooks/useOpenTab";
 import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
-import { localDateKey } from "#/lib/time";
 import { useBoardStore } from "#/store/board";
-
-const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-function dueLabel(due: string, today: string): string {
-  const [y, m, d] = due.split("-").map(Number);
-  const date = new Date(y, m - 1, d);
-  const days =
-    (date.getTime() - new Date(`${today}T00:00:00`).getTime()) / 864e5;
-  return days >= 0 && days < 7 ? WEEKDAY[date.getDay()] : `${d}.${m}`;
-}
 
 function firstStatus(groups: Record<BoardStatus, BoardTask[]>): BoardStatus {
   if (groups.TRIAGE.length > 0) return "TRIAGE";
   return COL_ORDER.find((s) => groups[s].length > 0) ?? DEFAULT_STATUS;
 }
 
-function TaskCard({ task, today }: { task: BoardTask; today: string }) {
+function TaskRow({ task }: { task: BoardTask }) {
   const openTab = useOpenTab();
-  const overdue = task.due ? task.due < today : false;
   return (
     <button
       type="button"
       onClick={() => openTab("page", task.path, task.title)}
       className={cn(
-        "flex flex-col gap-2.5 rounded-2xl bg-raise px-[18px] py-4 text-left",
+        "flex min-h-11 min-w-0 scroll-my-16 flex-col gap-1 border-b border-rule py-3 text-left wrap-anywhere hover:bg-hover active:bg-hover",
         FOCUS_RING_NATIVE,
       )}
     >
-      <span className="text-[15.5px] leading-[1.4] text-ink">{task.title}</span>
-      {isEpic(task.task_type) ? (
-        <span className="text-sm text-mute">
-          Epic · {task.child_progress[0]} of {task.child_progress[1]} tasks done
+      <span className="text-base font-bold leading-snug text-ink">
+        {task.title}
+      </span>
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-mute tabular-nums">
+        <PriChip pri={task.priority} />
+        <span>{task.project || "No project"}</span>
+        {task.blocked && <span className="font-bold text-ink">Blocked</span>}
+        <span className="ml-auto">
+          <TaskDueDate due={task.due} status={task.status} />
         </span>
-      ) : (
-        <TypeChip type={task.task_type} />
-      )}
-      <span className="flex items-center gap-2 text-[12.5px] text-mute">
-        <span
-          aria-hidden
-          className="h-1.5 w-1.5 rounded-full"
-          style={{ background: priColor(task.priority).bar }}
-        />
+      </span>
+      <span className="flex flex-wrap items-center gap-x-2 text-xs text-mute tabular-nums">
         {task.code}
-        <span className="flex-1" />
-        {task.due && (
-          <span className={overdue ? "text-hot" : undefined}>
-            {dueLabel(task.due, today)}
+        {isEpic(task.task_type) ? (
+          <span>
+            Epic · {task.child_progress[0]} of {task.child_progress[1]} tasks
+            done
           </span>
+        ) : (
+          <TypeChip type={task.task_type} />
         )}
       </span>
     </button>
   );
 }
 
-/** Mobile Tasks (spec §9 Q3; user ruling: built as mocked). */
 export function MobileTasking() {
   const { data, isLoading, isError } = useBoard();
   const opFilter = useBoardStore((s) => s.opFilter);
@@ -101,7 +95,6 @@ export function MobileTasking() {
   const openTab = useOpenTab();
   const { resolve } = useResolveWikilinkTarget();
   const create = useCreateTask();
-  const today = localDateKey(new Date());
   const [status, setStatus] = useState<BoardStatus | null>(null);
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
@@ -137,6 +130,11 @@ export function MobileTasking() {
     : [];
   const cycleDone = cycleTasks.filter((t) => isDone(t.status)).length;
 
+  const cancelDraft = () => {
+    setAdding(false);
+    setDraft("");
+  };
+
   const submit = () => {
     const title = draft.trim();
     if (!title || create.isPending) return;
@@ -147,47 +145,52 @@ export function MobileTasking() {
   };
 
   return (
-    <div className="flex flex-col pb-10">
-      <div className="flex flex-col gap-2.5 px-5 pt-1">
-        <Select
-          aria-label="Project"
-          selectedKey={opFilter}
-          onSelectionChange={(key) => {
-            if (key !== null) setOpFilter(String(key));
-            setStatus(null);
-          }}
-          className="w-auto max-w-[240px]"
-        >
-          <SelectItem id="ALL">All projects</SelectItem>
-          <SelectItem id="UNFILED">No project</SelectItem>
-          {scopes.map((p) => (
-            <SelectItem key={p.key} id={p.key}>
-              {p.name || p.code}
-            </SelectItem>
-          ))}
-        </Select>
-        <BoardProjects
-          onOpenPage={(path, label) => openTab("page", path, label)}
-        />
-        <h1 className="font-serif text-[44px] leading-none text-ink">
+    <div className="flex min-h-full min-w-0 flex-col pr-[max(16px,env(safe-area-inset-right))] pl-[max(16px,env(safe-area-inset-left))] text-ink">
+      <div className="flex min-w-0 flex-col gap-3 pt-5">
+        <h1 className="text-[34px] font-black leading-[1.1] tracking-[-0.04em] wrap-anywhere">
           {title}
         </h1>
+        <div className="flex flex-wrap items-center gap-2 [&_button]:min-h-11 [&_button]:px-2">
+          <Select
+            aria-label="Project"
+            selectedKey={opFilter}
+            onSelectionChange={(key) => {
+              if (key !== null) setOpFilter(String(key));
+              setStatus(null);
+            }}
+            className="min-w-32 flex-1"
+          >
+            <SelectItem id="ALL" className="min-h-11">
+              All projects
+            </SelectItem>
+            <SelectItem id="UNFILED" className="min-h-11">
+              No project
+            </SelectItem>
+            {scopes.map((p) => (
+              <SelectItem key={p.key} id={p.key} className="min-h-11">
+                {p.name || p.code}
+              </SelectItem>
+            ))}
+          </Select>
+          <BoardProjects
+            onOpenPage={(path, label) => openTab("page", path, label)}
+          />
+        </div>
         {cycle && cycleTasks.length > 0 && (
-          <div className="flex items-center gap-2.5 text-[13px] text-mute">
-            <span className="min-w-0 truncate">
+          <div className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-mute tabular-nums">
+            <span className="min-w-0 flex-auto wrap-anywhere">
               {`Cycle ${cycle.code} · ${fmtCycleWindow(cycle.start, cycle.end)}`}
             </span>
-            <span className="flex-1" />
             <span
               role="progressbar"
               aria-label="Cycle progress"
               aria-valuemin={0}
               aria-valuenow={cycleDone}
               aria-valuemax={cycleTasks.length}
-              className="block h-1 w-16 overflow-hidden rounded-full bg-rule"
+              className="block h-1 w-16 overflow-hidden bg-rule"
             >
               <span
-                className="block h-full bg-accent"
+                className="block h-full bg-ink"
                 style={{
                   width: `${Math.round((cycleDone / cycleTasks.length) * 100)}%`,
                 }}
@@ -198,9 +201,13 @@ export function MobileTasking() {
         )}
       </div>
 
-      {isLoading && <p className="px-5 pt-6 text-[15px] text-mute">Loading…</p>}
+      {isLoading && (
+        <p role="status" className="pt-4 text-base text-mute">
+          Loading…
+        </p>
+      )}
       {isError && (
-        <p role="alert" className="px-5 pt-6 text-[15px] text-hot">
+        <p role="alert" className="pt-4 text-base text-ink">
           Tasks failed to load.
         </p>
       )}
@@ -208,75 +215,96 @@ export function MobileTasking() {
       <Tabs
         selectedKey={selected}
         onSelectionChange={(key) => setStatus(key as BoardStatus)}
-        className="mt-[18px]"
+        className="mt-2 min-w-0 flex-auto"
       >
         <TabList
           aria-label="Status"
-          className="flex h-[46px] items-stretch gap-5 overflow-x-auto px-5 shadow-[inset_0_-1px_0_var(--rule)] [scrollbar-width:none]"
+          className="sticky top-0 z-10 flex min-h-[46px] items-stretch gap-4 overflow-x-auto border-b border-keyline bg-ground [scrollbar-width:none]"
         >
           {COL_ORDER.map((s) => (
             <Tab
               key={s}
               id={s}
-              className="flex shrink-0 items-center whitespace-nowrap px-0.5 pb-0 data-[selected]:no-underline data-[selected]:shadow-[inset_0_-2px_0_var(--accent)]"
+              className="flex min-h-11 shrink-0 items-center gap-1.5 border-b-[3px] border-transparent pt-[3px] pb-0 whitespace-nowrap tabular-nums data-[selected]:border-ink data-[selected]:font-bold data-[selected]:no-underline data-[focus-visible]:-outline-offset-2"
             >
+              <StatePip col={s} />
               {`${COL_LABEL[s]} ${groups[s].length}`}
             </Tab>
           ))}
         </TabList>
         {COL_ORDER.map((s) => (
-          <TabPanel
-            key={s}
-            id={s}
-            className="flex flex-col gap-2.5 px-4 pt-[18px]"
-          >
-            {groups[s].length === 0 ? (
-              <p className="px-1 text-[15px] text-mute">No tasks here.</p>
+          <TabPanel key={s} id={s} className="flex min-w-0 flex-col">
+            {data && groups[s].length === 0 ? (
+              <p className="py-4 text-base text-mute">No tasks here.</p>
             ) : (
-              groups[s].map((t) => (
-                <TaskCard key={t.id} task={t} today={today} />
-              ))
+              <BoardCalendar>
+                {groups[s].map((t) => (
+                  <TaskRow key={t.id} task={t} />
+                ))}
+              </BoardCalendar>
             )}
           </TabPanel>
         ))}
       </Tabs>
 
-      <div className="px-4 pt-3">
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-keyline bg-ground py-2">
         {adding ? (
-          <input
-            // biome-ignore lint/a11y/noAutofocus: revealed on demand by "+ New task"
-            autoFocus
-            aria-label="New task title"
-            placeholder="Task title"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                submit();
-              } else if (e.key === "Escape") {
-                setAdding(false);
-                setDraft("");
-              }
-            }}
-            className={cn(
-              "h-12 w-full rounded-full bg-sink px-5 text-[15px] text-ink placeholder:text-mute",
-              FOCUS_RING_NATIVE,
-            )}
-          />
+          <div className="flex min-w-0 flex-1 items-center gap-1">
+            <input
+              // biome-ignore lint/a11y/noAutofocus: revealed on demand by "+ New task"
+              autoFocus
+              aria-label="New task title"
+              enterKeyHint="done"
+              placeholder="Task title"
+              value={draft}
+              readOnly={create.isPending}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return;
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  submit();
+                } else if (e.key === "Escape") {
+                  cancelDraft();
+                }
+              }}
+              className={cn(
+                "h-11 min-w-0 flex-1 border border-keyline bg-ground px-2 text-base text-ink placeholder:text-mute",
+                FOCUS_RING_NATIVE,
+              )}
+            />
+            <Button
+              variant="primary"
+              className="min-h-11 min-w-11 px-3"
+              onPress={submit}
+              isDisabled={!draft.trim() || create.isPending}
+            >
+              {create.isPending ? "Adding…" : "Add"}
+            </Button>
+            <IconButton
+              aria-label="Cancel new task"
+              className="h-11 w-11"
+              onPress={cancelDraft}
+            >
+              <X />
+            </IconButton>
+          </div>
         ) : (
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className={cn(
-              "h-12 w-full rounded-full bg-sink text-[15px] text-ink",
-              FOCUS_RING_NATIVE,
-            )}
+          <Button
+            aria-label="+ New task"
+            variant="primary"
+            className="min-h-11 flex-auto px-3"
+            onPress={() => setAdding(true)}
           >
-            + New task
-          </button>
+            <Plus aria-hidden size={16} />
+            New task
+          </Button>
         )}
         <Button
+          aria-label="New task with details"
+          className={
+            adding ? "h-11 w-11 shrink-0 p-0" : "min-h-11 flex-auto px-2"
+          }
           onPress={() =>
             openTaskModal({
               project: scope?.slug ?? undefined,
@@ -284,7 +312,11 @@ export function MobileTasking() {
             })
           }
         >
-          New task with details
+          {adding ? (
+            <ListPlus aria-hidden size={18} />
+          ) : (
+            "New task with details"
+          )}
         </Button>
       </div>
       {editTaskId && !editTask && (
@@ -310,7 +342,7 @@ export function MobileTasking() {
         </div>
       )}
       {editTask && (
-        <div className="fixed inset-0 z-50 bg-ground">
+        <div className="fixed inset-0 z-50 bg-ground [&_[role=dialog]]:top-[env(safe-area-inset-top)] [&_[role=dialog]]:right-[env(safe-area-inset-right)] [&_[role=dialog]]:bottom-[env(safe-area-inset-bottom)] [&_[role=dialog]]:max-w-[calc(100%-env(safe-area-inset-left)-env(safe-area-inset-right))] [&_input]:text-base [&_textarea]:text-base">
           <TaskEditPanel
             key={editTask.id}
             task={editTask}

@@ -15,7 +15,7 @@ type TabPreviewCardProps = {
 
 /**
  * Passive (pointer-events: none) preview card for a Sheaf tab. Portaled to
- * <body> so it escapes the Sheaf's overflow-x-auto clip. Lazily fetches page +
+ * <body> so it escapes the rail's scroll clip. Lazily fetches page +
  * backlinks; renders chrome immediately and fills in as data lands.
  */
 export function TabPreviewCard({ path, rect }: TabPreviewCardProps) {
@@ -25,13 +25,22 @@ export function TabPreviewCard({ path, rect }: TabPreviewCardProps) {
 
   if (typeof document === "undefined") return null;
 
-  const left = clampPreviewLeft(rect.left, window.innerWidth, PREVIEW_WIDTH);
-  const top = rect.bottom + 6;
+  const left = clampPreviewLeft(
+    rect.right + 8,
+    window.innerWidth,
+    PREVIEW_WIDTH,
+  );
+  const maxHeight = Math.min(400, window.innerHeight - 16);
+  const top = Math.max(
+    8,
+    Math.min(rect.top, window.innerHeight - maxHeight - 8),
+  );
 
   return createPortal(
     <div
-      style={{ left, top, width: PREVIEW_WIDTH, zIndex: 900 }}
-      className="pointer-events-none fixed overflow-hidden rounded-xl bg-raise text-ink shadow-lg"
+      inert
+      style={{ left, top, width: PREVIEW_WIDTH, maxHeight, zIndex: 900 }}
+      className="pointer-events-none fixed max-w-[calc(100vw-16px)] overflow-hidden border border-keyline bg-raise text-ink [overflow-wrap:anywhere]"
     >
       <PreviewBody
         path={path}

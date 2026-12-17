@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { FolderCog } from "lucide-react";
 import { useMemo, useState } from "react";
 import { usePropertyCommit } from "#/api/bases";
 import { useBoard } from "#/api/board";
@@ -7,6 +8,7 @@ import { formatApiError } from "#/api/error";
 import { queryKeys } from "#/api/keys";
 import type { components } from "#/api/schema";
 import { Button } from "#/components/ui/button";
+import { TooltipIconButton } from "#/components/ui/icon-button";
 import { BOARD_MODAL_WIDTHS, BoardModalFrame } from "./BoardModalFrame";
 
 type ProjectPage = components["schemas"]["PageSummary"];
@@ -26,9 +28,12 @@ export function BoardProjects({ onOpenPage }: BoardProjectsProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="ghost" size="sm" onPress={() => setOpen(true)}>
-        Manage projects
-      </Button>
+      <TooltipIconButton
+        aria-label="Manage projects"
+        onPress={() => setOpen(true)}
+      >
+        <FolderCog aria-hidden size={16} strokeWidth={1.6} />
+      </TooltipIconButton>
       {open && (
         <ProjectManager
           onClose={() => setOpen(false)}
@@ -159,7 +164,9 @@ function ProjectManager({
       }}
     >
       <div className="flex items-center justify-between gap-3 px-5 pt-5">
-        <h2 className="font-serif text-[26px] text-ink">Board projects</h2>
+        <h2 className="text-[25px] font-[850] tracking-[-0.04em] text-ink">
+          Board projects
+        </h2>
         <Button variant="ghost" size="sm" isDisabled={busy} onPress={onClose}>
           Close
         </Button>
@@ -213,7 +220,7 @@ function ProjectManager({
             <section
               key={group.key}
               aria-label={group.label}
-              className="rounded-xl bg-sink p-3"
+              className="border-t border-rule pt-3"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">

@@ -196,7 +196,7 @@ export function ArchiveSnapshotRoute({ path }: { path: string }) {
             to="/pages/$"
             params={{ _splat: path }}
             className={cn(
-              "mt-4 inline-flex items-center gap-1.5 rounded-sm text-[13px] text-accent hover:underline hover:underline-offset-4",
+              "mt-4 inline-flex items-center gap-1.5 text-[13px] text-accent hover:underline hover:underline-offset-4",
               FOCUS_RING_NATIVE,
             )}
           >
@@ -236,7 +236,7 @@ export function ArchiveSnapshotRoute({ path }: { path: string }) {
             >
               <span
                 aria-hidden="true"
-                className="h-1.5 w-1.5 shrink-0 rounded-[1px] bg-hot"
+                className="h-1.5 w-1.5 shrink-0 bg-hot"
               />
               <p className="text-[13px] leading-snug text-hot">
                 Legacy or incomplete snapshot omitted{" "}

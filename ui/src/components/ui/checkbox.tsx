@@ -47,12 +47,12 @@ export function Checkbox({
         cn("group flex flex-col gap-1", className),
       )}
     >
-      <CheckboxButton className="group relative flex cursor-default items-start gap-2 text-[14px] text-ink outline-none transition-colors data-[disabled]:cursor-not-allowed data-[disabled]:text-mute">
+      <CheckboxButton className="group relative flex cursor-pointer items-start gap-2 text-[14px] text-ink outline-none data-[disabled]:cursor-not-allowed data-[disabled]:text-mute">
         {({ isSelected, isIndeterminate }) => (
           <>
             <span
               data-slot="checkbox-box"
-              className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[5px] bg-sink text-raise shadow-[inset_0_0_0_1.5px_var(--faint)] transition-colors group-data-[selected]:bg-accent group-data-[selected]:shadow-none group-data-[indeterminate]:bg-accent group-data-[indeterminate]:shadow-none group-data-[invalid]:shadow-[inset_0_0_0_1.5px_var(--hot)] group-data-[focus-visible]:ring-2 group-data-[focus-visible]:ring-accent group-data-[focus-visible]:ring-offset-2 group-data-[focus-visible]:ring-offset-ground group-data-[disabled]:opacity-45"
+              className="mt-0.5 flex size-4 shrink-0 items-center justify-center border border-keyline bg-ground text-ground group-data-[hovered]:border-ink group-data-[selected]:border-ink group-data-[selected]:bg-ink group-data-[indeterminate]:border-ink group-data-[indeterminate]:bg-ink group-data-[invalid]:border-2 group-data-[invalid]:border-dashed group-data-[focus-visible]:outline-2 group-data-[focus-visible]:outline-ink group-data-[focus-visible]:outline-offset-2 group-data-[disabled]:opacity-45 forced-colors:border-[ButtonText] forced-colors:bg-[Canvas] forced-colors:text-[HighlightText] forced-colors:group-data-[selected]:bg-[Highlight] forced-colors:group-data-[indeterminate]:bg-[Highlight] forced-colors:forced-color-adjust-none"
             >
               {isIndeterminate ? (
                 <Minus aria-hidden className="size-3" />
@@ -69,7 +69,7 @@ export function Checkbox({
           {description}
         </Description>
       ) : null}
-      <FieldError className="ml-6 text-[12.5px] text-hot">
+      <FieldError className="ml-6 text-[13px] font-bold text-ink">
         {errorMessage}
       </FieldError>
     </CheckboxField>

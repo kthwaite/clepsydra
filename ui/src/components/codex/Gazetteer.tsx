@@ -10,7 +10,6 @@ import { MobileGazetteer } from "#/components/codex/MobileGazetteer";
 import { ProjectCombo } from "#/components/codex/ProjectCombo";
 import { ProjectOverviewLink } from "#/components/codex/ProjectOverviewLink";
 import { TagManagementButton } from "#/components/codex/TagManagement";
-import { Tick } from "#/components/codex/Tick";
 import { FilterBar } from "#/components/filters/FilterBar";
 import { KindIcon } from "#/components/KindIcon";
 import { Button } from "#/components/ui/button";
@@ -421,7 +420,7 @@ export function Gazetteer({ filters }: Props) {
                     applyResultTag(tag);
                   }}
                   className={cn(
-                    "shrink-0 rounded-sm",
+                    "shrink-0",
                     FOCUS_RING_NATIVE,
                     tagSelected
                       ? "cursor-default text-mute"
@@ -493,27 +492,14 @@ export function Gazetteer({ filters }: Props) {
     <div className="flex h-full flex-col">
       <div
         className={cn(
-          "flex flex-shrink-0 flex-wrap items-end gap-x-7 gap-y-4 px-10",
-          compact ? "pt-7" : "pt-10",
+          "flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3 border-b border-rule px-5",
+          compact ? "py-3" : "py-4",
         )}
       >
-        <div className="flex flex-col gap-2">
-          <span className="flex items-center gap-2.5">
-            <Tick />
-            <span className="font-serif text-[19px] italic text-mute">
-              Index
-            </span>
-          </span>
-          <h1
-            className={cn(
-              "font-serif leading-none tracking-[-0.015em] text-ink",
-              compact ? "text-[44px]" : "text-[52px]",
-            )}
-          >
-            Gazetteer
-          </h1>
-        </div>
-        <span className="pb-1.5 text-[14px] text-mute">
+        <h1 className="text-[38px] font-black leading-[1.08] tracking-[-0.04em] xl:text-[46px]">
+          Gazetteer
+        </h1>
+        <span className="text-[14px] text-mute tabular-nums">
           {filteredCount === totalCount
             ? `${fmt(totalCount)} ${totalCount === 1 ? "page" : "pages"}`
             : `${fmt(filteredCount)} of ${fmt(totalCount)} pages`}
@@ -590,7 +576,7 @@ export function Gazetteer({ filters }: Props) {
               aria-label="Clear selection"
               onClick={clearSelection}
               className={cn(
-                "h-8 cursor-pointer rounded-full px-2 text-mute hover:text-ink",
+                "h-8 cursor-pointer px-2 text-mute hover:text-ink",
                 FOCUS_RING_NATIVE,
               )}
             >
@@ -647,7 +633,7 @@ export function Gazetteer({ filters }: Props) {
             rowClassName={(_, { selected: isSelected }) =>
               cn(
                 compact ? "h-8" : "h-[42px]",
-                "[&>td:first-child]:rounded-l-[10px] [&>td:last-child]:rounded-r-[10px]",
+                "[&>td:first-child]: [&>td:last-child]:",
                 isSelected ? "[&>td]:bg-accent-tint" : "hover:[&>td]:bg-sink",
               )
             }
@@ -680,7 +666,7 @@ export function Gazetteer({ filters }: Props) {
             disabled={currentPage <= 1}
             onClick={() => setPage(currentPage - 1)}
             className={cn(
-              "cursor-pointer rounded-sm disabled:cursor-default disabled:text-faint",
+              "cursor-pointer disabled:cursor-default disabled:text-faint",
               FOCUS_RING_NATIVE,
             )}
           >
@@ -699,7 +685,7 @@ export function Gazetteer({ filters }: Props) {
                 aria-current={item === currentPage ? "page" : undefined}
                 onClick={() => setPage(item)}
                 className={cn(
-                  "cursor-pointer rounded-sm tabular-nums",
+                  "cursor-pointer tabular-nums",
                   FOCUS_RING_NATIVE,
                   item === currentPage
                     ? "font-medium text-accent"
@@ -716,7 +702,7 @@ export function Gazetteer({ filters }: Props) {
             disabled={currentPage >= pageCount}
             onClick={() => setPage(currentPage + 1)}
             className={cn(
-              "cursor-pointer rounded-sm disabled:cursor-default disabled:text-faint",
+              "cursor-pointer disabled:cursor-default disabled:text-faint",
               FOCUS_RING_NATIVE,
             )}
           >

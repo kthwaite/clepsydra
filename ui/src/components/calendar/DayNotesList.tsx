@@ -37,7 +37,7 @@ const NO_BIRTHDAYS: readonly BirthdayOccurrence[] = [];
 const NO_TODOS: readonly CalendarTodoItem[] = [];
 
 const ROW_LINK = cn(
-  "cl-link-plain flex min-w-0 items-center gap-2 rounded text-[14px] text-ink-2 hover:text-ink",
+  "cl-link-plain flex min-w-0 items-center gap-2 text-[14px] text-ink-2 hover:text-ink",
   FOCUS_RING_NATIVE,
 );
 
@@ -159,7 +159,7 @@ export function DayNotesList({
     journalPath || isToday ? "Open journal" : "Create journal";
   return (
     <div className={cn("flex min-w-0 flex-col gap-4", className)}>
-      <Heading className="m-0 font-serif text-[20px] italic leading-tight text-ink">
+      <Heading className="m-0 font-[800] tracking-[-0.025em] text-[20px] leading-tight text-ink">
         {longDate(dateKey)}
       </Heading>
       {loading ? (

@@ -163,7 +163,7 @@ export function TemplateSourceEditor({
             onChange={(event) => setName(event.target.value)}
             disabled={!!document || !!slug || saving || readonly}
             className={cn(
-              "h-10 w-full rounded-full bg-sink px-4 text-[14px] text-ink disabled:cursor-not-allowed disabled:opacity-45",
+              "h-10 w-full bg-sink px-4 text-[14px] text-ink disabled:cursor-not-allowed disabled:opacity-45",
               FOCUS_RING_NATIVE,
             )}
           />
@@ -185,10 +185,9 @@ export function TemplateSourceEditor({
               setPreview(null);
               setPreviewPending(false);
             }}
-            // The source is code: data-code-editor keeps it monospace.
             data-code-editor=""
             className={cn(
-              "block w-full resize-y rounded-xl bg-sink p-4 text-[13.5px] leading-6 text-ink disabled:cursor-not-allowed disabled:opacity-45",
+              "block w-full resize-y bg-sink p-4 text-[13.5px] leading-6 text-ink disabled:cursor-not-allowed disabled:opacity-45",
               FOCUS_RING_NATIVE,
             )}
           />
@@ -238,7 +237,7 @@ export function TemplateSourceEditor({
         {preview !== null ? (
           <section
             aria-label="Draft render preview"
-            className="codex-prose rounded-xl bg-ground p-4"
+            className="codex-prose bg-ground p-4"
           >
             <BaseRenderedMarkdown content={preview} pagePath={pagePath} />
           </section>

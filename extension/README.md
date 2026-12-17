@@ -21,6 +21,10 @@ The extension expects these endpoints to be available:
 
 ## Build
 
+The first build downloads Satoshi from Fontshare for local use. For offline
+builds, run `bun run fonts` once while connected. See the [font licensing
+notes](../README.md#development) before distributing an extension bundle.
+
 From `extension/`:
 
 ```bash

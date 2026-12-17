@@ -100,10 +100,12 @@ export function TaskMeta({
   return (
     <section
       aria-label="Task details"
-      className="my-5 flex min-w-0 flex-col gap-4 rounded-xl bg-raise p-4"
+      className="my-5 flex min-w-0 flex-col gap-4 bg-raise p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="m-0 font-serif text-xl text-ink">Task details</h2>
+        <h2 className="m-0 font-[800] tracking-[-0.025em] text-xl text-ink">
+          Task details
+        </h2>
         {task && (
           <Button
             size="sm"

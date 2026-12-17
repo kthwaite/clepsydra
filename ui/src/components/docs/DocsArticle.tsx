@@ -7,7 +7,7 @@ import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 
 const NEIGHBOUR_CLASSES = cn(
-  "group rounded-xl bg-sink px-4 py-3 transition-colors hover:bg-accent-tint",
+  "group bg-sink px-4 py-3 transition-colors hover:bg-accent-tint",
   FOCUS_RING_NATIVE,
 );
 
@@ -30,7 +30,7 @@ export function DocsArticle({ page }: { page: DocPage }) {
             <li>{groupLabel}</li>
           </ol>
         </nav>
-        <h1 className="mt-3.5 font-serif text-[40px] font-normal leading-none tracking-[-0.015em] text-ink sm:text-[56px]">
+        <h1 className="mt-3.5 font-black tracking-[-0.04em] text-[40px] leading-none text-ink sm:text-[46px]">
           {page.title}
         </h1>
         <p className="mt-[18px] max-w-2xl text-[17px] leading-[1.55] text-ink-2 sm:text-[19px]">

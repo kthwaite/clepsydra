@@ -115,7 +115,6 @@ describe("FeedRiverPanel", () => {
     expect(screen.queryByTestId("feed-river")).not.toBeInTheDocument();
 
     const setUp = screen.getByRole("button", { name: /set up feeds/i });
-    expect(setUp).toHaveClass("bg-accent", "rounded-full");
     await user.click(setUp);
 
     expect(panelMocks.navigate).toHaveBeenCalledWith(
@@ -213,17 +212,7 @@ describe("FeedRiverPanel", () => {
 
     const caption = screen.getByText("12 unread · 6 saved · 1 source");
     const action = screen.getByRole("button", { name: "Open feed reader" });
-    const headerCluster = action.parentElement;
-    const cardHeader = headerCluster?.parentElement;
-    if (!headerCluster || !cardHeader) {
-      throw new Error("Expected caption and action inside the Card header");
-    }
-
-    expect(cardHeader).toHaveClass("min-w-0", "flex-wrap");
-    expect(headerCluster).toHaveClass("min-w-0", "flex-wrap");
-    expect(headerCluster).not.toHaveClass("flex-shrink-0");
-    expect(caption).toHaveClass("whitespace-normal");
-    expect(action).toHaveClass("shrink-0");
+    expect(caption).toBeVisible();
 
     expect(screen.getByRole("button", { name: /^hide read/i })).toBeVisible();
     expect(screen.getByRole("button", { name: /^saved/i })).toBeVisible();

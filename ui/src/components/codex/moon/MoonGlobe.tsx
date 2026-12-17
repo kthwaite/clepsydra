@@ -148,7 +148,24 @@ interface Stage {
   dispose: () => void;
 }
 
-function createStage(canvas: HTMLCanvasElement, onReady: () => void): Stage {
+// Keep the two decoded images between inspections, not a WebGL context.
+// Each stage owns a clone so disposing its GPU textures leaves the next intact.
+const decoded = new Map<string, Promise<Texture>>();
+
+function loadMap(url: string): Promise<Texture> {
+  const cached = decoded.get(url);
+  if (cached) return cached;
+  const pending = new TextureLoader().loadAsync(url);
+  decoded.set(url, pending);
+  pending.catch(() => decoded.delete(url));
+  return pending;
+}
+
+function createStage(
+  canvas: HTMLCanvasElement,
+  onReady: () => void,
+  onFailure: () => void,
+): Stage {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);
@@ -234,26 +251,28 @@ function createStage(canvas: HTMLCanvasElement, onReady: () => void): Stage {
     if (!disposed && !frame) frame = requestAnimationFrame(tick);
   };
 
-  const loader = new TextureLoader();
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   const load = (url: string, uniform: "map" | "relief", srgb: boolean) => {
-    loader.load(url, (tex) => {
-      if (disposed) {
-        tex.dispose();
-        return;
-      }
-      tex.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
-      tex.wrapS = RepeatWrapping;
-      tex.anisotropy = maxAniso;
-      tex.needsUpdate = true;
-      textures.push(tex);
-      material.uniforms[uniform].value = tex;
-      loaded += 1;
-      if (loaded === 2) {
-        invalidate();
-        onReady();
-      }
-    });
+    loadMap(url).then(
+      (source) => {
+        if (disposed) return;
+        const tex = source.clone();
+        tex.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
+        tex.wrapS = RepeatWrapping;
+        tex.anisotropy = maxAniso;
+        tex.needsUpdate = true;
+        textures.push(tex);
+        material.uniforms[uniform].value = tex;
+        loaded += 1;
+        if (loaded === 2) {
+          invalidate();
+          onReady();
+        }
+      },
+      () => {
+        if (!disposed) onFailure();
+      },
+    );
   };
   load(COLOR_URL, "map", true);
   load(RELIEF_URL, "relief", false);
@@ -319,7 +338,11 @@ export default function MoonGlobe({
     host.append(canvas);
     let stage: Stage;
     try {
-      stage = createStage(canvas, () => setReady(true));
+      stage = createStage(
+        canvas,
+        () => setReady(true),
+        () => setSupported(false),
+      );
     } catch {
       canvas.remove();
       setSupported(false);
@@ -400,7 +423,7 @@ export default function MoonGlobe({
       <div
         ref={hostRef}
         className={clsx(
-          "absolute inset-0 transition-opacity duration-500",
+          "absolute inset-0 motion-safe:transition-opacity motion-safe:duration-150",
           ready ? "opacity-100" : "opacity-0",
         )}
       />

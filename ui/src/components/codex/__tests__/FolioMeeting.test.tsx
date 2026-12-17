@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "./FolioProperties.mock";
@@ -67,7 +67,9 @@ vi.mock("#/api/index", () => ({
   useOutlinks: () => ({ data: [] }),
   useSimilar: () => ({
     data: {
-      items: [{ path: "meetings/similar.md", title: "Similar meeting", score: 1 }],
+      items: [
+        { path: "meetings/similar.md", title: "Similar meeting", score: 1 },
+      ],
     },
   }),
   useTags: () => ({ data: [] }),
@@ -223,7 +225,7 @@ describe("Folio meeting header band", () => {
       error: null,
     });
     render(<Folio tabId="t1" path={PATH} />);
-    const rail = screen.getByRole("complementary", { name: "Page links" });
+    const rail = screen.getByRole("tabpanel", { name: "Links" });
     const headings = within(rail)
       .getAllByRole("heading")
       .map((heading) => heading.textContent);
@@ -238,7 +240,9 @@ describe("Folio meeting header band", () => {
         .getAllByRole("link")
         .map((link) => link.firstElementChild?.textContent),
     ).toEqual(["Later meeting", "Earlier meeting"]);
-    const date = within(section).getByText(/12.*November.*2026|November.*12.*2026/);
+    const date = within(section).getByText(
+      /12.*November.*2026|November.*12.*2026/,
+    );
     expect(date).toHaveAttribute("datetime", "2026-11-12T12:00:00Z");
     expect(
       within(section).getByRole("link", { name: /Later meeting/ }),
@@ -273,7 +277,9 @@ describe("Folio meeting header band", () => {
       usePageEditorMock.mockReturnValue({ ...meetingEditor(), tags: ["1:1"] });
       usePageMock.mockReturnValue({ data: { meta: { attendees } } });
       render(<Folio tabId="t1" path={PATH} />);
-      expect(screen.queryByRole("heading", { name: "1:1 meetings" })).toBeNull();
+      expect(
+        screen.queryByRole("heading", { name: "1:1 meetings" }),
+      ).toBeNull();
       expect(historyMock).toHaveBeenCalledWith(PATH, null);
     },
   );
@@ -292,7 +298,9 @@ describe("Folio meeting header band", () => {
     expect(historyMock).toHaveBeenLastCalledWith(PATH, null);
     expect(screen.getByText("Loading 1:1 meetings…")).toBeVisible();
     outlinksMock.mockReturnValue({
-      data: [{ source_field: "attendees", target_id: "ada-id", target_raw: "Ada" }],
+      data: [
+        { source_field: "attendees", target_id: "ada-id", target_raw: "Ada" },
+      ],
       isSuccess: true,
       error: null,
     });
@@ -315,17 +323,16 @@ describe("Folio meeting header band", () => {
     expect(screen.getByRole("heading", { name: "Similar" })).toBeVisible();
   });
 
-  it("keeps meeting facts in the document alongside the accessible page-details rail", () => {
+  it("keeps meeting facts in the Page inspector", () => {
     render(<Folio tabId="t1" path={PATH} />);
 
+    fireEvent.click(screen.getByRole("tab", { name: "Page" }));
     const band = screen.getByRole("region", { name: "Meeting details" });
     expect(within(band).getByText("Ada")).toBeInTheDocument();
     expect(
       within(band).getByRole("combobox", { name: "add attendee" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("complementary", { name: "Page details" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("tabpanel", { name: "Page" })).toBeInTheDocument();
   });
 
   it("keeps the band on the mobile layout", () => {
@@ -347,6 +354,7 @@ describe("Folio meeting header band", () => {
     usePageEditorMock.mockReturnValue({ ...meetingEditor(), ...state });
     render(<Folio tabId="t1" path={PATH} />);
 
+    fireEvent.click(screen.getByRole("tab", { name: "Page" }));
     const details = screen.getByRole("region", { name: "Meeting details" });
     expect(
       within(details).getByRole("list", { name: "Attendees:" }),

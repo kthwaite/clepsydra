@@ -65,13 +65,12 @@ describe("Checkbox", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("fills the box with sink when unchecked and cobalt when checked", () => {
-    const { rerender, container } = render(<Checkbox>Remember</Checkbox>);
-    const box = () =>
-      container.querySelector("[data-slot=checkbox-box]") as HTMLElement;
-    expect(box()).toHaveClass("bg-sink");
-    expect(box()).toHaveClass("group-data-[selected]:bg-accent");
+  it("returns to a checked state without the mixed announcement", () => {
+    const { rerender } = render(<Checkbox isIndeterminate>Remember</Checkbox>);
+    const checkbox = screen.getByRole("checkbox", { name: "Remember" });
+    expect(checkbox).toBePartiallyChecked();
     rerender(<Checkbox isSelected>Remember</Checkbox>);
-    expect(box().className).not.toMatch(/border-input/);
+    expect(checkbox).toBeChecked();
+    expect(checkbox).not.toBePartiallyChecked();
   });
 });

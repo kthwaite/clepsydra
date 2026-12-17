@@ -137,7 +137,6 @@ function BasesLike() {
               : "ascending",
         }))
       }
-      rowClassName={() => "h-8 hover:[&>td]:bg-sink"}
       {...useColumnState(["title", "author", "status"])}
     />
   );
@@ -199,11 +198,6 @@ function GazetteerLike() {
           rowLabel: (work) => `Select ${work.title}`,
         }}
         onRowActivate={(work) => setOpened(work.title)}
-        rowClassName={(_work, { selected: isSelected }) =>
-          isSelected
-            ? "h-[42px] [&>td]:bg-accent-tint"
-            : "h-[42px] hover:[&>td]:bg-sink"
-        }
         stickyHeader
         {...useColumnState(["no", "title", "words", "created"])}
       />
@@ -241,7 +235,6 @@ function VirtualisedLike() {
       getRowId={(work) => work.id}
       density="comfortable"
       virtualize={{ rowHeight: 40, maxHeight: 440 }}
-      rowClassName={() => "hover:[&>td]:bg-sink"}
       {...useColumnState(["title", "author", "status"])}
     />
   );

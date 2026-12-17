@@ -29,11 +29,11 @@ export type RecipeFolioBodyProps = {
 
 /** Section eyebrow (spec §5.4): italic serif, muted, after a tick. */
 const EYEBROW =
-  "m-0 font-serif text-[22px] leading-none font-normal text-mute italic";
+  "m-0 font-[800] tracking-[-0.025em] text-[22px] leading-none text-mute";
 
 /** A component group's name ("For the sauce"). */
 const GROUP_HEADING =
-  "m-0 mt-3.5 mb-2 font-serif text-[18px] font-normal text-ink-2 italic";
+  "m-0 mt-3.5 mb-2 font-[800] tracking-[-0.025em] text-[18px] text-ink-2";
 
 function Eyebrow({
   id,
@@ -263,7 +263,7 @@ function RecipeReadView({
                           >
                             <span
                               aria-hidden
-                              className="font-serif text-[24px] leading-none text-accent"
+                              className="font-[800] tracking-[-0.025em] text-[24px] leading-none text-accent"
                             >
                               {start + itemIndex}
                             </span>
@@ -368,7 +368,7 @@ function RecipeGroupsEditor({
         return (
           <div
             key={`${singular}-group-${index}`}
-            className="grid gap-2 rounded-2xl bg-sink p-3"
+            className="grid gap-2 bg-sink p-3"
           >
             <div className="flex items-end justify-between gap-2">
               <AriaTextField
@@ -382,7 +382,7 @@ function RecipeGroupsEditor({
                 <Input
                   placeholder="For the sauce"
                   className={cn(
-                    "mt-1.5 h-10 w-full rounded-full bg-raise px-4 font-serif text-[18px] text-ink italic placeholder:text-mute",
+                    "mt-1.5 h-10 w-full bg-raise px-4 font-[800] tracking-[-0.025em] text-[18px] text-ink placeholder:text-mute",
                     FOCUS_RING,
                   )}
                 />
@@ -494,7 +494,7 @@ function RecipeTextArea({
         rows={rows}
         placeholder={placeholder}
         className={cn(
-          "mt-3 w-full shrink-0 resize-y rounded-xl px-4 py-3 text-[15px] leading-relaxed text-ink placeholder:text-mute",
+          "mt-3 w-full shrink-0 resize-y px-4 py-3 text-[15px] leading-relaxed text-ink placeholder:text-mute",
           inset ? "bg-raise" : "bg-sink",
           FOCUS_RING,
         )}

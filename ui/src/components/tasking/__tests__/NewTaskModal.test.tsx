@@ -187,15 +187,6 @@ describe("NewTaskModal — render", () => {
       name: "In Progress",
     });
     expect(fieldRadio).toBeChecked();
-    const fieldLabel = fieldRadio.closest("label");
-    // Selected option is raised on the sink segmented track
-    expect(fieldLabel).toHaveAttribute("data-selected", "true");
-    expect(fieldLabel).toHaveClass(
-      "data-[selected]:bg-raise",
-      "data-[selected]:text-ink",
-    );
-    expect(fieldLabel?.parentElement).toHaveClass("bg-sink");
-    expect(fieldLabel?.className).not.toContain("bg-[var(--ink)]");
   });
 
   it("defaults Status to Inbox when no status preset", () => {
@@ -230,16 +221,6 @@ describe("NewTaskModal — render", () => {
     const priority = screen.getByRole("radiogroup", { name: "Priority" });
     const p2 = within(priority).getByRole("radio", { name: "P2 Medium" });
     expect(p2).toBeChecked();
-    const p2Label = p2.closest("label");
-    // Selected state: raised on the track; the priority tone is a dot, not a fill
-    expect(p2Label).toHaveAttribute("data-selected", "true");
-    expect(p2Label).toHaveClass("data-[selected]:bg-raise");
-    expect(p2Label).not.toHaveStyle({ background: "var(--mute)" });
-    expect(screen.getByTestId("new-task-priority-dot-P2")).toHaveStyle({
-      background: "var(--mute)",
-    });
-    // Visible copy is the plain word; the id stays in the accessible name
-    expect(p2Label).toHaveTextContent("P2 Medium");
 
     const user = userEvent.setup();
     p2.focus();

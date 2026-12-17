@@ -1,41 +1,26 @@
-/**
- * TimelineView — gantt for the Tasking board (Stone & Lamp).
- *
- * Design source: Stone & Lamp phase 5 mockup `TaskingTimeline.dc.html`.
- *
- * Behaviour notes:
- *   - windowOf is derived from cycle dates (decision 14), not hardcoded.
- *   - UNFILED grouping: tasks with a null project are collected into a
- *     synthetic "No project" group at the end. A slug with no PROJECT page is
- *     a synthesized ProjectScope, so its tasks group under their own header.
- *   - Empty state: when no dated cycles exist or no task has a due date, a
- *     centred "No scheduled tasks" notice is shown instead of a broken axis.
- *   - projects prop: ALL → all project scopes, single scope (opFilter set) →
- *     that scope only (threaded from TaskingScreen).
- *   - parseDay ISO-only (see timeline-math.ts for deviation docs).
- *   - Colours come from theme tokens only (CSS vars / token utilities), so
- *     the charcoal night theme restyles every fill.
- *   - A today marker (accent) is drawn when today falls inside the window.
- *   - Bars shorter than five days carry their status label outside the bar.
- */
-
-import { useMemo } from "react";
+import { type CSSProperties, useContext, useMemo } from "react";
 import type { BoardCycle, BoardTask } from "#/api/board";
 import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
-import { formatDayMonth } from "#/lib/time";
+import { formatDayMonth, localDateKey, parseLocalDate } from "#/lib/time";
 import { useBoardStore } from "#/store/board";
-import { Tick } from "../codex/Tick";
 import {
   type ColLabelFn,
   cycleStateLabel,
   HealthDot,
-  priColor,
+  isDone,
+  isInProgress,
+  PriChip,
 } from "./board-constants";
+import { BoardDay } from "./board-presentation";
 import { type ProjectScope, scopeLabel } from "./board-projects";
-import { parseDay, pct, taskRange, windowOf } from "./timeline-math";
-
-// ── types ─────────────────────────────────────────────────────────────────────
+import {
+  parseDay,
+  pct,
+  taskRange,
+  type TLWindow,
+  windowOf,
+} from "./timeline-math";
 
 interface ScheduledTask {
   task: BoardTask;
@@ -44,81 +29,169 @@ interface ScheduledTask {
 }
 
 interface TLGroup {
-  scope: ProjectScope | null; // null = UNFILED pseudo-group
+  scope: ProjectScope | null;
   items: ScheduledTask[];
 }
 
 const DAY_MS = 864e5;
+const ROW_GRID = "grid grid-cols-[var(--names)_minmax(0,1fr)]";
+const monthYear = new Intl.DateTimeFormat("en-GB", {
+  month: "long",
+  year: "numeric",
+});
+const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short" });
+const month = new Intl.DateTimeFormat("en-GB", { month: "short" });
 
-/** Bars spanning fewer days than this carry their label outside the bar. */
-const INSIDE_LABEL_MIN_DAYS = 5;
-
-/** Label column width shared by the axis and every row. */
-const ROW_GRID = "grid grid-cols-[320px_minmax(0,1fr)]";
-
-// ── bar look per status (token fills only) ───────────────────────────────────
-
-const TL_BAR_BASE =
-  "absolute top-2.5 flex h-[26px] cursor-pointer items-center gap-[7px] overflow-hidden whitespace-nowrap rounded-full px-2.5 text-[12.5px] transition-colors hover:z-[3]";
-
-function tlBarLook(status: string, hold: boolean): string {
-  if (hold)
-    return "bg-[color-mix(in_oklab,var(--hot)_10%,transparent)] text-hot";
-  if (status === "SEALED")
-    return "bg-transparent text-mute shadow-[inset_0_0_0_1px_var(--rule)]";
-  if (status === "FIELD")
-    return "bg-[color-mix(in_oklab,var(--accent)_12%,transparent)] text-accent";
-  if (status === "REVIEW")
-    return "bg-raise text-ink shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--accent)_45%,transparent)]";
-  return "bg-sink text-ink-2"; // INTAKE, TRIAGE and any other status
+function groupTasks(tasks: BoardTask[], projects: ProjectScope[]) {
+  // Seed in rail order. A slugless Project is not the No project group.
+  const byProject = new Map<string | null, TLGroup>();
+  for (const scope of projects) {
+    if (scope.slug) byProject.set(scope.slug, { scope, items: [] });
+  }
+  byProject.set(null, { scope: null, items: [] });
+  let unscheduled = 0;
+  let scheduled = 0;
+  for (const task of tasks) {
+    const group = byProject.get(task.project || null);
+    if (!group) continue;
+    const range = taskRange(task);
+    if (!range) {
+      unscheduled++;
+      continue;
+    }
+    group.items.push({ task, s: range.s, e: range.e });
+    scheduled++;
+  }
+  const groups: TLGroup[] = [];
+  for (const group of byProject.values()) {
+    if (!group.items.length) continue;
+    group.items.sort((a, b) => a.s - b.s);
+    groups.push(group);
+  }
+  return { groups, scheduled, unscheduled };
 }
 
-/** Label colour for a bar whose label sits outside it. */
-function tlOutsideLabelColor(status: string, hold: boolean): string {
-  if (hold) return "text-hot";
-  if (status === "SEALED") return "text-mute";
-  if (status === "FIELD") return "text-accent";
-  if (status === "REVIEW") return "text-ink";
-  return "text-ink-2";
+/** Calendar ticks share the task window, including both end dates. Sample
+ * longer ranges instead of creating a DOM node for every day in the vault. */
+function timelineAxis(win: TLWindow, cycles: BoardCycle[], today: number) {
+  const days = Math.max(1, Math.round((win.end - win.start) / DAY_MS));
+  const step = Math.ceil(days / 24);
+  const interval = (100 * step) / days;
+  const now = today >= win.start && today <= win.end ? pct(today, win) : null;
+  const ticks = [];
+  // The fixed-duration window padding can land at 23:00 or 01:00
+  // across DST. Anchor near noon before stepping by calendar day.
+  const start = new Date(win.start + DAY_MS / 2);
+  for (let offset = 0; offset <= days; offset += step) {
+    const left = (offset * 100) / days;
+    // A sampled tick must not collide with the independently positioned today.
+    if (now !== null && Math.abs(now - left) < interval * 0.94) continue;
+    const date = new Date(start);
+    date.setDate(start.getDate() + offset);
+    ticks.push({ date, left });
+  }
+  if (now !== null) ticks.push({ date: new Date(today), left: now });
+  ticks.sort((a, b) => a.left - b.left);
+
+  const bands = [];
+  for (const cycle of cycles) {
+    const s = parseDay(cycle.start);
+    const e = parseDay(cycle.end);
+    if (s === null && e === null) continue;
+    const left = s === null ? 0 : pct(s, win);
+    // A cycle's end is inclusive. Consecutive cycles meet at midnight.
+    const end = e === null ? null : new Date(e);
+    if (end) end.setDate(end.getDate() + 1);
+    const right = end ? pct(end.getTime(), win) : 100 + interval;
+    const when = cycle.start
+      ? formatDayMonth(cycle.start)
+      : `to ${formatDayMonth(cycle.end ?? "")}`;
+    bands.push({ cycle, left, width: Math.max(0, right - left), when });
+  }
+  return { ticks, bands, interval, step, now };
 }
 
-// ── cycle band fill (axis) ───────────────────────────────────────────────────
-
-function tlBandFill(state: string): string {
-  if (state === "ACTIVE") return "bg-accent-tint";
-  if (state === "CLOSED") return "bg-sink";
-  return "bg-raise"; // PLANNED (and any other state)
+function barStyle(status: string, blocked: boolean) {
+  if (blocked) return "border-dashed bg-ground text-ink font-black";
+  if (isDone(status)) return "border-keyline bg-ground text-mute";
+  if (isInProgress(status)) return "border-ink bg-ink text-ground";
+  if (status === "REVIEW") return "border-b-[3px] bg-ground pt-0.5 text-ink";
+  return "bg-ground text-ink";
 }
 
-function bandWhen(c: BoardCycle): string {
-  if (c.start) return formatDayMonth(c.start);
-  if (c.end) return `to ${formatDayMonth(c.end)}`;
-  return "";
+function TaskBar({
+  item: { task, s, e },
+  win,
+  colLabel,
+  onEdit,
+}: {
+  item: ScheduledTask;
+  win: TLWindow;
+  colLabel: ColLabelFn;
+  onEdit: (id: string) => void;
+}) {
+  const start = pct(s, win);
+  const width = Math.max(2.5, pct(e, win) - start);
+  // Keep a point or an off-window task clickable at either boundary.
+  const left = Math.min(start, 100 - width);
+  const inside = Math.round((e - s) / DAY_MS) >= 5 && width >= 15;
+  const before = left + width > 80;
+  const label = task.blocked ? "Blocked" : colLabel(task.status);
+  const content = (
+    <>
+      {isDone(task.status) && !task.blocked && (
+        <svg
+          aria-hidden="true"
+          width="13"
+          height="13"
+          viewBox="0 0 16 16"
+          fill="none"
+        >
+          <path d="m2 8 4 4 8-8" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
+      )}
+      {label}
+    </>
+  );
+  return (
+    <div className="relative mr-[var(--last-tick)] flex items-center text-xs font-bold whitespace-nowrap">
+      <button
+        type="button"
+        className={cn(
+          "absolute flex h-[23px] cursor-pointer scroll-mt-[var(--axis)] scroll-ml-[var(--names)] items-center justify-center gap-1 border hover:outline-2 hover:outline-ink",
+          barStyle(task.status, task.blocked),
+          FOCUS_RING_NATIVE,
+        )}
+        style={{ left: `${left}%`, width: `${width}%` }}
+        title={task.title}
+        aria-label={`Edit ${task.code}: ${task.title}, ${label}`}
+        data-testid={`tl-bar-${task.id}`}
+        onClick={() => onEdit(task.id)}
+      >
+        {inside && content}
+      </button>
+      {!inside && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute flex items-center gap-1 bg-ground px-1.5 text-ink"
+          style={
+            before ? { right: `${100 - left}%` } : { left: `${left + width}%` }
+          }
+          data-testid={`tl-label-${task.id}`}
+        >
+          {content}
+        </span>
+      )}
+    </div>
+  );
 }
-
-/** Local midnight today as ms epoch. */
-function todayMs(): number {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-}
-
-// ── TimelineView ──────────────────────────────────────────────────────────────
 
 export interface TimelineViewProps {
-  /** Op-filtered tasks from TaskingScreen (already filtered by opFilter). */
   tasks: BoardTask[];
-  /**
-   * Project scopes to group by (operations ∪ task slugs):
-   *   opFilter=ALL → all scopes
-   *   opFilter=<key> → caller passes only the single active scope
-   * TaskingScreen threads this correctly; tests may pass any subset.
-   */
+  /** The project scopes selected in the rail, including slug-only projects. */
   projects: ProjectScope[];
   cycles: BoardCycle[];
-  /** Override for edit handler; defaults to store setEditTaskId. */
   onEditTask?: (id: string) => void;
-  /** Resolves a column id to its server-supplied display label. */
   colLabel: ColLabelFn;
 }
 
@@ -130,311 +203,212 @@ export function TimelineView({
   colLabel,
 }: TimelineViewProps) {
   const setEditTaskId = useBoardStore((s) => s.setEditTaskId);
-  const handleEditTask = onEditTask ?? setEditTaskId;
-
-  // Derive display window from cycle dates (decision 14)
   const win = useMemo(() => windowOf(cycles), [cycles]);
-
-  // Dated cycles only (need both pct-computable bounds for band rendering)
-  const datedCycles = useMemo(
-    () =>
-      cycles.filter(
-        (c) => parseDay(c.start) !== null || parseDay(c.end) !== null,
-      ),
-    [cycles],
+  const { groups, scheduled, unscheduled } = useMemo(
+    () => groupTasks(tasks, projects),
+    [tasks, projects],
+  );
+  const day = useContext(BoardDay) ?? localDateKey(new Date());
+  const today = parseLocalDate(day).getTime();
+  const axis = useMemo(
+    () => win && timelineAxis(win, cycles, today),
+    [win, cycles, today],
   );
 
-  // Build groups: one per project scope that has ≥1 scheduled task in
-  // `tasks`, plus an UNFILED pseudo-group for tasks with no project.
-  const { groups, unscheduled } = useMemo(() => {
-    // Partition tasks into scheduled vs unscheduled
-    const scheduled: (BoardTask & { _s: number; _e: number })[] = [];
-    let unscheduledCount = 0;
-
-    for (const t of tasks) {
-      const range = taskRange(t);
-      if (range === null) {
-        unscheduledCount++;
-      } else {
-        scheduled.push({ ...t, _s: range.s, _e: range.e });
-      }
-    }
-
-    // Group by slug. A slug-less op has no slug for a task to carry, so it
-    // yields no group (and never absorbs null-project tasks via null===null).
-    const scopeGroups: TLGroup[] = projects
-      .filter((scope) => scope.slug !== null)
-      .map((scope) => ({
-        scope,
-        items: scheduled
-          .filter((t) => t.project === scope.slug)
-          .sort((a, b) => a._s - b._s)
-          .map((t) => ({ task: t, s: t._s, e: t._e })),
-      }))
-      .filter((g) => g.items.length > 0);
-
-    // UNFILED: tasks with null/empty project
-    const unfiledItems = scheduled
-      .filter((t) => !t.project)
-      .sort((a, b) => a._s - b._s)
-      .map((t) => ({ task: t, s: t._s, e: t._e }));
-
-    const grps: TLGroup[] =
-      unfiledItems.length > 0
-        ? [...scopeGroups, { scope: null, items: unfiledItems }]
-        : scopeGroups;
-
-    return { groups: grps, unscheduled: unscheduledCount };
-  }, [tasks, projects]);
-
-  // ── Empty state ────────────────────────────────────────────────────────────
-
-  const hasScheduledTasks = groups.length > 0;
-
-  if (!win || !hasScheduledTasks) {
+  if (!win || !axis || !scheduled) {
     return (
       <div
-        className="flex h-full items-center justify-center gap-2.5"
+        className="flex h-full items-center justify-center text-base text-mute"
         data-testid="tl-empty"
       >
-        <Tick variant="faint" />
-        <span className="font-serif text-[19px] italic text-mute">
-          No scheduled tasks
-        </span>
+        No scheduled tasks
       </div>
     );
   }
 
-  // ── Axis band helpers ──────────────────────────────────────────────────────
-  const displayWindow = win;
-
-  function bandStyle(c: BoardCycle): React.CSSProperties | null {
-    const s = parseDay(c.start);
-    const e = parseDay(c.end);
-    if (s === null && e === null) return null;
-    const l = s !== null ? pct(s, displayWindow) : 0;
-    const r = e !== null ? pct(e, displayWindow) : 100;
-    const w = Math.max(0, r - l);
-    return { left: `${l}%`, width: `${w}%` };
-  }
-
-  const today = todayMs();
-  const todayPct =
-    today >= displayWindow.start && today <= displayWindow.end
-      ? pct(today, displayWindow)
-      : null;
-
-  // ── Render ─────────────────────────────────────────────────────────────────
-
+  // pct() measures the distance between the first and last day. Leave a
+  // final cell after 100% so that the end date is visible, even when today.
+  const { ticks, bands, step, interval, now } = axis;
+  const metrics = {
+    "--last-tick": `${(100 * interval) / (100 + interval)}%`,
+    "--tick": `${interval}%`,
+    minWidth: `max(910px, calc(var(--names) + ${(1 + 100 / interval) * 44}px))`,
+  } as CSSProperties;
   return (
     <div
-      className="flex h-full flex-col overflow-auto px-3 pb-6"
+      className="@container h-full overflow-auto px-5 pb-6 text-[14px] font-medium tabular-nums"
       data-testid="tl-root"
     >
-      {/* ── Axis ─────────────────────────────────────────────────────── */}
-      <div className={cn(ROW_GRID, "sticky top-0 z-[4] h-[52px] bg-ground")}>
-        <span className="self-center px-5 text-[12.5px] text-mute">
-          Project / task
-        </span>
-        <div className="relative">
-          {datedCycles.map((c) => {
-            const style = bandStyle(c);
-            if (!style) return null;
-            const active = c.state === "ACTIVE";
-            return (
+      <div
+        className="[--names:clamp(260px,33cqw,440px)] [--row:38px] [--axis:94px] [@media(max-height:820px)]:[--row:34px] [@media(max-height:820px)]:[--axis:86px] @max-[520px]:[--names:44cqw]"
+        style={metrics}
+      >
+        <div
+          className={cn(
+            ROW_GRID,
+            "sticky top-0 z-10 h-[var(--axis)] border-b border-keyline bg-ground",
+          )}
+        >
+          <div className="sticky left-0 z-10 flex flex-col justify-center bg-ground pr-3">
+            <span className="sr-only">Project / task</span>
+            <strong className="text-[26px] leading-[1.12] font-black tracking-[-0.035em] @max-[520px]:text-[16px]">
+              {monthYear.formatRange(win.start, win.end)}
+            </strong>
+            <div className="mt-1.5 text-[13px] text-mute @max-[520px]:text-xs">
+              {scheduled} scheduled
+              {unscheduled > 0 && (
+                <span data-testid="tl-foot" title="In Backlog or Inbox">
+                  {` · ${unscheduled} without a due date`}
+                  <span className="sr-only"> In Backlog or Inbox</span>
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="relative mr-[var(--last-tick)]">
+            {bands.map(({ cycle, left, width, when }) => (
               <div
-                key={c.id}
-                className={`absolute top-0 bottom-0 px-[3px] ${c.state}`}
-                style={style}
-                data-testid={`tl-band-${c.code}`}
+                key={cycle.id}
+                className={cn(
+                  "absolute top-0 flex h-[43%] items-center justify-between gap-2 overflow-hidden border-b border-l border-keyline bg-ground px-3 text-[13px] whitespace-nowrap",
+                  cycle.state === "ACTIVE" && "border-b-[3px] pt-0.5",
+                )}
+                style={{ left: `${left}%`, width: `${width}%` }}
+                title={`${cycle.label} · ${cycle.code} · ${when} · ${cycleStateLabel(cycle.state)}`}
+                data-testid={`tl-band-${cycle.code}`}
               >
-                <div
+                <strong className="truncate text-[16px] font-extrabold tracking-[-0.02em]">
+                  {cycle.label}
+                </strong>
+                <span>
+                  <span className="sr-only">
+                    {cycle.code} · {when} ·{" "}
+                  </span>
+                  {cycleStateLabel(cycle.state)}
+                </span>
+              </div>
+            ))}
+            {ticks.map(({ date, left }) => {
+              const current = left === now;
+              return (
+                <time
+                  key={date.getTime()}
+                  dateTime={localDateKey(date)}
+                  aria-current={current ? "date" : undefined}
+                  data-testid={current ? "tl-today" : undefined}
+                  title={localDateKey(date)}
                   className={cn(
-                    "flex h-full flex-col justify-center gap-0.5 overflow-hidden rounded-xl px-3.5",
-                    tlBandFill(c.state),
+                    "absolute top-[43%] bottom-0 grid w-[var(--tick)] content-center justify-items-center gap-0.5 border-l text-[12px] leading-[1.15]",
+                    current
+                      ? "border-ink bg-ink font-bold text-ground"
+                      : "border-rule text-mute",
                   )}
+                  style={{ left: `${left}%` }}
                 >
-                  <span
+                  {current
+                    ? "Today"
+                    : (step > 1 ? month : weekday).format(date)}
+                  <strong
                     className={cn(
-                      "whitespace-nowrap text-[13px]",
-                      active ? "font-medium text-accent" : "text-ink-2",
+                      "text-[17px] font-extrabold",
+                      !current && "text-ink",
                     )}
                   >
-                    {c.code}
-                  </span>
-                  <span className="whitespace-nowrap text-[12px] text-mute">
-                    {bandWhen(c)} · {cycleStateLabel(c.state)}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-          {todayPct !== null && (
-            <div
-              className="pointer-events-none absolute top-0 bottom-0 z-[1] w-px bg-accent"
-              style={{ left: `${todayPct}%` }}
-              data-testid="tl-today"
-            >
-              <span className="absolute bottom-0.5 left-1.5 rounded-full bg-ground px-1.5 text-[12px] leading-4 text-accent">
-                Today
-              </span>
-            </div>
-          )}
+                    {date.getDate()}
+                  </strong>
+                </time>
+              );
+            })}
+          </div>
         </div>
-      </div>
 
-      {/* ── Body ─────────────────────────────────────────────────────── */}
-      <div className="flex-1">
-        {groups.map((g) => {
-          const groupKey = g.scope ? g.scope.key : "UNFILED";
-
-          return (
-            <section
-              key={groupKey}
-              className="mt-6 flex flex-col"
-              data-testid={`tl-grp-${groupKey}`}
-            >
-              {/* Group header */}
-              <h2 className="mb-2.5 flex items-center gap-2.5 px-5 font-normal">
-                <HealthDot health={g.scope?.health ?? "NONE"} />
+        <div className="relative">
+          {/* One shared set of guides, not cycles × tasks DOM nodes. */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 right-0 left-[var(--names)]"
+          >
+            <div className="relative mr-[var(--last-tick)] h-full">
+              {ticks.map(({ left }) => (
                 <span
-                  className="min-w-0 truncate font-serif text-[22px] italic text-ink"
-                  title={g.scope ? scopeLabel(g.scope) : undefined}
-                >
-                  {g.scope ? scopeLabel(g.scope) : "No project"}
-                </span>
-                <span className="shrink-0 text-[12.5px] text-mute tabular-nums">
-                  {g.items.length} scheduled
-                </span>
-              </h2>
-
-              {/* Task rows */}
-              {g.items.map(({ task: t, s, e }) => {
-                const l = pct(s, displayWindow);
-                const w = Math.max(2.5, pct(e, displayWindow) - l);
-                const hold = t.blocked;
-                const label = hold ? "Blocked" : colLabel(t.status);
-                const inside = (e - s) / DAY_MS >= INSIDE_LABEL_MIN_DAYS;
-                const priBar = priColor(t.priority).bar;
-
-                return (
+                  key={left}
+                  className={cn(
+                    "absolute inset-y-0 border-l",
+                    left === now
+                      ? "w-[var(--tick)] border-r border-keyline"
+                      : "border-grid",
+                  )}
+                  style={{ left: `${left}%` }}
+                />
+              ))}
+              {bands.map(({ cycle, left }) => (
+                <span
+                  key={cycle.id}
+                  className="absolute inset-y-0 border-l border-keyline"
+                  style={{ left: `${left}%` }}
+                />
+              ))}
+            </div>
+          </div>
+          {groups.map(({ scope, items }) => {
+            const key = scope?.key ?? "UNFILED";
+            const label = scope ? scopeLabel(scope) : "No project";
+            return (
+              <section
+                key={key}
+                className="border-b border-keyline"
+                data-testid={`tl-grp-${key}`}
+              >
+                <h2 className="sticky left-0 z-[1] m-0 flex h-[var(--row)] w-[var(--names)] items-center gap-2.5 bg-ground pr-3 text-[17px] font-black tracking-[-0.025em]">
+                  {scope?.health && scope.health !== "NONE" && (
+                    <span title={`Project health: ${scope.health}`}>
+                      <HealthDot health={scope.health} />
+                      <span className="sr-only">
+                        Project health: {scope.health}
+                      </span>
+                    </span>
+                  )}
+                  <span className="truncate" title={label}>
+                    {label}
+                  </span>
+                  <span className="shrink-0 text-[13px] font-semibold tracking-[-0.01em] text-mute">
+                    {items.length}
+                    <span className="sr-only"> scheduled</span>
+                  </span>
+                </h2>
+                {items.map((item) => (
                   <div
-                    key={t.id}
+                    key={item.task.id}
                     className={cn(
                       ROW_GRID,
-                      "h-[46px] rounded-[10px] hover:bg-raise",
+                      "group relative h-[var(--row)] border-t border-grid",
                     )}
-                    data-testid={`tl-row-${t.id}`}
+                    data-testid={`tl-row-${item.task.id}`}
                   >
-                    {/* Label cell */}
-                    <div className="flex min-w-0 items-center gap-2.5 px-5">
-                      <span
-                        className="h-3.5 w-[3px] flex-shrink-0 rounded-sm"
-                        style={{ background: priBar }}
-                      />
-                      <span className="w-[118px] flex-shrink-0 truncate text-[12.5px] text-mute tabular-nums">
-                        {t.code}
-                      </span>
+                    <div className="sticky left-0 z-[1] grid grid-cols-[34px_minmax(0,1fr)] items-center bg-ground pr-4 group-hover:bg-hover group-focus-within:bg-hover">
+                      <PriChip pri={item.task.priority} />
                       <span
                         className={cn(
-                          "min-w-0 truncate text-[14px]",
-                          t.status === "SEALED" ? "text-mute" : "text-ink",
+                          "truncate font-bold underline-offset-3 group-hover:underline group-focus-within:underline",
+                          isDone(item.task.status) && "text-mute",
                         )}
-                        title={t.title}
+                        title={`${item.task.code}: ${item.task.title}`}
                       >
-                        {t.title}
+                        {item.task.title}
                       </span>
                     </div>
-
-                    {/* Track cell */}
-                    <div className="relative">
-                      {/* Cycle gridlines */}
-                      {datedCycles.map((c) => {
-                        const cs = parseDay(c.start);
-                        if (cs === null) return null;
-                        return (
-                          <span
-                            key={c.id}
-                            className="tl-grid absolute top-0 bottom-0 w-px"
-                            style={{
-                              left: `${pct(cs, displayWindow)}%`,
-                              background:
-                                c.state === "ACTIVE"
-                                  ? "color-mix(in oklab, var(--accent) 22%, transparent)"
-                                  : "var(--rule)",
-                            }}
-                          />
-                        );
-                      })}
-
-                      {/* Today line */}
-                      {todayPct !== null && (
-                        <span
-                          aria-hidden
-                          className="tl-today pointer-events-none absolute top-0 bottom-0 z-[1] w-px bg-accent"
-                          style={{ left: `${todayPct}%` }}
-                        />
-                      )}
-
-                      {/* Task bar */}
-                      <button
-                        type="button"
-                        className={cn(
-                          TL_BAR_BASE,
-                          tlBarLook(t.status, hold),
-                          FOCUS_RING_NATIVE,
-                          t.status,
-                          hold && "hold",
-                        )}
-                        style={{ left: `${l}%`, width: `${w}%` }}
-                        title={t.title}
-                        aria-label={`Edit ${t.code}: ${t.title}, ${label}`}
-                        data-testid={`tl-bar-${t.id}`}
-                        onClick={() => handleEditTask(t.id)}
-                      >
-                        <span
-                          className="h-2.5 w-[3px] flex-shrink-0 rounded-sm"
-                          style={{ background: priBar }}
-                        />
-                        {inside && <span className="truncate">{label}</span>}
-                      </button>
-                      {!inside && (
-                        <span
-                          aria-hidden
-                          className={cn(
-                            "pointer-events-none absolute top-2.5 flex h-[26px] items-center whitespace-nowrap pl-2.5 text-[12.5px]",
-                            tlOutsideLabelColor(t.status, hold),
-                          )}
-                          style={{ left: `${l + w}%` }}
-                          data-testid={`tl-label-${t.id}`}
-                        >
-                          {label}
-                        </span>
-                      )}
-                    </div>
+                    <TaskBar
+                      item={item}
+                      win={win}
+                      colLabel={colLabel}
+                      onEdit={onEditTask ?? setEditTaskId}
+                    />
                   </div>
-                );
-              })}
-            </section>
-          );
-        })}
-      </div>
-
-      {/* ── Footer ───────────────────────────────────────────────────── */}
-      {unscheduled > 0 && (
-        <div
-          className="mt-4 flex items-center gap-3 px-5 text-[13px] text-mute"
-          data-testid="tl-foot"
-        >
-          <span className="text-ink-2 tabular-nums">
-            {unscheduled} without a due date
-          </span>
-          <span aria-hidden className="text-faint">
-            ·
-          </span>
-          <span>In Backlog or Inbox</span>
+                ))}
+              </section>
+            );
+          })}
         </div>
-      )}
+      </div>
     </div>
   );
 }

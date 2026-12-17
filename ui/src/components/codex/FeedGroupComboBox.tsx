@@ -116,12 +116,12 @@ export function FeedGroupComboBox({
         }}
         onBlur={commitDraft}
         className={cn(
-          "h-10 w-full min-w-0 rounded-full bg-sink px-4 text-[14px] text-ink placeholder:text-mute",
+          "h-10 w-full min-w-0 bg-sink px-4 text-[14px] text-ink placeholder:text-mute",
           "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45",
           FOCUS_RING,
         )}
       />
-      <Popover className="min-w-[var(--trigger-width)] rounded-2xl bg-raise p-1.5 shadow-xl outline-none">
+      <Popover className="min-w-[var(--trigger-width)] bg-raise p-1.5 border border-keyline outline-none">
         <ListBox className="max-h-[280px] overflow-auto outline-none">
           {options.map((group) => (
             <ListBoxItem
@@ -129,7 +129,7 @@ export function FeedGroupComboBox({
               id={group}
               textValue={group}
               className={cn(
-                "cursor-pointer rounded-[10px] px-3 py-2 text-[13.5px] text-ink-2 outline-none",
+                "cursor-pointer px-3 py-2 text-[13.5px] text-ink-2 outline-none",
                 "data-[hovered]:bg-sink data-[hovered]:text-ink",
                 "data-[focused]:bg-sink data-[focused]:text-ink",
                 "data-[selected]:font-medium data-[selected]:text-ink",

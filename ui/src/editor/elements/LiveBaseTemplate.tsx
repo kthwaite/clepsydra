@@ -10,7 +10,7 @@ import { useBaseRendering } from "#/editor/baseRendering";
 import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 
-const quietControl = "h-7 rounded-full px-[11px] text-[12.5px] font-normal";
+const quietControl = "h-7 px-[11px] text-[12.5px] font-normal";
 
 /**
  * A template-rendered Base reads as part of the note: its controls sit in one
@@ -48,7 +48,7 @@ export function LiveBaseTemplate({
         </Button>
         <a
           className={cn(
-            "rounded-full px-[11px] text-[12.5px] leading-7 text-mute underline decoration-1 underline-offset-[3px] hover:text-accent hover:decoration-2",
+            "px-[11px] text-[12.5px] leading-7 text-mute underline decoration-1 underline-offset-[3px] hover:text-accent hover:decoration-2",
             FOCUS_RING_NATIVE,
           )}
           href={`/bases/${encodeURIComponent(selection.base)}${selection.view ? `?view=${encodeURIComponent(selection.view)}` : ""}`}

@@ -22,7 +22,7 @@ export function Tick({
       aria-hidden
       data-tick
       className={cn(
-        "inline-block h-[7px] w-[7px] flex-shrink-0 rounded-[1px]",
+        "inline-block h-[7px] w-[7px] flex-shrink-0",
         TICK[variant],
         className,
       )}

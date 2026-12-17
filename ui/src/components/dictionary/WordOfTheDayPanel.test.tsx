@@ -245,7 +245,7 @@ afterEach(() => {
 });
 
 describe("WordOfTheDayPanel", () => {
-  it("renders eyebrow, serif headword, pronunciation, POS, etymology, up to 2 senses, literary quote with author, and 'Read full entry →' when >2 senses exist", () => {
+  it("shows the word, pronunciation, POS, etymology, two senses, attributed quote and link to remaining senses", () => {
     render(<WordOfTheDayPanel date="2026-08-09" />);
 
     expect(
@@ -253,9 +253,7 @@ describe("WordOfTheDayPanel", () => {
     ).toBeVisible();
     expect(screen.getByText("Webster's 1913")).toBeVisible();
 
-    const headword = screen.getByRole("button", { name: "Halcyon" });
-    expect(headword).toHaveClass("font-serif");
-    expect(headword.className).not.toMatch(/\bfont-(bold|semibold|medium)\b/);
+    expect(screen.getByRole("button", { name: "Halcyon" })).toBeVisible();
 
     expect(screen.getByText("Hal*cy*on")).toBeVisible();
     expect(screen.getByText("a.")).toBeVisible();
@@ -284,7 +282,6 @@ describe("WordOfTheDayPanel", () => {
       .getByText(/Amidst our arms as quiet you shall be/)
       .closest("blockquote");
     expect(quote).not.toBeNull();
-    expect(quote).toHaveClass("font-serif", "italic");
     expect(screen.getByText("— Dryden")).toBeVisible();
 
     expect(
@@ -568,16 +565,14 @@ describe("WordOfTheDayPanel", () => {
 });
 
 describe("MobileWordOfTheDay", () => {
-  it("renders compact eyebrow, serif headword, POS, lead sense excerpt, and opens DictionaryModal on tap", async () => {
+  it("shows the word, POS and lead sense on mobile and opens DictionaryModal on tap", async () => {
     const user = userEvent.setup();
     render(<MobileWordOfTheDay date="2026-08-09" />);
 
     expect(
       screen.getByRole("heading", { name: "Word of the Day" }),
     ).toBeVisible();
-    const headword = screen.getByText("Halcyon");
-    expect(headword).toHaveClass("font-serif");
-    expect(headword.className).not.toMatch(/\bfont-(bold|semibold|medium)\b/);
+    expect(screen.getByText("Halcyon")).toBeVisible();
     expect(screen.getByText("a.")).toBeVisible();
     expect(
       screen.getByText("Calm; quiet; peaceful; undisturbed; happy."),

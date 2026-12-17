@@ -107,7 +107,7 @@ export const SHORTCUTS = {
   },
   "app.themeToggle": {
     chord: { key: "\\", code: "Backslash", mod: true, shift: true },
-    label: "Toggle bone / night mode",
+    label: "Toggle light / dark mode",
     group: "Workspace",
     scope: "global",
   },

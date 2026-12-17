@@ -66,7 +66,7 @@ export function FootnoteRefElement({ attributes, children, element }: Props) {
       >
         [{element.identifier}]
         {hover && preview && (
-          <span className="absolute left-0 top-full z-40 mt-1.5 block w-[280px] cursor-default rounded-[16px] bg-raise px-4 py-3 text-left align-baseline text-[13.5px] font-normal not-italic leading-[1.55] text-ink-2 shadow-lg">
+          <span className="absolute left-0 top-full z-40 mt-1.5 block w-[280px] cursor-default bg-raise px-4 py-3 text-left align-baseline text-[13.5px] font-normal not-italic leading-[1.55] text-ink-2 border border-keyline">
             {preview.slice(0, 240)}
             {preview.length > 240 ? "…" : ""}
           </span>

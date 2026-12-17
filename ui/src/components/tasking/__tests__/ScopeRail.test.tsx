@@ -1,15 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {
-  afterEach,
-  assert,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useBoardStore } from "#/store/board";
 import { deriveProjectScopes } from "../board-projects";
 import { hasUnfiledTasks, ScopeRail } from "../ScopeRail";
@@ -28,6 +20,7 @@ beforeEach(() => {
     opFilter: "ALL",
     cycleSel: "",
     railOpen: true,
+    railWidth: null,
     editTaskId: null,
     taskModal: null,
     cycleModal: null,
@@ -146,6 +139,40 @@ describe("ScopeRail", () => {
     expect(within(row).getByText("2")).toBeInTheDocument();
   });
 
+  it("counts only scoped non-Epic tasks in the cycle picker and backlog", () => {
+    useBoardStore.setState({ opFilter: "alpha" });
+    const epic = { ...tasks[1], id: "epic", task_type: "EPIC" };
+    wrap(
+      <ScopeRail
+        projects={PROJECT_SCOPES}
+        cycles={cycles}
+        tasks={[...tasks, epic]}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: /C-01.*2 tasks/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Backlog, 1 task" }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps an explicit resize through viewport changes until reset", () => {
+    vi.stubGlobal("innerWidth", 1440);
+    wrap(<ScopeRail projects={PROJECT_SCOPES} cycles={cycles} tasks={tasks} />);
+    const rail = screen.getByRole("complementary", { name: "Board scope" });
+    const handle = screen.getByRole("separator", { name: "Resize scope rail" });
+    expect(rail).toHaveStyle({ width: "216px" });
+    fireEvent.keyDown(handle, { key: "ArrowRight" });
+    expect(rail).toHaveStyle({ width: "232px" });
+    vi.stubGlobal("innerWidth", 1200);
+    fireEvent.resize(window);
+    expect(rail).toHaveStyle({ width: "232px" });
+    fireEvent.doubleClick(handle);
+    expect(rail).toHaveStyle({ width: "190px" });
+    expect(useBoardStore.getState().railWidth).toBeNull();
+  });
+
   it("collapse button sets railOpen to false", async () => {
     wrap(<ScopeRail projects={PROJECT_SCOPES} cycles={cycles} tasks={tasks} />);
     const collapseBtn = screen.getByTitle("Collapse");
@@ -181,6 +208,25 @@ describe("ScopeRail", () => {
     const noProjectRow = screen.getByRole("button", { name: /No project/ });
     await userEvent.click(noProjectRow);
     expect(useBoardStore.getState().opFilter).toBe("UNFILED");
+  });
+
+  it("identifies the displayed cycle when a persisted cycle has disappeared", () => {
+    useBoardStore.setState({ mode: "cycle", cycleSel: "retired" });
+    wrap(<ScopeRail projects={PROJECT_SCOPES} cycles={cycles} tasks={tasks} />);
+    expect(
+      screen.getByRole("button", { name: /Cycle 01.*Active/, pressed: true }),
+    ).toHaveAttribute("data-cycle-code", "C-01");
+  });
+
+  it("keeps the selected No project row visible after its last task is filed", () => {
+    useBoardStore.setState({ opFilter: "UNFILED" });
+    wrap(<ScopeRail projects={PROJECT_SCOPES} cycles={cycles} tasks={[]} />);
+    expect(
+      screen.getByRole("button", {
+        name: "No project, 0 tasks",
+        pressed: true,
+      }),
+    ).toBeInTheDocument();
   });
 
   it("clicking a cycle row sets cycleSel and mode to cycle", async () => {
@@ -259,9 +305,9 @@ describe("ScopeRail — synthesized project scope", () => {
     wrap(
       <ScopeRail projects={scopes} cycles={cycles} tasks={tasksWithGhost} />,
     );
-    const header = screen.getByText("Projects").parentElement;
-    assert(header !== null);
-    expect(within(header).getByText("3")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Projects (3)" }),
+    ).toBeInTheDocument();
   });
 
   it("renders the synthesized row with its task count", () => {

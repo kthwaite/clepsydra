@@ -113,7 +113,7 @@ describe("ActivityHeatmap", () => {
     act(() => emptyDay.focus());
     await screen.findByRole("dialog");
     expect(emptyDay).toHaveFocus();
-    expect(emptyDay).toHaveClass("focus-visible:ring-2");
+    expect(emptyDay).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("0 captures")).toBeVisible();
     expect(
       screen.queryByRole("button", { name: /^Open / }),
@@ -367,7 +367,8 @@ describe("ActivityHeatmap", () => {
     );
   });
 
-  it("renders future placeholders inert and preserves the heatmap summary", () => {
+  it("keeps future dates inert and shows UTC totals and streaks with the day", async () => {
+    const user = userEvent.setup();
     render(<ActivityHeatmap {...fixtureProps} onOpenPage={vi.fn()} />);
 
     expect(
@@ -376,24 +377,13 @@ describe("ActivityHeatmap", () => {
     expect(screen.queryByLabelText(/4 May 2026/i)).not.toBeInTheDocument();
     expect(screen.getByText("Apr")).toBeVisible();
     expect(screen.getByText("May")).toBeVisible();
-    expect(screen.getByText("1,234")).toBeVisible();
-    expect(screen.getByText("9")).toBeVisible();
-    expect(screen.getByText("2")).toBeVisible();
-  });
-
-  it("uses cobalt alpha steps over sink cells and serif summary numerals", () => {
-    render(<ActivityHeatmap {...fixtureProps} onOpenPage={vi.fn()} />);
-    const empty = screen.getByRole("button", {
-      name: /1 May 2026, 0 captures/i,
-    });
-    expect(empty).toHaveClass("bg-sink", "rounded-[3px]");
-    expect(screen.getByText("1,234")).toHaveClass("font-serif");
-    expect(screen.getByText("captures")).toHaveClass("text-mute");
-    expect(document.body.textContent).not.toMatch(/LESS|MORE|TOTAL|LONGEST/);
-  });
-
-  it("wraps the summary figures on narrow screens", () => {
-    render(<ActivityHeatmap {...fixtureProps} onOpenPage={vi.fn()} />);
-    expect(screen.getByText("1,234").closest("dl")).toHaveClass("flex-wrap");
+    await user.hover(
+      screen.getByRole("button", { name: /1 May 2026, 0 captures/i }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("1,234 captures");
+    expect(dialog).toHaveTextContent("Longest streak: 9 days");
+    expect(dialog).toHaveTextContent("Current streak: 2 days");
+    expect(dialog).toHaveTextContent("UTC");
   });
 });

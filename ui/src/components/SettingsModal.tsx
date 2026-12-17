@@ -71,10 +71,10 @@ export function SettingsModal() {
       onDismiss={closeSettings}
       widthClassName="w-[92%]"
       maxWidthClassName="max-w-[960px]"
-      panelClassName="flex max-md:flex-col md:h-[min(86vh,640px)] rounded-[18px]"
+      panelClassName="flex max-md:flex-col md:h-[min(86vh,640px)]"
     >
-      <aside className="flex flex-shrink-0 flex-col gap-4 bg-sink px-4 pt-6 pb-4 md:w-[248px] md:gap-[22px] md:pt-8 md:pb-6">
-        <h2 className="px-3.5 font-serif text-[30px] leading-[1.15] text-ink">
+      <aside className="flex shrink-0 flex-col gap-4 border-rule bg-ground px-3 py-5 max-md:border-b md:w-[216px] md:border-r">
+        <h2 className="px-3.5 font-black tracking-[-0.04em] text-[30px] leading-[1.15] text-ink">
           Settings
         </h2>
         <nav
@@ -90,20 +90,13 @@ export function SettingsModal() {
                 aria-current={current ? "true" : undefined}
                 onClick={() => setActiveSection(section.id)}
                 className={cn(
-                  "flex h-10 flex-shrink-0 items-center gap-3 rounded-full px-3.5 text-left text-[14.5px] transition-colors",
+                  "flex h-10 shrink-0 items-center px-3.5 text-left text-sm font-semibold md:h-8",
                   FOCUS_RING_NATIVE,
                   current
-                    ? "bg-accent-tint font-medium text-ink"
-                    : "text-mute hover:text-ink",
+                    ? "bg-ink text-ground"
+                    : "text-mute hover:bg-hover hover:text-ink",
                 )}
               >
-                <span
-                  aria-hidden
-                  className={cn(
-                    "h-[5px] w-[5px] flex-shrink-0 rounded-full",
-                    current ? "bg-accent" : "bg-transparent",
-                  )}
-                />
                 {section.label}
               </button>
             );
@@ -120,7 +113,7 @@ export function SettingsModal() {
       <section className="flex min-w-0 flex-1 flex-col md:overflow-y-auto">
         <div className="flex items-start gap-4 px-5 pt-6 md:px-10 md:pt-8 md:pl-12">
           <div className="flex min-w-0 flex-col gap-2">
-            <h3 className="font-serif text-[36px] leading-none tracking-[-0.01em] text-ink md:text-[44px]">
+            <h3 className="font-black tracking-[-0.04em] text-[36px] leading-none text-ink md:text-[44px]">
               {active?.label}
             </h3>
             {active?.description ? (
@@ -260,7 +253,7 @@ const PREVIEW_ROW_HEIGHT: Record<(typeof DENSITIES)[number], string> = {
 
 const PREVIEW_ROWS = [
   {
-    title: "Set theme-color to cobalt",
+    title: "Check the app icon in dark mode",
     code: "TSK-mild-quail",
     dot: "bg-accent",
   },
@@ -273,7 +266,7 @@ const PREVIEW_ROWS = [
 ] as const;
 
 function OperatorPreferences() {
-  const { resolvedTheme, setMode, density, setDensity } = useTheme();
+  const { mode, setMode, density, setDensity } = useTheme();
 
   return (
     <>
@@ -286,20 +279,20 @@ function OperatorPreferences() {
         <div className="flex flex-wrap items-center gap-x-7 gap-y-3">
           <SegmentedControl
             label="Mode"
-            value={resolvedTheme}
+            value={mode}
             options={[
-              { id: "light", label: "Bone" },
-              { id: "dark", label: "Night" },
+              { id: "light", label: "Light" },
+              { id: "dark", label: "Dark" },
+              { id: "system", label: "System" },
             ]}
-            onChange={(value) => setMode(value as "dark" | "light")}
+            onChange={(value) => setMode(value as typeof mode)}
             itemClassName={SEGMENT_ITEM}
           />
           <p className="text-[13px] text-mute">
-            Bone for daylight, night for the lamp.{" "}
             <kbd className="font-sans text-ink-2">
               {formatChord(SHORTCUTS["app.themeToggle"].chord)}
             </kbd>{" "}
-            switches anywhere.
+            switches between light and dark.
           </p>
         </div>
       </Section>
@@ -326,7 +319,7 @@ function OperatorPreferences() {
           <div
             aria-hidden="true"
             data-density-preview={density}
-            className="flex w-full max-w-[420px] flex-col rounded-[14px] bg-ground py-1.5"
+            className="flex w-full max-w-[420px] flex-col bg-ground py-1.5"
           >
             {PREVIEW_ROWS.map((row) => (
               <span

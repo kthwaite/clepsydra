@@ -7,12 +7,11 @@ import type { PageSummary } from "#/api/types";
 import { previewMarkdownSource } from "#/components/codex/folio-utils";
 import { PreviewMarkdown } from "#/components/codex/PreviewMarkdown";
 import { Section } from "#/components/codex/Section";
-import { Tick } from "#/components/codex/Tick";
 import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 import { type Kind, kindDisplayLabel } from "#/lib/kind";
 
-const linkStyle = cn("rounded text-accent hover:underline", FOCUS_RING_NATIVE);
+const linkStyle = cn("text-accent hover:underline", FOCUS_RING_NATIVE);
 
 function DeclarationSummary({ page }: { page: PageSummary }) {
   const detail = usePage(page.encrypted ? "" : page.path);
@@ -44,7 +43,11 @@ function MemberGroup({ kind, pages }: { kind: Kind; pages: PageSummary[] }) {
       <ul aria-label={label} className="mt-2 list-none space-y-1 p-0">
         {pages.map((page) => (
           <li key={page.id} className="break-words">
-            <Link to="/pages/$" params={{ _splat: page.path }} className={linkStyle}>
+            <Link
+              to="/pages/$"
+              params={{ _splat: page.path }}
+              className={linkStyle}
+            >
               {page.title || page.path}
             </Link>
           </li>
@@ -85,10 +88,7 @@ export function ProjectOverview({ project }: { project: string }) {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-4xl flex-col gap-8 px-5 py-6 md:px-10 md:py-10">
         <header className="flex flex-col items-start gap-3">
-          <p className="flex items-center gap-2.5 font-serif text-xl italic text-mute">
-            <Tick /> Project overview
-          </p>
-          <h1 className="break-words font-serif text-[clamp(40px,5vw,56px)] leading-none text-ink">
+          <h1 className="break-words font-black tracking-[-0.04em] text-[clamp(40px,5vw,56px)] leading-none text-ink">
             {title}
           </h1>
           {title !== project && (
@@ -98,7 +98,8 @@ export function ProjectOverview({ project }: { project: string }) {
         <div className="text-sm text-ink-2">
           <p>
             Pages are grouped here by kind. Gazetteer lists the same pages,
-            including any project declarations, and lets you search or sort them.
+            including any project declarations, and lets you search or sort
+            them.
           </p>
           <Link to="/gazetteer" search={{ project }} className={linkStyle}>
             View in Gazetteer
@@ -109,9 +110,13 @@ export function ProjectOverview({ project }: { project: string }) {
             {formatApiError(pages.error, "Could not load project pages.")}
           </p>
         ) : !pages.data ? (
-          <p role="status" className="text-mute">Loading project pages…</p>
+          <p role="status" className="text-mute">
+            Loading project pages…
+          </p>
         ) : pages.data.total === 0 ? (
-          <p className="text-mute">No pages declare or belong to this project.</p>
+          <p className="text-mute">
+            No pages declare or belong to this project.
+          </p>
         ) : (
           <>
             <Section label="Summary">
@@ -136,7 +141,8 @@ export function ProjectOverview({ project }: { project: string }) {
                 ))
               ) : (
                 <p className="text-sm text-mute">
-                  No Project page declares this slug. Its member pages are listed below.
+                  No Project page declares this slug. Its member pages are
+                  listed below.
                 </p>
               )}
             </Section>

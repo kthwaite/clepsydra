@@ -115,7 +115,7 @@ describe("MobileGazetteer", () => {
     expect(onOpen).toHaveBeenCalledWith("notes/alpha.md", "Alpha");
   });
 
-  it("heads the screen with a tick eyebrow count and a serif title", () => {
+  it("shows the index count beside the title and announces pagination", () => {
     renderGazetteer({ totalCount: 1204, filteredCount: 38, pageCount: 4 });
 
     expect(

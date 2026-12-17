@@ -25,9 +25,9 @@ it("renders the accessible modal shell with the requested contract", () => {
   const dialog = screen.getByRole("dialog", { name: "Test Board Dialog" });
   expect(dialog).toBeVisible();
   expect(screen.getByTestId("test-backdrop")).toBeVisible();
-  const panel = screen.getByTestId("test-panel");
-  expect(panel).toHaveClass("bg-raise", "rounded-2xl");
-  expect(panel.className).not.toMatch(/(^|\s)border(\s|-)/);
+  expect(screen.getByTestId("test-panel")).toContainElement(
+    screen.getByRole("button", { name: "Inside" }),
+  );
   expect(dialog.parentElement).toHaveClass("w-[460px]", "max-w-[94vw]");
 });
 

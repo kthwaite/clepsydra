@@ -29,7 +29,7 @@ function makeSky(overrides: Partial<SkyData> = {}): SkyData {
 }
 
 describe("SkyCard", () => {
-  it("renders sun values and a cog that opens the picker when located", async () => {
+  it("renders sun values and opens the picker when located", async () => {
     const user = userEvent.setup();
     const onEdit = vi.fn();
     render(<SkyCard sky={makeSky()} hasLocation={true} onEdit={onEdit} />);
@@ -54,10 +54,10 @@ describe("SkyCard", () => {
 
     expect(screen.getByText("06:12 (tomorrow)")).toBeInTheDocument();
     expect(screen.getAllByText(/tomorrow/i)).toHaveLength(1);
-    expect(screen.getByText("↑ 06:12")).toBeInTheDocument();
+    expect(screen.getByText("20:41")).toBeVisible();
   });
 
-  it("renders a CTA and greys the body when unlocated", async () => {
+  it("renders a CTA instead of sunrise and sunset when unlocated", async () => {
     const user = userEvent.setup();
     const onEdit = vi.fn();
     render(
@@ -71,7 +71,7 @@ describe("SkyCard", () => {
     await user.click(screen.getByRole("button", { name: /set location/i }));
     expect(onEdit).toHaveBeenCalledTimes(1);
 
-    // The header cog remains available as the persistent picker affordance.
+    expect(screen.queryByText("06:12")).toBeNull();
     expect(
       screen.getByRole("button", { name: /edit location/i }),
     ).toBeInTheDocument();

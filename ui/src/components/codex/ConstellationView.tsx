@@ -27,7 +27,7 @@ interface ConstellationViewProps {
 
 const label = (node: GraphNode) => node.title || node.path;
 const segment = cn(
-  "min-h-11 min-w-11 rounded-full px-3 text-[14px] aria-pressed:bg-raise aria-pressed:text-ink text-mute hover:text-ink",
+  "min-h-11 min-w-11 px-3 text-[14px] aria-pressed:bg-raise aria-pressed:text-ink text-mute hover:text-ink",
   FOCUS_RING_NATIVE,
 );
 
@@ -306,10 +306,7 @@ export function ConstellationView({
         aria-label="Constellation controls"
         className="flex shrink-0 flex-wrap items-center gap-3 pb-3"
       >
-        <fieldset
-          aria-label="View"
-          className="m-0 flex rounded-full border-0 bg-sink p-1"
-        >
+        <fieldset aria-label="View" className="m-0 flex border-0 bg-sink p-1">
           {(["graph", "list"] as const).map((value) => (
             <button
               key={value}
@@ -429,7 +426,7 @@ export function ConstellationView({
             : "grid-cols-1",
         )}
       >
-        <div className="min-h-0 min-w-0 overflow-auto rounded-2xl bg-raise">
+        <div className="min-h-0 min-w-0 overflow-auto bg-raise">
           {visible.nodes.length === 0 ? (
             <p className="px-6 py-12 text-center text-[14px] text-mute">
               No pages match these controls.
@@ -455,7 +452,7 @@ export function ConstellationView({
                 <li
                   key={node.id}
                   className={cn(
-                    "flex items-center gap-3 rounded-xl bg-ground p-3",
+                    "flex items-center gap-3 bg-ground p-3",
                     focusedIds &&
                       !focusedIds.has(node.id) &&
                       selectedNode?.id !== node.id &&
@@ -518,7 +515,7 @@ export function ConstellationView({
         >
           <div className="flex flex-col gap-6">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-serif text-[28px] font-normal">
+              <h2 className="font-[800] tracking-[-0.025em] text-[28px]">
                 Filters and details
               </h2>
               <Button

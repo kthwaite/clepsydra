@@ -189,7 +189,7 @@ const CONTROL_HIDDEN =
 /** Shared look of the table's hover chrome (grips and append bars). */
 export function tableControlClass(shown: boolean, className?: string) {
   return cn(
-    "z-10 flex items-center justify-center rounded-full bg-sink text-mute outline-none transition-opacity hover:text-accent focus-visible:ring-2 focus-visible:ring-accent",
+    "z-10 flex items-center justify-center bg-sink text-mute outline-none transition-opacity hover:text-accent focus-visible:ring-2 focus-visible:ring-accent",
     shown ? null : CONTROL_HIDDEN,
     className,
   );

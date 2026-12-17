@@ -220,7 +220,6 @@ export function EncryptionSetupDialog({
         mode === "setup" ? "Encryption setup" : "Change encryption password"
       }
       maxWidthClassName="max-w-[620px]"
-      panelClassName="rounded-[18px]"
       onDismiss={onDismiss}
     >
       <div className="flex flex-col gap-6 px-6 py-7 md:px-9 md:py-8">
@@ -267,7 +266,7 @@ export function EncryptionSetupDialog({
           </form>
         ) : (
           <>
-            <fieldset className="m-0 flex min-w-0 gap-1 rounded-full border-0 bg-sink p-1">
+            <fieldset className="m-0 flex min-w-0 gap-1 border-0 bg-sink p-1">
               <legend className="sr-only">Identity method</legend>
               <MethodButton
                 selected={method === "password"}
@@ -330,7 +329,7 @@ export function EncryptionSetupDialog({
                     rows={4}
                     spellCheck={false}
                     className={cn(
-                      "w-full shrink-0 resize-y rounded-[10px] bg-sink px-3.5 py-3 text-[12.5px] leading-[1.55] text-ink disabled:opacity-45",
+                      "w-full shrink-0 resize-y bg-sink px-3.5 py-3 text-[12.5px] leading-[1.55] text-ink disabled:opacity-45",
                       FOCUS_RING_NATIVE,
                     )}
                   />
@@ -348,7 +347,7 @@ export function EncryptionSetupDialog({
             ) : null}
 
             {prepared ? (
-              <div className="flex flex-col gap-4 rounded-[14px] bg-sink px-[22px] py-5">
+              <div className="flex flex-col gap-4 bg-sink px-[22px] py-5">
                 <div className="flex flex-col gap-1.5">
                   <span className="text-[13px] text-mute">Recipient</span>
                   <code className="break-all text-[12.5px] leading-[1.55] text-ink">
@@ -416,7 +415,7 @@ function LabeledInput({
         disabled={disabled}
         autoComplete="off"
         className={cn(
-          "h-11 w-full shrink-0 rounded-[10px] bg-sink px-3.5 text-[15px] text-ink disabled:opacity-45",
+          "h-11 w-full shrink-0 bg-sink px-3.5 text-[15px] text-ink disabled:opacity-45",
           FOCUS_RING_NATIVE,
         )}
       />
@@ -438,9 +437,9 @@ function MethodButton({
       type="button"
       aria-pressed={selected}
       className={cn(
-        "h-9 flex-1 cursor-pointer rounded-full px-3 text-[14px] transition-colors",
+        "h-9 flex-1 cursor-pointer px-3 text-[14px] transition-colors",
         selected
-          ? "bg-raise font-medium text-ink shadow-sm"
+          ? "bg-ink font-semibold text-ground"
           : "text-mute hover:text-ink",
         FOCUS_RING_NATIVE,
       )}

@@ -44,15 +44,15 @@ export function FolioError({
   onClose: () => void;
 }) {
   return (
-    <div className="flex h-full items-center justify-center p-6">
-      <div className="w-full max-w-[440px] rounded-2xl bg-raise px-7 py-6">
+    <div className="flex min-h-full items-center justify-center p-6">
+      <div className="w-full max-w-[440px] bg-raise px-7 py-6">
         <span className="flex items-center gap-2.5">
           <Tick variant="faint" />
-          <span className="min-w-0 truncate font-serif text-[18px] italic text-mute">
+          <span className="min-w-0 truncate font-[800] tracking-[-0.025em] text-[18px] text-mute">
             {path ? shortFolio(path) : "Render error"}
           </span>
         </span>
-        <p className="mt-3 mb-2 font-serif text-[28px] leading-tight text-ink">
+        <p className="mt-3 mb-2 font-[800] tracking-[-0.025em] text-[28px] leading-tight text-ink">
           Folio hit an error.
         </p>
         <p className="mb-3 text-[14px] text-ink-2">

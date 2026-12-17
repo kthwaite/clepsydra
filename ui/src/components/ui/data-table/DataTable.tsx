@@ -49,6 +49,7 @@ import {
 } from "#/components/ui/reorder-feedback";
 import { useWidthDrag, WidthResizer } from "#/components/ui/width-resizer";
 import { cn } from "#/lib/cn";
+import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 
 export type { RowSelectionState };
 
@@ -152,8 +153,16 @@ const DEFAULT_MAX = 640;
 const RESIZE_STEP = 16;
 const DRAG_KIND = "data-table-column";
 const DEFAULT_OVERSCAN = 5;
-/** Header row heights by density; they match the header row's classes. */
-const HEADER_HEIGHT = { compact: 34, comfortable: 40 } as const;
+/** Use the same metrics for sticky layout and virtual scrolling. */
+const HEADER_HEIGHT = { compact: 30, comfortable: 32 } as const;
+const SELECT_BOX = cn(
+  "relative size-4 cursor-pointer appearance-none border border-keyline align-middle text-ink checked:border-ink checked:bg-ink checked:text-ground checked:after:absolute checked:after:top-px checked:after:left-[4px] checked:after:h-2.5 checked:after:w-1.5 checked:after:rotate-45 checked:after:border-r-2 checked:after:border-b-2 indeterminate:after:absolute indeterminate:after:inset-x-0.5 indeterminate:after:top-1.5 indeterminate:after:h-0.5 indeterminate:after:bg-ink disabled:cursor-not-allowed disabled:opacity-45 forced-colors:appearance-auto forced-colors:after:hidden",
+  FOCUS_RING_NATIVE,
+);
+
+/** Reverse only interface colours, leaving authored swatches and media intact. */
+const INVERSE_ROW =
+  "bg-ink text-ground focus-visible:outline-ground forced-colors:underline *:[--color-ink:var(--ground)] *:[--color-ink-2:var(--ground)] *:[--color-faint:var(--ground)] *:[--color-mute:var(--ground)] *:[--color-accent:var(--ground)] *:[--color-hot:var(--ground)] *:[--color-warn:var(--ground)] *:[--color-ground:var(--ink)] *:[--color-hover:var(--ink)]";
 /** `aria-rowindex` of the first body row: the header row is 1. */
 const FIRST_BODY_ROW_INDEX = 2;
 
@@ -489,6 +498,7 @@ export function DataTable<TRow extends RowData>({
 
   const renderRow = (row: (typeof modelRows)[number], index: number) => {
     const isSelected = !!selected[row.id];
+    const isCurrent = isRowCurrent?.(row.original);
     const headerId = visibleColumns.some((c) => c.rowHeader)
       ? `${tableId}-r${index}`
       : undefined;
@@ -498,7 +508,7 @@ export function DataTable<TRow extends RowData>({
         data-row-id={row.id}
         aria-labelledby={headerId}
         aria-selected={selection ? isSelected : undefined}
-        aria-current={isRowCurrent?.(row.original) ? "true" : undefined}
+        aria-current={isCurrent ? "true" : undefined}
         aria-rowindex={virtualize ? index + FIRST_BODY_ROW_INDEX : undefined}
         style={virtualize ? { height: virtualize.rowHeight } : undefined}
         onClick={(event: MouseEvent<HTMLTableRowElement>) => {
@@ -509,8 +519,10 @@ export function DataTable<TRow extends RowData>({
           onRowActivate(row.original);
         }}
         className={cn(
-          "group",
+          "group [&>td]:border-b [&>td]:border-rule",
+          !virtualize && (density === "compact" ? "h-8" : "h-[39px]"),
           KEY_FOCUS,
+          isSelected || isCurrent ? INVERSE_ROW : "hover:bg-hover",
           onRowActivate && "cursor-pointer",
           rowClassName?.(row.original, { selected: isSelected }),
         )}
@@ -547,7 +559,7 @@ export function DataTable<TRow extends RowData>({
                       ? noop
                       : (event) => row.toggleSelected(event.target.checked)
                   }
-                  className="cursor-pointer accent-accent"
+                  className={SELECT_BOX}
                 />
               </td>
             );
@@ -561,7 +573,7 @@ export function DataTable<TRow extends RowData>({
               role={column.rowHeader ? "rowheader" : "gridcell"}
               data-column={id}
               className={cn(
-                "px-3",
+                "px-2 first:pl-0 last:pr-0",
                 column.align === "end" && "text-right",
                 KEY_FOCUS,
                 column.cellClassName,
@@ -620,7 +632,10 @@ export function DataTable<TRow extends RowData>({
           : undefined
       }
       data-density={density}
-      className={cn("w-full table-fixed border-collapse text-left", className)}
+      className={cn(
+        "w-full table-fixed border-separate border-spacing-0 text-left text-[13.5px] text-ink tabular-nums",
+        className,
+      )}
       style={{ minWidth }}
     >
       <colgroup>
@@ -645,10 +660,8 @@ export function DataTable<TRow extends RowData>({
       >
         <tr
           aria-rowindex={virtualize ? 1 : undefined}
-          className={cn(
-            "text-[12.5px] text-mute",
-            density === "compact" ? "h-[34px]" : "h-10",
-          )}
+          style={{ height: headerHeight }}
+          className="text-[12.5px] text-mute [&>th]:border-b [&>th]:border-rule"
         >
           {selection && (
             <th
@@ -675,7 +688,7 @@ export function DataTable<TRow extends RowData>({
                     );
                 }}
                 disabled={selection.disabled || modelRows.length === 0}
-                className="cursor-pointer accent-accent"
+                className={SELECT_BOX}
               />
             </th>
           )}
@@ -745,7 +758,10 @@ export function DataTable<TRow extends RowData>({
         <div
           ref={scrollRef}
           className="overflow-auto"
-          style={{ maxHeight: virtualize.maxHeight }}
+          style={{
+            maxHeight: virtualize.maxHeight,
+            scrollPaddingTop: headerHeight,
+          }}
         >
           {grid}
         </div>
@@ -774,7 +790,7 @@ function SpacerRow({ height, colSpan }: { height: number; colSpan: number }) {
 
 /** Focus cue for rows and cells, drawn inside so the table never clips it. */
 const KEY_FOCUS =
-  "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent";
+  "outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ink";
 
 interface HeaderCellProps<TRow> {
   column: DataColumn<TRow>;
@@ -904,9 +920,9 @@ function HeaderCell<TRow>({
         onSort?.(id);
       }}
       className={cn(
-        "relative truncate px-3 font-normal",
+        "relative truncate px-2 font-[580] first:pl-0 last:pr-0",
         column.align === "end" ? "text-right" : "text-left",
-        sorted && "text-ink",
+        sorted && "font-bold text-ink",
         canSort && "cursor-pointer hover:text-ink",
         dragging && "opacity-50",
         KEY_FOCUS,

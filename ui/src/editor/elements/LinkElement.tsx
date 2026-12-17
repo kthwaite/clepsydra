@@ -54,7 +54,7 @@ function truncate(url: string, max = 56): string {
 }
 
 const LINK_ACTION = cn(
-  "flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-ink-2 transition-colors hover:bg-sink hover:text-ink",
+  "flex h-7 cursor-pointer items-center gap-1.5 px-2.5 text-ink-2 transition-colors hover:bg-sink hover:text-ink",
   FOCUS_RING_NATIVE,
 );
 
@@ -316,7 +316,7 @@ function ActionLinkAnchor({ attributes, children, element }: Props) {
               ref={refs.setFloating}
               style={floatingStyles}
               contentEditable={false}
-              className="z-50 rounded-xl bg-raise text-[13px] text-ink shadow-lg"
+              className="z-50 bg-raise text-[13px] text-ink border border-keyline"
               {...getFloatingProps({
                 "aria-label": "Link preview",
                 onKeyDown(event) {

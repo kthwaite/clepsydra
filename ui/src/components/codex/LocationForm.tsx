@@ -172,7 +172,7 @@ export function LocationForm({
         </div>
       </Field>
       {candidates.length > 0 && (
-        <ul className="flex flex-col rounded-xl bg-ground py-1.5">
+        <ul className="flex flex-col bg-ground py-1.5">
           {candidates.map((c) => (
             <li key={`${c.latitude},${c.longitude},${c.label}`}>
               <button
@@ -211,7 +211,7 @@ export function LocationForm({
 }
 
 const INPUT = cn(
-  "h-10 w-full min-w-0 rounded-full bg-sink px-4 text-[14px] text-ink tabular-nums placeholder:text-mute",
+  "h-10 w-full min-w-0 bg-sink px-4 text-[14px] text-ink tabular-nums placeholder:text-mute",
   FOCUS_RING_NATIVE,
 );
 

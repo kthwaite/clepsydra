@@ -58,10 +58,7 @@ function ConversationTurn({
       origin: element.origin,
     };
     return (
-      <blockquote
-        {...attributes}
-        className="my-4 rounded-[12px] bg-sink px-5 py-4 text-ink-2"
-      >
+      <blockquote {...attributes} className="my-4 bg-sink px-5 py-4 text-ink-2">
         <span
           contentEditable={false}
           className="mb-2 block text-[12.5px] text-mute"

@@ -603,12 +603,26 @@ describe("FilterBar", () => {
     expect(screen.getByRole("textbox", { name: "Search pages" })).toBeVisible();
   });
 
-  it("uses Stone & Lamp pills: sink input and chips, sentence-case actions, no caps", () => {
-    const { container } = render(<Harness showText />);
-    expect(screen.getByRole("textbox")).toHaveClass("rounded-full", "bg-sink");
-    expect(screen.getByTestId("filter-bar-add")).toHaveTextContent("+ Filter");
-    expect(screen.getByTestId("filter-bar-add")).toHaveClass("rounded-full");
-    expect(container.querySelector(".uppercase")).toBeNull();
-    expect(container.innerHTML).not.toMatch(/border-\[var\(--rule\)\]/);
+  it("announces empty searches without clearing the selected facet", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <Harness
+        initial={{ text: "", facets: { owner: ["person-2"] } }}
+        onChange={onChange}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "OWNER: Person 2" }));
+    const search = screen.getByRole("searchbox", {
+      name: "Filter OWNER options",
+    });
+    await user.type(search, "Unknown");
+    expect(screen.getByRole("status")).toHaveTextContent("No matching options");
+    await user.clear(search);
+    expect(screen.getByRole("option", { name: "Person 2" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

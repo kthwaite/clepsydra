@@ -65,20 +65,23 @@ export const codeBlockDescriptor: ElementDescriptor<CodeBlockElementType> = {
     children,
     ...rest,
   }),
-  render: (props) => props.element.literalFence ? (
-    <pre {...props.attributes} className="overflow-x-auto rounded-xl bg-sink p-4"><code>{props.children}</code></pre>
-  ) : (
-    <CodeBlockElement
-      {...props}
-      attributes={
-        {
-          ...props.attributes,
-          "data-block-id": props.element.blockId,
-        } as typeof props.attributes
-      }
-      element={props.element}
-    />
-  ),
+  render: (props) =>
+    props.element.literalFence ? (
+      <pre {...props.attributes} className="overflow-x-auto bg-sink p-4">
+        <code>{props.children}</code>
+      </pre>
+    ) : (
+      <CodeBlockElement
+        {...props}
+        attributes={
+          {
+            ...props.attributes,
+            "data-block-id": props.element.blockId,
+          } as typeof props.attributes
+        }
+        element={props.element}
+      />
+    ),
   normalize: normalizeCodeBlock,
   toMdast: (node) => {
     const text = node.children.map((c) => (c as CustomText).text).join("");

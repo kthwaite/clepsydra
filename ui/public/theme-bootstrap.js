@@ -1,24 +1,17 @@
-// Pre-paint: apply stored operator prefs before React mounts. Charcoal is the
-// base palette (no class); bone adds `.paper` and is the default. Keep in sync
-// with src/lib/theme.ts (src/__tests__/themeBootstrap.test.ts enforces it).
-// This stays external so production can use a strict `script-src 'self'` CSP.
+// Runs before React under script-src 'self'. Mirror lib/theme.ts, including
+// the default when the browser denies storage or a preference is invalid.
 (function () {
+  var mode, density;
   try {
-    var ls = window.localStorage;
-    var mode = ls.getItem("clepsydra.theme") || "light";
-    var resolved =
-      mode === "system"
-        ? window.matchMedia("(prefers-color-scheme: dark)").matches
-          ? "dark"
-          : "light"
-        : mode;
-    var root = document.documentElement;
-    if (resolved === "light") root.classList.add("paper");
-    else root.classList.remove("paper");
-    root.style.colorScheme = resolved;
-    var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", resolved === "light" ? "#F4EFE4" : "#151412");
-    var density = ls.getItem("clepsydra.density");
-    if (density && density !== "default") root.setAttribute("data-density", density);
-  } catch (e) {}
+    mode = localStorage.getItem("clepsydra.theme");
+    density = localStorage.getItem("clepsydra.density");
+  } catch { /* Storage blocked. */ }
+  var dark = mode === "dark" ||
+    (mode === "system" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
+  var root = document.documentElement;
+  root.classList.toggle("paper", !dark);
+  root.style.colorScheme = dark ? "dark" : "light";
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = dark ? "#101010" : "#ffffff";
+  if (density === "compact" || density === "spacious") root.dataset.density = density;
 })();

@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BaseDetailResponse } from "#/api/bases";
 import { useBase, useUpdateBase } from "#/api/bases";
 import { formatApiError, isApiConflict, isApiError } from "#/api/error";
-import { Tick } from "#/components/codex/Tick";
 import { Button } from "#/components/ui/button";
 import { CopyButton } from "#/components/ui/CopyButton";
 import { Dialog } from "#/components/ui/dialog";
@@ -108,17 +107,11 @@ function diagnosticsFromError(error: unknown): BaseDiagnostic[] {
 function RecoveryState({ slug, error }: { slug: string; error: unknown }) {
   const path = `bases/${slug}.base.toml`;
   return (
-    <div className="mx-auto w-full max-w-5xl px-10 pt-10 pb-10">
-      <span className="flex items-center gap-2.5">
-        <Tick />
-        <span className="font-serif text-[19px] italic text-mute">
-          Base definition
-        </span>
-      </span>
-      <h1 className="mt-2 font-serif text-[56px] leading-none tracking-[-0.015em] text-ink">
+    <div className="mx-auto w-full max-w-5xl px-4 md:px-8 pt-10 pb-10">
+      <h1 className="mt-2 font-black tracking-[-0.04em] text-[46px] leading-none text-ink">
         {slug}
       </h1>
-      <div className="mt-8 rounded-2xl bg-raise px-[22px] py-5">
+      <div className="mt-8 bg-raise px-[22px] py-5">
         <p role="alert" className="text-[14px] text-hot">
           {formatApiError(error, "Base definition could not be loaded.")}
         </p>
@@ -495,7 +488,7 @@ export function BaseDefinitionWorkspace({
       {(saveError || conflictMessage) && (
         <div
           role="alert"
-          className="mt-6 rounded-xl bg-sink px-4 py-3 text-[13.5px] text-hot"
+          className="mt-6 bg-sink px-4 py-3 text-[13.5px] text-hot"
         >
           <p>{conflictMessage ?? saveError}</p>
           {conflictMessage && (
@@ -542,7 +535,7 @@ export function BaseDefinitionWorkspace({
                   aria-current={current ? "page" : undefined}
                   onClick={() => setSelectedSection(section.id)}
                   className={cn(
-                    "flex h-10 w-full items-center gap-2.5 rounded-xl px-3.5 text-left transition-colors",
+                    "flex h-10 w-full items-center gap-2.5 px-3.5 text-left transition-colors",
                     current
                       ? "bg-raise font-medium text-ink"
                       : "text-mute hover:bg-sink hover:text-ink",
@@ -552,7 +545,7 @@ export function BaseDefinitionWorkspace({
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "h-[5px] w-[5px] flex-shrink-0 rounded-[1px]",
+                      "h-[5px] w-[5px] flex-shrink-0",
                       current ? "bg-accent" : "bg-transparent",
                     )}
                   />
@@ -577,7 +570,7 @@ export function BaseDefinitionWorkspace({
               ref={(element) => registerFocusTarget("filter", element)}
               tabIndex={-1}
               aria-labelledby="filter-editor-heading"
-              className={cn("rounded-xl", FOCUS_RING_NATIVE)}
+              className={cn("", FOCUS_RING_NATIVE)}
             >
               <DefinitionSectionHeading
                 id="filter-editor-heading"

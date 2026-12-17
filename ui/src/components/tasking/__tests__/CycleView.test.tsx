@@ -382,6 +382,16 @@ describe("CycleView — lifecycle entry points", () => {
 // ── cycle strip ───────────────────────────────────────────────────────────────
 
 describe("CycleView — cycle strip", () => {
+  beforeEach(() => {
+    useBoardStore.setState({ railOpen: false });
+  });
+
+  it("does not duplicate cycle navigation while the rail is open", () => {
+    useBoardStore.setState({ railOpen: true });
+    renderCycleView();
+    expect(screen.queryByRole("tablist", { name: "Cycles" })).toBeNull();
+  });
+
   it("lists every cycle with its state word, plus Backlog with its count", () => {
     const closed: BoardCycle = {
       ...PLANNED_CYCLE,
@@ -473,9 +483,11 @@ describe("CycleView — header", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders the window as day and short month", () => {
+  it("includes both months and the year for a cycle across a month boundary", () => {
     renderCycleView(ACTIVE_CYCLE, []);
-    expect(screen.getByText(/26 May – 8 Jun/)).toBeInTheDocument();
+    expect(screen.getByTestId("cv-meta")).toHaveTextContent(
+      /26 May.*8 June 2026/,
+    );
   });
 
   it("renders canonical Backlog copy without retired scheduling language", () => {
@@ -503,22 +515,59 @@ describe("CycleView — header", () => {
 // ── metrics + burndown ────────────────────────────────────────────────────────
 
 describe("CycleView — metrics and burndown", () => {
-  it("renders approved cycle summary labels", () => {
-    renderCycleView(ACTIVE_CYCLE, C01_TASKS); // 3 tasks
-    for (const label of [
-      "Tasks",
-      "Done",
-      "In progress",
-      "Blocked",
-      "Progress",
-    ]) {
-      expect(screen.getByText(label)).toBeInTheDocument();
-    }
-    const tasksTerm = screen.getByText("Tasks");
-    expect(tasksTerm.tagName).toBe("DT");
-    expect(tasksTerm.parentElement?.querySelector("dd")).toHaveTextContent(
-      /^3$/,
+  it("keeps scoped totals and points when only an open task matches", () => {
+    const open = { ...T_FIELD, estimate: "2" };
+    wrap(
+      <CycleView
+        colLabel={FIXTURE_COL_LABEL}
+        cycle={ACTIVE_CYCLE}
+        cycles={cycles}
+        tasks={[open]}
+        scopedTasks={[
+          open,
+          { ...T_SEALED, estimate: "3" },
+          { ...T_HOLD, task_type: "EPIC" },
+          { ...T_HOLD, cycle: null },
+        ]}
+      />,
     );
+    expect(screen.getByText("1 of 2 tasks done")).toBeVisible();
+    expect(screen.getByText("5 points")).toBeVisible();
+    expect(screen.getByText("1 in progress")).toBeVisible();
+    expect(screen.getByText("0 blocked")).toBeVisible();
+    expect(screen.getByText("Showing 1 of 2 tasks")).toBeVisible();
+    expect(screen.queryByTestId("cv-row-ts1")).toBeNull();
+    expect(screen.getByTestId("cv-row-tf1")).toBeVisible();
+  });
+
+  it("distinguishes zero matches from a genuinely empty cycle", () => {
+    wrap(
+      <CycleView
+        colLabel={FIXTURE_COL_LABEL}
+        cycle={ACTIVE_CYCLE}
+        cycles={cycles}
+        tasks={[]}
+        scopedTasks={[T_HOLD, T_SEALED]}
+      />,
+    );
+    expect(screen.getByText("No matching tasks in Cycle 01")).toBeVisible();
+    expect(screen.getByText("1 blocked")).toBeVisible();
+    expect(screen.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      "50",
+    );
+  });
+
+  it("keeps non-point estimates intact rather than silently adding their numbers", () => {
+    renderCycleView(ACTIVE_CYCLE, [
+      { ...T_FIELD, estimate: "3 days", assignee: "Kit" },
+      { ...T_HOLD, estimate: "5" },
+    ]);
+    const row = screen.getByTestId("cv-row-tf1");
+    expect(row).toHaveTextContent("3 days");
+    expect(row).toHaveTextContent("Kit");
+    expect(screen.getByText("2 estimated")).toBeVisible();
+    expect(screen.queryByText(/points/)).toBeNull();
   });
 
   it("labels the progress chart with its values", () => {
@@ -535,23 +584,6 @@ describe("CycleView — metrics and burndown", () => {
       screen.getByLabelText("Cycle progress: 3, 2, 1"),
     ).toBeInTheDocument();
   });
-
-  it("renders Blocked metric in hot color when blocked > 0", () => {
-    renderCycleView(ACTIVE_CYCLE, [T_HOLD]);
-    const blockedLabel = screen
-      .getAllByText("Blocked")
-      .find((element) => element.tagName === "DT");
-    const metricValue = blockedLabel?.parentElement?.querySelector("dd");
-    // data-hot attribute is used (not a CSS class) to avoid Tailwind purging
-    expect(metricValue?.getAttribute("data-hot")).toBe("true");
-  });
-
-  it("renders Blocked metric without hot color when blocked = 0", () => {
-    renderCycleView(ACTIVE_CYCLE, [T_FIELD]);
-    const blockedLabel = screen.getByText("Blocked");
-    const metricValue = blockedLabel.parentElement?.querySelector("dd");
-    expect(metricValue?.getAttribute("data-hot")).toBeNull();
-  });
 });
 
 // ── progress bar ──────────────────────────────────────────────────────────────
@@ -559,12 +591,17 @@ describe("CycleView — metrics and burndown", () => {
 describe("CycleView — progress bar", () => {
   it("renders completion percentage", () => {
     renderCycleView(ACTIVE_CYCLE, [T_SEALED, T_FIELD]); // 1/2 = 50%
-    expect(screen.getByText(/50% complete/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "Cycle 01 completion" }),
+    ).toHaveAttribute("aria-valuetext", "50% complete");
   });
 
   it("renders 0% complete when no tasks", () => {
     renderCycleView(ACTIVE_CYCLE, []);
-    expect(screen.getByText(/0% complete/)).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      "0",
+    );
   });
 
   it("renders Checklist items summary", () => {
@@ -584,20 +621,6 @@ describe("CycleView — lanes", () => {
     expect(screen.getByTestId("cv-lane-SEALED")).toBeInTheDocument();
     expect(screen.queryByTestId("cv-lane-INTAKE")).not.toBeInTheDocument();
     expect(screen.queryByTestId("cv-lane-REVIEW")).not.toBeInTheDocument();
-  });
-
-  // Two lanes side by side overflowed at 1024–1280px (review I2).
-  it("stacks lanes in one column below 1400px", () => {
-    renderCycleView(ACTIVE_CYCLE, C01_TASKS);
-    const grid = screen.getByTestId("cv-lane-FIELD").parentElement;
-    expect(grid?.className).toContain("min-[1400px]:grid-cols-2");
-    expect(grid?.className).not.toMatch(/(^|\s)grid-cols-2/);
-  });
-
-  it("lets the code cell shrink so the title keeps room", () => {
-    renderCycleView(ACTIVE_CYCLE, C01_TASKS);
-    const code = screen.getByText(C01_TASKS[0].code);
-    expect(code.className).not.toContain("flex-shrink-0");
   });
 
   it("lane header shows the lane count", () => {
@@ -656,12 +679,11 @@ describe("CycleView — lanes", () => {
     expect(screen.getByText("2/5")).toBeInTheDocument();
   });
 
-  it("renders — in the checks column when checks is empty", () => {
-    renderCycleView(ACTIVE_CYCLE, [T_FIELD]); // checks: []
-    // T_FIELD has no assignee (→ "—") and no checks (→ "—"); at least one "—"
-    // belongs to the checks cell. Verify via the row's textContent.
-    const row = screen.getByTestId("cv-row-tf1");
-    expect(row.textContent).toContain("—");
+  it("does not present a checklist count when there are no checks", () => {
+    renderCycleView(ACTIVE_CYCLE, [T_FIELD]);
+    expect(
+      within(screen.getByTestId("cv-row-tf1")).queryByTitle("Checklist"),
+    ).toBeNull();
   });
 });
 

@@ -60,8 +60,7 @@ export function commitSelection(
 
 /** Shared styling for inline cell inputs: a raised field inside a cobalt ring. */
 export const CELL_INPUT_CLASS =
-  "w-full rounded-[4px] bg-raise px-1 py-0.5 text-[12.5px] text-ink outline-none ring-1 ring-inset ring-accent";
-
+  "w-full bg-raise px-1 py-0.5 text-[12.5px] text-ink outline-none ring-1 ring-inset ring-accent";
 /**
  * The commit an inline editor's Tab key performs: Tab commits forward,
  * Shift+Tab commits backward. An absent callback leaves the key to the

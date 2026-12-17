@@ -16,7 +16,7 @@ function sourceFiles(dir: string = SRC): string[] {
   });
 }
 
-describe("the .cl-btn stopgap is gone (phase 5.6: buttons are ui/button)", () => {
+describe("buttons use the shared control instead of .cl-btn", () => {
   it("leaves no .cl-btn rule in main.css", () => {
     for (const selector of [
       ".cl-btn",

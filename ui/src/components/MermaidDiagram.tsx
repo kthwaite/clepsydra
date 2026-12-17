@@ -96,7 +96,7 @@ export function MermaidDiagram({
     return (
       <p
         className={cn(
-          "overflow-x-auto whitespace-pre-wrap rounded-xl bg-sink px-3.5 py-2.5 text-[13px] leading-[1.5] text-ink-2",
+          "overflow-x-auto whitespace-pre-wrap bg-sink px-3.5 py-2.5 text-[13px] leading-[1.5] text-ink-2",
           className,
         )}
         data-testid="mermaid-error"
@@ -190,7 +190,7 @@ export function MermaidViewToggle({
       onChange={onChange}
       aria-label="Show diagram"
       className={cn(
-        "h-7 cursor-pointer rounded-full bg-sink px-2.5 text-[12.5px] outline-none transition-colors",
+        "h-7 cursor-pointer bg-sink px-2.5 text-[12.5px] outline-none transition-colors",
         "text-mute data-[focus-visible]:ring-2 data-[focus-visible]:ring-accent data-[hovered]:text-ink",
         "data-[selected]:bg-accent-tint data-[selected]:text-accent",
         className,

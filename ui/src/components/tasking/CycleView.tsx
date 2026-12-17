@@ -1,24 +1,15 @@
 /**
- * CycleView — the Cycle view of the Tasking board (Stone & Lamp).
- *
- * Design source: the phase 5 mockup TaskingCycle.dc.html.
- *
- * - resolveCycle: exported pure helper; determines the displayed cycle from
- *   the persisted cycleSel store value and the live cycles array.
- * - board-stats: pure helpers compute committed/sealed/field/hold/
- *   check counts and sealed percentage.
- * - CycleView: renders the cycle strip (CycleStrip), the header (window ·
- *   state meta line, serif h2, goal, quiet lifecycle action), serif numeral
- *   stats + burndown Spark, the progress bar, and the status lanes.
+ * CycleView — cycle progress is calculated across the selected project;
+ * filters affect the status groups, not the completion denominator.
  */
 
 import { useMemo } from "react";
 import type { BoardCycle, BoardTask } from "#/api/board";
-import { Tick } from "#/components/codex/Tick";
 import { Button } from "#/components/ui/button";
 import { Spark } from "#/components/ui/spark";
 import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
+import { parseLocalDate } from "#/lib/time";
 import { useBoardStore } from "#/store/board";
 import {
   COL_ORDER,
@@ -31,7 +22,7 @@ import {
   PriChip,
   StatePip,
 } from "./board-constants";
-import { TypeChip } from "./board-presentation";
+import { TaskDueDate, TypeChip } from "./board-presentation";
 import { checklistProgress, cycleStats } from "./board-stats";
 import { CycleStrip } from "./CycleStrip";
 import { InlineEditPopover } from "./InlineEditPopover";
@@ -83,6 +74,40 @@ export function resolveCycle(
 
 // ── CycleView ─────────────────────────────────────────────────────────────────
 
+const cycleDate = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+function cycleWindow({ start, end }: Pick<BoardCycle, "start" | "end">) {
+  if (!start || !end || start > end) return fmtCycleWindow(start, end);
+  return cycleDate.formatRange(parseLocalDate(start), parseLocalDate(end));
+}
+
+function cycleItems(tasks: BoardTask[], code: string) {
+  return tasks.filter(
+    (t) =>
+      !isEpic(t.task_type) &&
+      (code === "BACKLOG" ? !t.cycle : t.cycle === code),
+  );
+}
+
+// Estimates are free text. Sum point estimates only when all supplied
+// values are numeric; don't accidentally turn "3 hours" into 3 points.
+function estimateSummary(items: BoardTask[]) {
+  let count = 0;
+  let points = 0;
+  for (const { estimate } of items) {
+    if (!estimate?.trim()) continue;
+    count++;
+    points += Number(estimate);
+  }
+  if (!count) return null;
+  if (!Number.isFinite(points)) return `${count} estimated`;
+  return `${points.toLocaleString("en-GB")} ${points === 1 ? "point" : "points"}`;
+}
+
 export interface CycleViewProps {
   /**
    * The resolved cycle to display (may be the BACKLOG pseudo-cycle — code
@@ -97,6 +122,8 @@ export interface CycleViewProps {
    * matches internally.
    */
   tasks: BoardTask[];
+  /** Project scope before applying the board's search and facet filters. */
+  scopedTasks?: BoardTask[];
   /**
    * Project slug of the currently selected operation, when a real op with a
    * slug is active (mirrors KanbanView's `activeOp?.project ?? undefined` —
@@ -117,6 +144,7 @@ export function CycleView({
   cycle,
   cycles,
   tasks,
+  scopedTasks = tasks,
   activeProject,
   onEditTask,
   burndown = [],
@@ -132,16 +160,18 @@ export function CycleView({
 
   const handleEditTask = onEditTask ?? setEditTaskId;
 
-  // Filter tasks for this cycle
-  const items = useMemo(
-    () =>
-      cycle.code === "BACKLOG"
-        ? tasks.filter((t) => !isEpic(t.task_type) && !t.cycle)
-        : tasks.filter((t) => !isEpic(t.task_type) && t.cycle === cycle.code),
-    [tasks, cycle.code],
+  const railOpen = useBoardStore((s) => s.railOpen);
+  const scope = useMemo(
+    () => cycleItems(scopedTasks, cycle.code),
+    [scopedTasks, cycle.code],
   );
-
-  const stats = useMemo(() => cycleStats(items), [items]);
+  const items = useMemo(
+    () => (tasks === scopedTasks ? scope : cycleItems(tasks, cycle.code)),
+    [tasks, scopedTasks, scope, cycle.code],
+  );
+  const stats = useMemo(() => cycleStats(scope), [scope]);
+  const estimates = useMemo(() => estimateSummary(scope), [scope]);
+  const filtered = items.length !== scope.length;
 
   // Disposition lanes — only non-empty, in COL_ORDER
   const byCol = useMemo(
@@ -171,25 +201,20 @@ export function CycleView({
   const isBacklog = cycle.code === "BACKLOG";
 
   // Window label
-  const windowLabel = isBacklog
-    ? "No cycle"
-    : fmtCycleWindow(cycle.start, cycle.end);
+  const windowLabel = isBacklog ? "No cycle" : cycleWindow(cycle);
 
   // Display label — the Backlog pseudo-cycle's stored label is "BACKLOG".
   const displayLabel = isBacklog ? "Backlog" : cycle.label;
 
-  // State word colour. "OPEN" is the Backlog pseudo-cycle state.
-  const stateClass =
-    cycle.state === "ACTIVE"
-      ? "text-accent"
-      : cycle.state === "OPEN"
-        ? "text-hot"
-        : "text-mute";
-
-  // Unassigned tasks, counted over the same slice the view shows.
   const backlogCount = useMemo(
-    () => tasks.filter((t) => !isEpic(t.task_type) && !t.cycle).length,
-    [tasks],
+    () =>
+      railOpen
+        ? 0
+        : scopedTasks.reduce(
+            (total, t) => total + Number(!t.cycle && !isEpic(t.task_type)),
+            0,
+          ),
+    [railOpen, scopedTasks],
   );
 
   function handleCommitTask() {
@@ -200,76 +225,107 @@ export function CycleView({
   }
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto px-10 pb-10 pt-9">
-      <CycleStrip
-        cycles={cycles}
-        selectedCode={cycle.code}
-        backlogCount={backlogCount}
-      />
+    <div className="@container/cycle h-full overflow-auto px-5 pb-8 text-sm tabular-nums">
+      {!railOpen && (
+        <CycleStrip
+          cycles={cycles}
+          selectedCode={cycle.code}
+          backlogCount={backlogCount}
+        />
+      )}
 
-      {/* ── Header ─────────────────────────────────────────────────── */}
-      <div className="mt-8 flex flex-wrap items-start gap-12">
-        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-          <span data-testid="cv-meta" className="text-[13px] text-mute">
-            {windowLabel}
-            <span aria-hidden="true"> · </span>
-            <span className={stateClass}>
-              {cycleStateLabel(isBacklog ? "BACKLOG" : cycle.state)}
-            </span>
-          </span>
-
-          <h2 className="m-0 font-serif text-[36px] font-normal leading-[1.05] tracking-[-0.01em] text-ink">
+      <div className="grid items-center gap-4 pt-[26px] pb-7 @min-[680px]/cycle:grid-cols-[minmax(0,1fr)_43%] [@media(max-height:820px)]:py-5">
+        <div className="min-w-0">
+          <h2 className="m-0 text-[36px] font-black leading-[1.12] tracking-[-0.04em] wrap-anywhere">
             {displayLabel}
           </h2>
-
+          <div
+            data-testid="cv-meta"
+            className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[15px] font-medium"
+          >
+            {windowLabel}
+            <strong className="border-l border-rule pl-3.5 leading-[1.1]">
+              {cycleStateLabel(isBacklog ? "BACKLOG" : cycle.state)}
+            </strong>
+            {cycle.state === "PLANNED" && isRealCycle(cycle) && (
+              <Button
+                size="sm"
+                onPress={() =>
+                  openCycleModal({ kind: "open", cycleId: cycle.id })
+                }
+              >
+                Start cycle
+              </Button>
+            )}
+            {cycle.state === "ACTIVE" && isRealCycle(cycle) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onPress={() =>
+                  openCycleModal({ kind: "seal", cycleId: cycle.id })
+                }
+              >
+                Close cycle
+              </Button>
+            )}
+            {cycle.state === "CLOSED" && (
+              <span className="text-[13px] text-mute">Cycle closed</span>
+            )}
+          </div>
           {cycle.goal && (
-            <p className="m-0 max-w-[560px] text-[15px] leading-[1.55] text-ink-2">
+            <p className="mt-2 max-w-[560px] text-[14px] text-ink-2 wrap-anywhere">
               {cycle.goal}
             </p>
           )}
-
-          {!isBacklog && (
-            <div className="mt-2 flex items-center gap-2.5">
-              {cycle.state === "PLANNED" && isRealCycle(cycle) && (
-                <Button
-                  onPress={() =>
-                    openCycleModal({ kind: "open", cycleId: cycle.id })
-                  }
-                >
-                  Start cycle
-                </Button>
-              )}
-              {cycle.state === "ACTIVE" && isRealCycle(cycle) && (
-                <Button
-                  onPress={() =>
-                    openCycleModal({ kind: "seal", cycleId: cycle.id })
-                  }
-                >
-                  Close cycle
-                </Button>
-              )}
-              {cycle.state === "CLOSED" && (
-                <span className="text-[13px] text-mute">Cycle closed</span>
-              )}
-            </div>
-          )}
         </div>
 
-        {/* Right — stats + burndown */}
-        <div className="flex flex-shrink-0 flex-col items-end gap-[18px]">
-          <dl className="m-0 flex gap-8">
-            <Stat label="Tasks" value={stats.committed} />
-            <Stat label="Done" value={stats.sealed} className="text-accent" />
-            <Stat label="In progress" value={stats.field} />
-            <Stat
-              label="Blocked"
-              value={stats.hold}
-              hot={stats.hold > 0}
-              className={stats.hold > 0 ? "text-hot" : undefined}
-            />
-          </dl>
-
-          <div data-testid="cv-burndown" className="flex items-center gap-3">
+        <div className="grid min-w-0 gap-2 text-[13px] leading-[1.25] text-mute">
+          <div className="flex items-baseline justify-between gap-2 text-[16px] font-extrabold tracking-[-0.02em] text-ink">
+            <span>
+              {stats.sealed} of {stats.committed}{" "}
+              {stats.committed === 1 ? "task" : "tasks"} done
+            </span>
+            <span>{stats.pct}%</span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label={`${displayLabel} completion`}
+            aria-valuenow={stats.pct}
+            aria-valuetext={`${stats.pct}% complete`}
+            className="flex h-[7px] gap-0.5"
+          >
+            {scope.length > 0 && scope.length <= 64 ? (
+              scope.map((task, index) => (
+                <span
+                  key={task.id}
+                  className={cn(
+                    "flex-1",
+                    index < stats.sealed ? "bg-ink" : "bg-rule",
+                  )}
+                />
+              ))
+            ) : (
+              <span className="block w-full bg-rule">
+                <span
+                  className="block h-full bg-ink"
+                  style={{ width: `${stats.pct}%` }}
+                />
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <span>{stats.field} in progress</span>
+            <span
+              className={stats.hold ? "font-extrabold text-ink" : undefined}
+            >
+              {stats.hold} blocked
+            </span>
+            {estimates && <span>{estimates}</span>}
+          </div>
+          <div
+            data-testid="cv-burndown"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1"
+          >
             <span className="text-[12.5px] text-mute">Progress</span>
             {!burndownApplicable ? (
               <span className="text-[12.5px] text-mute">Not applicable</span>
@@ -289,7 +345,7 @@ export function CycleView({
                     data={burndown}
                     width={150}
                     height={30}
-                    accent="var(--accent)"
+                    accent="var(--ink)"
                   />
                 </div>
                 <figcaption
@@ -300,135 +356,66 @@ export function CycleView({
                 </figcaption>
               </figure>
             )}
+            {stats.checkTot > 0 && (
+              <span className="ml-auto">
+                {stats.checkDone} of {stats.checkTot} checklist items
+              </span>
+            )}
           </div>
         </div>
       </div>
 
-      {/* ── Progress bar ────────────────────────────────────────────── */}
-      <div className="mt-[26px] flex items-center gap-4">
-        <span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-sink">
-          <span
-            className="block h-full rounded-full bg-accent transition-[width] duration-[240ms]"
-            style={{ width: `${stats.pct}%` }}
-          />
-        </span>
-        <span className="whitespace-nowrap text-[13px] tabular-nums text-mute">
-          {stats.pct}% complete · {stats.checkDone} of {stats.checkTot}{" "}
-          checklist items
-        </span>
-      </div>
-
-      {/* ── Body ─────────────────────────────────────────────────────── */}
+      {filtered && (
+        <p className="mb-2 text-[13px] font-bold">
+          Showing {items.length} of {scope.length}{" "}
+          {scope.length === 1 ? "task" : "tasks"}
+        </p>
+      )}
       {items.length === 0 ? (
-        <div className="flex flex-col items-center gap-4 py-16 text-center">
-          <span className="text-[15px] text-mute">
-            No tasks in {displayLabel}
+        <div className="flex flex-col items-center gap-4 border-t border-rule py-14 text-center">
+          <span className="text-base text-mute">
+            {filtered
+              ? `No matching tasks in ${displayLabel}`
+              : `No tasks in ${displayLabel}`}
           </span>
           <Button onPress={handleCommitTask}>New task</Button>
         </div>
       ) : (
-        <div className="mt-[34px] grid grid-cols-1 items-start gap-x-12 gap-y-[30px] min-[1400px]:grid-cols-2">
-          {byCol.map((g) => (
+        <div className="min-w-[910px] [--stage:16%] [--fields:66px_minmax(0,1fr)_164px_124px_120px_68px] [--detail:46px] [@media(max-height:820px)]:[--detail:42px]">
+          <div className="sticky top-0 z-10 grid h-[35px] grid-cols-[var(--stage)_var(--fields)] items-center border-y border-keyline bg-ground text-[13px] font-bold text-mute">
+            <span>Status</span>
+            <span>Priority</span>
+            <span>Task</span>
+            <span>Code</span>
+            <span>Project</span>
+            <span className="text-right">Due</span>
+            <span className="text-right">Estimate</span>
+          </div>
+          {byCol.map(({ cid, items: rows }) => (
             <section
-              key={g.cid}
-              className="flex min-w-0 flex-col gap-0.5"
-              data-testid={`cv-lane-${g.cid}`}
+              key={cid}
+              className="grid grid-cols-[var(--stage)_minmax(0,1fr)] items-start border-b border-keyline"
+              data-testid={`cv-lane-${cid}`}
             >
-              <h3 className="m-0 mb-2 flex items-center gap-2.5 font-normal">
-                <Tick variant={isDone(g.cid) ? "faint" : "live"} />
-                <span className="font-serif text-[21px] italic text-ink">
-                  {colLabel(g.cid)}
-                </span>
+              <h3 className="sticky top-[35px] m-0 flex min-h-[var(--detail)] items-baseline gap-2.5 bg-ground pr-2 text-[17px] font-black leading-[var(--detail)] tracking-[-0.025em]">
+                {colLabel(cid)}
                 <span
-                  className="text-[12.5px] tabular-nums text-mute"
-                  data-testid={`cv-lane-count-${g.cid}`}
+                  className="text-[13px] font-semibold tracking-[-0.01em] text-mute"
+                  data-testid={`cv-lane-count-${cid}`}
                 >
-                  {g.items.length}
+                  {rows.length}
                 </span>
               </h3>
-
-              {g.items.map((t) => {
-                const { done: d, total } = checklistProgress(t.checks);
-
-                return (
-                  <div
-                    key={t.id}
-                    data-testid={`cv-row-${t.id}`}
-                    className="pointer-events-none relative flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[14px] transition-colors hover:bg-raise"
-                  >
-                    <button
-                      type="button"
-                      aria-label={`Edit ${t.code}: ${t.title}`}
-                      className={cn(
-                        "pointer-events-auto absolute inset-0 z-0 cursor-pointer rounded-[10px] bg-transparent p-0 text-left",
-                        FOCUS_RING_NATIVE,
-                      )}
-                      onClick={() => handleEditTask(t.id)}
-                      data-testid={`cv-action-${t.id}`}
-                    />
-                    <span className="flex-shrink-0">
-                      <InlineEditPopover
-                        task={t}
-                        field="priority"
-                        testIdPrefix="cv"
-                        colLabel={colLabel}
-                      >
-                        <PriChip pri={t.priority} />
-                      </InlineEditPopover>
-                    </span>
-                    <TypeChip type={t.task_type} />
-
-                    <span className="w-[168px] min-w-[72px] shrink truncate text-[13px] tabular-nums text-ink-2">
-                      {t.code}
-                    </span>
-
-                    <span className="flex-shrink-0">
-                      <InlineEditPopover
-                        task={t}
-                        field="status"
-                        testIdPrefix="cv"
-                        colLabel={colLabel}
-                      >
-                        <StatePip col={t.status} />
-                      </InlineEditPopover>
-                    </span>
-
-                    <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
-                      {t.blocked && (
-                        <span
-                          className="flex-shrink-0"
-                          data-testid={`cv-hold-${t.id}`}
-                        >
-                          <span className="inline-flex h-[22px] items-center rounded-full bg-[color-mix(in_oklab,var(--hot)_10%,transparent)] px-[9px] text-[12px] text-hot">
-                            Blocked
-                          </span>
-                        </span>
-                      )}
-                      <span
-                        className={cn(
-                          "truncate",
-                          isDone(t.status) ? "text-mute" : "text-ink",
-                        )}
-                        title={t.title}
-                      >
-                        {t.title}
-                      </span>
-                    </span>
-
-                    <span className="min-w-0 max-w-[112px] shrink truncate text-[12.5px] text-mute">
-                      {t.project ?? "—"}
-                    </span>
-
-                    <span className="min-w-0 max-w-[96px] shrink truncate text-[12.5px] text-mute">
-                      {t.assignee ?? "—"}
-                    </span>
-
-                    <span className="w-[34px] flex-shrink-0 text-right text-[12.5px] tabular-nums text-mute">
-                      {total ? `${d}/${total}` : "—"}
-                    </span>
-                  </div>
-                );
-              })}
+              <div className="divide-y divide-rule">
+                {rows.map((task) => (
+                  <CycleRow
+                    key={task.id}
+                    task={task}
+                    colLabel={colLabel}
+                    onEdit={handleEditTask}
+                  />
+                ))}
+              </div>
             </section>
           ))}
         </div>
@@ -437,31 +424,93 @@ export function CycleView({
   );
 }
 
-/** One serif numeral stat: the label sits under the value, right-aligned. */
-function Stat({
-  label,
-  value,
-  hot,
-  className,
+function CycleRow({
+  task,
+  colLabel,
+  onEdit,
 }: {
-  label: string;
-  value: number;
-  /** Marks the value as a warning (data attribute, not a class). */
-  hot?: boolean;
-  className?: string;
+  task: BoardTask;
+  colLabel: ColLabelFn;
+  onEdit: (id: string) => void;
 }) {
+  const { done, total } = checklistProgress(task.checks);
   return (
-    <div className="flex flex-col-reverse items-end gap-1.5">
-      <dt className="text-[12.5px] text-mute">{label}</dt>
-      <dd
+    <div
+      data-testid={`cv-row-${task.id}`}
+      className={cn(
+        "group relative grid min-h-[var(--detail)] grid-cols-[var(--fields)] items-center text-[14px] font-medium hover:bg-hover",
+        isDone(task.status) && "text-mute",
+      )}
+    >
+      <button
+        type="button"
+        aria-label={`Edit ${task.code}: ${task.title}`}
         className={cn(
-          "m-0 font-serif text-[40px] leading-none tabular-nums",
-          className,
+          "absolute inset-0 cursor-pointer scroll-mt-9 bg-transparent",
+          FOCUS_RING_NATIVE,
         )}
-        data-hot={hot ? "true" : undefined}
-      >
-        {value}
-      </dd>
+        onClick={() => onEdit(task.id)}
+        data-testid={`cv-action-${task.id}`}
+      />
+      <div className="flex items-center gap-1 [&_button]:size-6 [&_button]:scroll-mt-9">
+        <InlineEditPopover
+          task={task}
+          field="priority"
+          testIdPrefix="cv"
+          colLabel={colLabel}
+        >
+          <PriChip pri={task.priority} />
+        </InlineEditPopover>
+        <InlineEditPopover
+          task={task}
+          field="status"
+          testIdPrefix="cv"
+          colLabel={colLabel}
+        >
+          <StatePip col={task.status} />
+        </InlineEditPopover>
+      </div>
+      <div className="min-w-0 pr-3">
+        <div className="flex items-baseline gap-2">
+          <span
+            className="truncate font-bold underline-offset-3 group-hover:underline group-focus-within:underline"
+            title={task.title}
+          >
+            {task.title}
+          </span>
+          {task.blocked && (
+            <strong
+              data-testid={`cv-hold-${task.id}`}
+              className="shrink-0 border-b border-dashed text-xs font-black text-ink"
+            >
+              Blocked
+            </strong>
+          )}
+          <TypeChip type={task.task_type} />
+        </div>
+        {(task.assignee || total > 0) && (
+          <div className="flex gap-2 text-xs text-mute">
+            {task.assignee && <span className="truncate">{task.assignee}</span>}
+            {total > 0 && (
+              <span title="Checklist">
+                {done}/{total}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+      <span className="truncate pr-3 text-[13px] text-mute" title={task.code}>
+        {task.code}
+      </span>
+      <span className="truncate pr-2" title={task.project ?? undefined}>
+        {task.project ?? "No project"}
+      </span>
+      <span className="text-right text-[13px]">
+        {task.due ? <TaskDueDate due={task.due} status={task.status} /> : "—"}
+      </span>
+      <span className="truncate text-right" title={task.estimate ?? undefined}>
+        {task.estimate ?? "—"}
+      </span>
     </div>
   );
 }

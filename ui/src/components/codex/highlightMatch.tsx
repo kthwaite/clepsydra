@@ -5,8 +5,8 @@ const escapeRegExp = (value: string) =>
 
 /**
  * Splits `text` on every case-insensitive occurrence of any non-empty needle
- * and wraps the matches in an `accent-tint` mark (the Folio "Linked from"
- * snippet, spec §5.6). Text only — never parsed as HTML.
+ * and underlines the matches in the Folio linked-from snippet.
+ * Text only — never parsed as HTML.
  */
 export function highlightMatch(text: string, needles: string[]): ReactNode {
   const terms = [...new Set(needles.map((n) => n.trim()).filter(Boolean))]
@@ -27,7 +27,7 @@ export function highlightMatch(text: string, needles: string[]): ReactNode {
       <mark
         // biome-ignore lint/suspicious/noArrayIndexKey: parts are positional and never reorder
         key={index}
-        className="rounded-[3px] bg-accent-tint px-0.5 text-ink-2"
+        className="bg-transparent font-bold text-ink underline underline-offset-2"
       >
         {part}
       </mark>

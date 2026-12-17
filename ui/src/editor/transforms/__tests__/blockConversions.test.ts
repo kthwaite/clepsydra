@@ -43,6 +43,29 @@ describe("applyBlockConversion", () => {
     expect(list).toHaveProperty("children.0.children.0.type", "paragraph");
   });
 
+  it("restores the original heading in one undo after formatting its line as a list", () => {
+    const editor = editorWithParagraph("");
+    const heading = {
+      type: "heading" as const,
+      level: 2 as const,
+      children: [{ text: "Title", bold: true as const }],
+    };
+    editor.children = [heading];
+    const point = { path: [0, 0], offset: 2 };
+    editor.selection = { anchor: point, focus: point };
+    applyBlockConversion(editor, {
+      at: [0],
+      conversion: { type: "bulleted-list" },
+    });
+    expect(editor.children[0]).toHaveProperty("children.0.children.0", {
+      type: "paragraph",
+      children: heading.children,
+    });
+    editor.undo();
+    expect(editor.children).toEqual([heading]);
+    expect(editor.selection).toEqual({ anchor: point, focus: point });
+  });
+
   it("BC-03: numbered-list produces an ordered list", () => {
     const editor = editorWithParagraph("");
     applyBlockConversion(editor, {

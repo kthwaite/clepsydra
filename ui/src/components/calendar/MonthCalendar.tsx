@@ -153,7 +153,7 @@ function MonthCaption({ offset }: { offset: number }) {
   return (
     <div
       aria-hidden="true"
-      className="pl-8 font-serif text-[16px] italic leading-none text-mute"
+      className="pl-8 font-[800] tracking-[-0.025em] text-[16px] leading-none text-mute"
     >
       {parseLocalDate(first).toLocaleDateString(undefined, { month: "long" })}
     </div>
@@ -374,10 +374,10 @@ function DayFace({
       className={cn(
         "absolute flex transition-colors",
         variant === "page"
-          ? "inset-[3px] flex-col justify-between rounded-[12px] p-2"
+          ? "inset-[3px] flex-col justify-between p-2"
           : variant === "compact"
-            ? "inset-[2px] flex-col items-center justify-center gap-1 rounded-[10px]"
-            : "inset-[2px] flex-col items-center justify-center gap-[3px] rounded-[10px]",
+            ? "inset-[2px] flex-col items-center justify-center gap-1"
+            : "inset-[2px] flex-col items-center justify-center gap-[3px]",
         variant !== "rail" &&
           (isOutside
             ? "bg-sink/15 group-hover:bg-sink/30"
@@ -573,7 +573,7 @@ export function MonthCalendar({
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <h3
           className={cn(
-            "m-0 mr-auto truncate font-serif italic leading-none text-ink",
+            "m-0 mr-auto truncate font-[800] tracking-[-0.025em] leading-none text-ink",
             variant === "rail" ? "text-[18px]" : "text-[24px]",
           )}
         >
@@ -663,7 +663,7 @@ export function MonthCalendar({
                       <CalendarCell
                         date={date}
                         className={cn(
-                          "group relative block w-full cursor-pointer rounded-[12px]",
+                          "group relative block w-full cursor-pointer",
                           variant === "rail" && "hover:bg-sink/60",
                           rowClass,
                           FOCUS_RING,

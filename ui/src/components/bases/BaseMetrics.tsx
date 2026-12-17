@@ -76,7 +76,7 @@ export function BaseMetrics({
               ? { target, bounded: Math.max(0, Math.min(target, value)) }
               : undefined;
           return (
-            <div key={id} className="min-w-0 rounded-xl bg-raise px-4 py-3">
+            <div key={id} className="min-w-0 bg-raise px-4 py-3">
               <dt className="break-words text-[13px] text-mute">{label}</dt>
               <dd className="mt-1 break-words text-[22px] text-ink tabular-nums">
                 {formatted}
@@ -90,10 +90,10 @@ export function BaseMetrics({
                     aria-valuemax={progress.target}
                     aria-valuenow={progress.bounded}
                     aria-valuetext={`${formatted} of ${formatAggregateValue(progress.target, metric, properties)}`}
-                    className="h-1.5 overflow-hidden rounded-full bg-sink"
+                    className="h-1.5 overflow-hidden bg-sink"
                   >
                     <span
-                      className="block h-full rounded-full bg-accent"
+                      className="block h-full bg-accent"
                       style={{
                         width: `${(progress.bounded / progress.target) * 100}%`,
                       }}

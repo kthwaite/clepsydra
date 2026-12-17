@@ -73,11 +73,11 @@ export function BookBarcodeScanner({
   }, [stop]);
 
   return (
-    <div className="flex flex-col gap-3 rounded-[14px] bg-sink p-3">
+    <div className="flex flex-col gap-3 bg-sink p-3">
       <video
         aria-label="Book barcode camera preview"
         autoPlay
-        className="aspect-[4/3] w-full rounded-[10px] bg-ink object-cover"
+        className="aspect-[4/3] w-full bg-ink object-cover"
         data-testid="book-barcode-video"
         muted
         playsInline

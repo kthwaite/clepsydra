@@ -35,6 +35,7 @@ import {
 import type { PageSummary } from "#/api/types";
 import { slateToMdast } from "#/editor/convert/slate-to-mdast";
 import { renderLeaf } from "#/editor/elements/renderLeaf";
+import { FolioToolbarHost } from "#/editor/CompactToolbar";
 import { SelectionBubbleMenu } from "#/editor/SelectionBubbleMenu";
 import { withSchema } from "#/editor/schema/withSchema";
 import type { CustomEditor } from "#/editor/types";
@@ -241,6 +242,7 @@ beforeEach(() => {
 });
 
 interface HarnessOptions {
+  desktop?: boolean;
   value?: Descendant[];
   selection?: BaseRange;
   readOnly?: boolean;
@@ -248,6 +250,7 @@ interface HarnessOptions {
 }
 
 async function renderBubbleMenu({
+  desktop = false,
   value = PROSE_VALUE,
   selection = PROSE_SELECTION,
   readOnly = false,
@@ -255,6 +258,7 @@ async function renderBubbleMenu({
 }: HarnessOptions = {}) {
   const editor = withReact(withSchema(createEditor()));
   const user = userEvent.setup();
+  const host = desktop ? render(<div />).container : null;
   const result = render(
     <Slate editor={editor} initialValue={value}>
       <Editable
@@ -264,7 +268,9 @@ async function renderBubbleMenu({
           <span {...attributes}>{children}</span>
         )}
       />
-      <SelectionBubbleMenu readOnly={readOnly} pages={pages} />
+      <FolioToolbarHost value={host}>
+        <SelectionBubbleMenu readOnly={readOnly} pages={pages} />
+      </FolioToolbarHost>
     </Slate>,
   );
   const editable = result.container.querySelector<HTMLElement>(
@@ -343,6 +349,58 @@ const HIGHLIGHT_SWATCHES = [
 ] as const;
 
 describe("SelectionBubbleMenu", () => {
+  it("applies desktop pointer and keyboard commands to the existing selection", async () => {
+    const { editor, user, editable } = await renderBubbleMenu({
+      desktop: true,
+    });
+    const tools = within(screen.getByRole("toolbar", { name: "Page tools" }));
+    await user.click(tools.getByRole("button", { name: "Bold" }));
+    expect(selectedLeaf(editor).bold).toBe(true);
+    expect(editor.selection).toEqual(PROSE_SELECTION);
+    tools.getByRole("button", { name: "Italic" }).focus();
+    await user.keyboard("{Enter}");
+    expect(selectedLeaf(editor).italic).toBe(true);
+    await waitFor(() => expect(editable).toHaveFocus());
+    expect(editor.selection).toEqual(PROSE_SELECTION);
+    await user.selectOptions(
+      tools.getByRole("combobox", { name: "Block type" }),
+      "2",
+    );
+    expect(editor.children[0]).toMatchObject({ type: "heading", level: 2 });
+    expect(Node.string(editor)).toBe("format me");
+    await user.click(tools.getByRole("button", { name: "Bulleted list" }));
+    expect(editor.children[0]).toMatchObject({ type: "bulleted-list" });
+    expect(Node.string(editor)).toBe("format me");
+  });
+
+  it("inserts a URL at a caret and returns focus to the document", async () => {
+    const point = { path: [0, 0], offset: 6 };
+    const { editor, user, editable } = await renderBubbleMenu({
+      desktop: true,
+      selection: { anchor: point, focus: point },
+    });
+    await user.click(screen.getByRole("button", { name: "Insert link" }));
+    await user.type(
+      screen.getByRole("combobox", { name: "Link target" }),
+      "https://example.com{Enter}",
+    );
+    expect(Node.string(editor)).toBe("formathttps://example.com me");
+    await waitFor(() => expect(editable).toHaveFocus());
+  });
+
+  it("wraps and unwraps the caret's block without replacing its text", async () => {
+    const point = { path: [0, 0], offset: 2 };
+    const { editor, user } = await renderBubbleMenu({
+      desktop: true,
+      selection: { anchor: point, focus: point },
+    });
+    const quote = screen.getByRole("button", { name: "Block quote" });
+    await user.click(quote);
+    expect(editor.children[0]).toMatchObject({ type: "blockquote" });
+    await user.click(quote);
+    expect(editor.children[0]).toMatchObject({ type: "paragraph" });
+    expect(Node.string(editor)).toBe("format me");
+  });
   it("stays hidden for a collapsed selection", async () => {
     await renderBubbleMenu({
       selection: {

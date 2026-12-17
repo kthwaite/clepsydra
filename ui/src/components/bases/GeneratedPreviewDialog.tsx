@@ -159,10 +159,7 @@ export function GeneratedPreviewDialog({
         </p>
       ) : null}
       {error ? (
-        <p
-          role="alert"
-          className="rounded-xl bg-hot/10 px-3 py-2 text-[13px] text-hot"
-        >
+        <p role="alert" className="bg-hot/10 px-3 py-2 text-[13px] text-hot">
           {error}
         </p>
       ) : null}
@@ -173,7 +170,7 @@ export function GeneratedPreviewDialog({
             snapshot, not a live view.
           </p>
           {preview.modified ? (
-            <div className="rounded-xl bg-hot/10 p-3.5">
+            <div className="bg-hot/10 p-3.5">
               <p role="alert" className="text-[13.5px] text-hot">
                 The saved output was edited outside regeneration. Applying will
                 replace those edits.
@@ -194,11 +191,11 @@ export function GeneratedPreviewDialog({
             <section aria-label="Current generated output">
               <h3 className="mb-2.5 flex items-center gap-2.5">
                 <Tick variant="faint" />
-                <span className="font-serif text-[19px] italic leading-tight text-ink">
+                <span className="font-[800] tracking-[-0.025em] text-[19px] leading-tight text-ink">
                   Current output
                 </span>
               </h3>
-              <div className="codex-prose rounded-xl bg-ground p-4">
+              <div className="codex-prose bg-ground p-4">
                 <BaseRenderedMarkdown
                   content={
                     preview.current_markdown || "No generated output yet."
@@ -210,11 +207,11 @@ export function GeneratedPreviewDialog({
             <section aria-label="Proposed generated output">
               <h3 className="mb-2.5 flex items-center gap-2.5">
                 <Tick variant="live" />
-                <span className="font-serif text-[19px] italic leading-tight text-ink">
+                <span className="font-[800] tracking-[-0.025em] text-[19px] leading-tight text-ink">
                   Proposed output
                 </span>
               </h3>
-              <div className="codex-prose rounded-xl bg-ground p-4">
+              <div className="codex-prose bg-ground p-4">
                 <BaseRenderedMarkdown
                   content={preview.markdown}
                   pagePath={pagePath}

@@ -200,7 +200,6 @@ describe("RepairWorkspace", () => {
   it("heads the workspace with a ticked eyebrow, serif title and issue count", () => {
     mocks.total = 118;
     renderWorkspace();
-    expect(screen.getByText("Vault index")).toBeVisible();
     expect(
       screen.getByRole("heading", { level: 1, name: "Reference repair" }),
     ).toBeVisible();

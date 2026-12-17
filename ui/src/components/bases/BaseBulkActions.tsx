@@ -58,10 +58,7 @@ export function BaseBulkActions({
     }
   };
   return (
-    <section
-      className="space-y-2 rounded-xl bg-sink p-3"
-      aria-label="Bulk actions"
-    >
+    <section className="space-y-2 bg-sink p-3" aria-label="Bulk actions">
       <div className="flex flex-wrap items-center gap-2">
         <span aria-live="polite" className="text-sm">
           {rows.length} selected (loaded rows only)

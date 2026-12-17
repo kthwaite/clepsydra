@@ -70,7 +70,6 @@ export function BookImportModal() {
     <CodexModalShell
       ariaLabel="Add book"
       maxWidthClassName="max-w-[480px]"
-      panelClassName="rounded-[18px]"
       onDismiss={dismiss}
     >
       <form
@@ -80,11 +79,11 @@ export function BookImportModal() {
         <div className="flex flex-col gap-2">
           <span className="flex items-center gap-2.5">
             <Tick />
-            <span className="font-serif text-[19px] italic leading-none text-mute">
+            <span className="font-[800] tracking-[-0.025em] text-[19px] leading-none text-mute">
               ISBN · Open Library
             </span>
           </span>
-          <h2 className="font-serif text-[32px] font-normal leading-[1.1] text-ink">
+          <h2 className="font-black tracking-[-0.04em] text-[32px] leading-[1.1] text-ink">
             Add book
           </h2>
         </div>

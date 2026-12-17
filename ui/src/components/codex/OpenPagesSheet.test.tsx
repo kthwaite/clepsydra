@@ -202,6 +202,22 @@ describe("OpenPagesSheet", () => {
     expect(useWorkspaceStore.getState().tabs).toEqual([]);
   });
 
+  it("discards a pending close-all confirmation when the sheet is dismissed", async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    const { rerender } = render(
+      <OpenPagesSheet isOpen onOpenChange={onOpenChange} />,
+    );
+    await user.click(screen.getByRole("button", { name: "Close all" }));
+    expect(screen.getByRole("button", { name: "Keep them" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    rerender(<OpenPagesSheet isOpen={false} onOpenChange={onOpenChange} />);
+    rerender(<OpenPagesSheet isOpen onOpenChange={onOpenChange} />);
+    expect(screen.getByRole("button", { name: "Close all" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Close all tabs" })).toBeNull();
+  });
+
   it("keeps every page when Close all is cancelled", async () => {
     render(<OpenPagesSheet isOpen onOpenChange={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Close all" }));

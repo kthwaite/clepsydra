@@ -1153,12 +1153,12 @@ describe("feeds route controls", () => {
     expect(routeMocks.fetchMock).not.toHaveBeenCalled();
   });
 
-  it("heads the page with a serif title and the unread and source counts", () => {
+  it("heads the page with a title and the unread and source counts", () => {
     render(<FeedsPage />);
 
     expect(
       screen.getByRole("heading", { level: 1, name: "Feeds" }),
-    ).toHaveClass("font-serif");
+    ).toBeVisible();
     expect(screen.getByText("4 unread · 3 sources")).toBeVisible();
     expect(screen.queryByText(/incoming ledger/i)).not.toBeInTheDocument();
     expect(

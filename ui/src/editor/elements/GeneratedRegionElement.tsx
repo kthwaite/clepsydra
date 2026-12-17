@@ -149,7 +149,7 @@ export function GeneratedRegionElement({
     <div
       {...attributes}
       className={cn(
-        "my-4 min-w-0 rounded-[14px] bg-raise transition-shadow",
+        "my-4 min-w-0 bg-raise transition-shadow",
         (selected || active) && "ring-2 ring-accent",
       )}
       data-testid="generated-region"
@@ -189,7 +189,7 @@ export function GeneratedRegionElement({
             isDisabled={readOnly}
             {...(element.status === "valid" ? { "aria-expanded": active } : {})}
             className={cn(
-              "h-7 rounded-full px-[11px] text-[12.5px] font-normal",
+              "h-7 px-[11px] text-[12.5px] font-normal",
               active &&
                 "bg-accent-tint text-accent data-[hovered]:bg-accent-tint",
             )}
@@ -202,14 +202,14 @@ export function GeneratedRegionElement({
               <Button
                 variant="secondary"
                 size="sm"
-                className="h-7 rounded-full px-[11px] text-[12.5px] font-normal"
+                className="h-7 px-[11px] text-[12.5px] font-normal"
                 onPress={() => setTemplateOpen(true)}
               >
                 Edit template
               </Button>
               <a
                 className={cn(
-                  "rounded-full px-[11px] text-[12.5px] text-accent underline-offset-2 hover:underline",
+                  "px-[11px] text-[12.5px] text-accent underline-offset-2 hover:underline",
                   FOCUS_RING_NATIVE,
                 )}
                 href={`/bases/${encodeURIComponent(element.descriptor.base)}${element.descriptor.view ? `?view=${encodeURIComponent(element.descriptor.view)}` : ""}`}
@@ -219,7 +219,7 @@ export function GeneratedRegionElement({
               <Button
                 variant="secondary"
                 size="sm"
-                className="h-7 rounded-full px-[11px] text-[12.5px] font-normal"
+                className="h-7 px-[11px] text-[12.5px] font-normal"
                 isDisabled={readOnly || !lifecycle || lifecycle.readonly}
                 onPress={() => setPreviewSelection(element.descriptor)}
               >
@@ -244,7 +244,7 @@ export function GeneratedRegionElement({
             {modified ? (
               <p
                 role="status"
-                className="mb-3 rounded-xl bg-hot/10 px-3 py-2 text-[13px] text-hot"
+                className="mb-3 bg-hot/10 px-3 py-2 text-[13px] text-hot"
               >
                 Generated output was modified outside regeneration. Regenerating
                 requires explicit overwrite approval.
@@ -262,7 +262,7 @@ export function GeneratedRegionElement({
             <p role="alert" className="text-[13.5px] text-hot">
               Generated region needs source repair: {element.parseError}
             </p>
-            <pre className="mt-2 overflow-x-auto whitespace-pre-wrap rounded-xl bg-sink p-3 text-[12.5px] text-ink-2">
+            <pre className="mt-2 overflow-x-auto whitespace-pre-wrap bg-sink p-3 text-[12.5px] text-ink-2">
               {element.rawBlock}
             </pre>
           </div>
@@ -349,7 +349,6 @@ export function GeneratedRegionElement({
               Generated region Markdown
               <textarea
                 autoFocus
-                // The source is code: data-code-editor keeps it monospace.
                 data-code-editor=""
                 rows={20}
                 spellCheck={false}
@@ -359,7 +358,7 @@ export function GeneratedRegionElement({
                   setRepairError(null);
                 }}
                 className={cn(
-                  "mt-1.5 block w-full resize-y rounded-xl bg-sink p-3 text-[13px] leading-6 text-ink",
+                  "mt-1.5 block w-full resize-y bg-sink p-3 text-[13px] leading-6 text-ink",
                   FOCUS_RING_NATIVE,
                 )}
               />

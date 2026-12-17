@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ReadingContinues } from "./ReadingContinues";
 
@@ -12,26 +13,21 @@ const ROW = {
 };
 
 describe("ReadingContinues", () => {
-  it("lists books as serif titles over a sink progress track, without rules", () => {
-    const { container } = render(
-      <ReadingContinues rows={[ROW]} onOpen={vi.fn()} onAdvance={vi.fn()} />,
-    );
-    expect(screen.getByText("Ctesibius and the constant head")).toHaveClass(
-      "font-serif",
-    );
-    expect(
-      screen.getByRole("heading", { name: "Reading continues" }),
-    ).toHaveClass("font-serif", "italic");
-    const track = container.querySelector("[data-progress-track]");
-    expect(track).toHaveClass("bg-sink");
-    expect(container.innerHTML).not.toMatch(/border-rule|uppercase/);
-  });
-
-  it("advances progress with a quiet ui button", () => {
+  it("keeps opening a book separate from changing its progress", async () => {
+    const onOpen = vi.fn();
+    const onAdvance = vi.fn();
+    const user = userEvent.setup();
     render(
-      <ReadingContinues rows={[ROW]} onOpen={vi.fn()} onAdvance={vi.fn()} />,
+      <ReadingContinues rows={[ROW]} onOpen={onOpen} onAdvance={onAdvance} />,
     );
-    const advance = screen.getByRole("button", { name: /advance ctesibius/i });
-    expect(advance).toHaveClass("bg-sink", "rounded-[14px]", "h-8");
+    expect(screen.getByText("40/100")).toBeVisible();
+    await user.click(screen.getByText(ROW.title));
+    expect(onOpen).toHaveBeenCalledWith(ROW);
+    expect(onAdvance).not.toHaveBeenCalled();
+    await user.click(
+      screen.getByRole("button", { name: /advance ctesibius/i }),
+    );
+    expect(onAdvance).toHaveBeenCalledWith(ROW, 50);
+    expect(onOpen).toHaveBeenCalledOnce();
   });
 });

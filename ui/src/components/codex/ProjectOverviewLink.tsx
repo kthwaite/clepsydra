@@ -8,7 +8,7 @@ export function ProjectOverviewLink({ project }: { project: string }) {
       to="/projects/$"
       params={{ _splat: project }}
       aria-label={`Project overview: ${project}`}
-      className={cn("rounded text-sm text-accent hover:underline", FOCUS_RING_NATIVE)}
+      className={cn("text-sm text-accent hover:underline", FOCUS_RING_NATIVE)}
     >
       Project overview
     </Link>

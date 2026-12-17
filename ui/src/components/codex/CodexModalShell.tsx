@@ -44,7 +44,7 @@ export function CodexModalShell({
         <RACDialog
           aria-label={ariaLabel}
           className={cn(
-            "overflow-hidden rounded-2xl bg-raise text-ink shadow-xl outline-none max-md:h-full max-md:overflow-y-auto max-md:rounded-none",
+            "overflow-hidden bg-raise text-ink outline-none max-md:h-full max-md:overflow-y-auto md:border md:border-keyline",
             panelClassName,
           )}
         >

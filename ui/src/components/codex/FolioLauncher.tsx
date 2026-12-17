@@ -29,9 +29,9 @@ export function FolioLauncher() {
   const recent = history.slice(0, RECENT_LIMIT);
 
   return (
-    <div className="flex h-full items-center justify-center p-6">
+    <div className="flex min-h-full items-center justify-center p-6">
       <div className="w-full max-w-[520px]">
-        <h1 className="m-0 font-serif text-[44px] leading-none text-ink">
+        <h1 className="m-0 font-black tracking-[-0.04em] text-[44px] leading-none text-ink">
           No page open
         </h1>
 

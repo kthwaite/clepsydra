@@ -520,27 +520,6 @@ describe("KanbanView — column header", () => {
     }
   });
 
-  it("keeps the count pill on one line and unshrinkable", () => {
-    renderBoard();
-    for (const col of columns) {
-      const cnt = screen.getByTestId(`kb-cnt-${col.id}`);
-      expect(cnt).toHaveClass("whitespace-nowrap");
-      expect(cnt).toHaveClass("shrink-0");
-      expect(cnt).toHaveClass("ml-auto");
-    }
-  });
-
-  it("always styles the count in neutral mute", () => {
-    renderBoard();
-    for (const col of columns) {
-      const cnt = screen.getByTestId(`kb-cnt-${col.id}`);
-      expect(cnt).toHaveClass("text-mute");
-      // No per-column inline colour override (the old hot/over branch).
-      expect(cnt.style.color).toBe("");
-      expect(cnt.style.borderColor).toBe("");
-    }
-  });
-
   it("has no fill bar between the header and the body", () => {
     renderBoard();
     expect(screen.queryAllByTestId(/^kb-wip-/)).toHaveLength(0);
@@ -552,17 +531,6 @@ describe("KanbanView — column header", () => {
       for (const el of head.querySelectorAll<HTMLElement>("*")) {
         expect(el.style.width).not.toMatch(/%$/);
       }
-    }
-  });
-
-  it("gives every column header the same fixed height", () => {
-    renderBoard();
-    const classNames = columns.map(
-      (col) => screen.getByTestId(`kb-head-${col.id}`).className,
-    );
-    expect(classNames[0]).toContain("h-11");
-    for (const cls of classNames) {
-      expect(cls).toBe(classNames[0]);
     }
   });
 });
@@ -623,7 +591,7 @@ describe("TaskCard — card anatomy", () => {
     expect(screen.queryByTestId("hold-stamp-t1")).not.toBeInTheDocument();
   });
 
-  it("labels due-date metadata as Due", () => {
+  it("keeps the full ISO date available on the task's due date", () => {
     const taskWithDue: BoardTask = { ...tasks[0], due: "2026-06-08" };
     wrap(
       <KanbanView
@@ -634,9 +602,8 @@ describe("TaskCard — card anatomy", () => {
         showOp={false}
       />,
     );
-    expect(screen.getByTestId("task-card-t1")).toHaveTextContent(
-      "Due 2026-06-08",
-    );
+    const due = screen.getByTitle("Due 2026-06-08");
+    expect(due).toHaveAttribute("datetime", "2026-06-08");
   });
 
   it("shows checklist progress bar with d/total", () => {
@@ -677,10 +644,7 @@ describe("TaskCard — card anatomy", () => {
       />,
     );
     expect(screen.getByText("4/4")).toBeInTheDocument();
-    // The progress bar fill should have cool color (done state)
-    // Check via the parent test id structure
     const card = screen.getByTestId("task-card-t-done");
-    // The fill element turns cobalt when done
     const fill = card.querySelector("i");
     expect(fill).toHaveStyle({ background: "var(--accent)" });
   });
@@ -1326,55 +1290,6 @@ describe("KanbanView — link chip stacking", () => {
     // over those as the column scrolls.
     expect(linkButton.className).not.toMatch(/\bz-(?:10|20|30|40|50)\b/);
     expect(linkButton.className).toContain("z-[1]");
-  });
-});
-
-describe("KanbanView — Stone & Lamp", () => {
-  function renderBoard() {
-    return wrap(
-      <KanbanView
-        colLabel={FIXTURE_COL_LABEL}
-        columns={columns}
-        tasks={tasks}
-        cycles={cycles}
-        showOp={false}
-      />,
-    );
-  }
-
-  it("heads columns with a tick and an italic serif name; Inbox and Done ticks are faint", () => {
-    renderBoard();
-    for (const id of ["INTAKE", "SEALED"]) {
-      const col = screen.getByTestId(`kb-col-${id}`);
-      expect(col.querySelector("[data-tick]")).toHaveClass("bg-faint");
-    }
-    const ready = screen.getByTestId("kb-col-TRIAGE");
-    expect(ready.querySelector("[data-tick]")).toHaveClass("bg-accent");
-    expect(within(ready).getByText(FIXTURE_COL_LABEL("TRIAGE"))).toHaveClass(
-      "font-serif",
-      "italic",
-    );
-  });
-
-  it("draws open cards on raise without borders and done cards without a fill", () => {
-    renderBoard();
-    const open = tasks.find((t) => t.status !== "SEALED");
-    const sealed = tasks.find((t) => t.status === "SEALED");
-    if (!open || !sealed)
-      throw new Error("fixture needs open and sealed tasks");
-    const openCard = screen.getByTestId(`task-card-${open.id}`);
-    expect(openCard).toHaveClass("bg-raise", "rounded-[14px]");
-    expect(openCard.className).not.toMatch(/(^|\s)border(\s|-\[)/);
-    const doneCard = screen.getByTestId(`task-card-${sealed.id}`);
-    expect(doneCard).not.toHaveClass("bg-raise");
-    expect(doneCard.querySelector("[data-card-title]")).toHaveClass(
-      "text-mute",
-    );
-  });
-
-  it("has no caps styling on the board", () => {
-    const { container } = renderBoard();
-    expect(container.querySelector(".uppercase")).toBeNull();
   });
 });
 

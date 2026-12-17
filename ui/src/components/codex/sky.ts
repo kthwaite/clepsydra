@@ -36,8 +36,9 @@ export interface SkyMoon extends MoonInfo {
   rise: string;
   /** Moonset "HH:MM", or "—" without a location or event today. */
   set: string;
-  /** "tonight", "tomorrow", or "in N days". */
+  /** Local calendar dates of the next phase events. */
   nextFull: string;
+  nextNew?: string;
   /** Earth–Moon distance, e.g. "384,400 km". */
   distance: string;
 }
@@ -60,6 +61,11 @@ export function formatMoonTime(date: Date | null): string {
   return date ? formatTimeHM(date) : "—";
 }
 
+const phaseDate = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+});
+
 function skyMoon(now: Date, lat: number | null, lon: number | null): SkyMoon {
   const m = moonAt(
     now,
@@ -69,7 +75,8 @@ function skyMoon(now: Date, lat: number | null, lon: number | null): SkyMoon {
     ...describeMoon({ fraction: m.illumFraction, phase: m.phase }),
     rise: formatMoonTime(m.rise),
     set: formatMoonTime(m.set),
-    nextFull: formatNextFull(now, m.nextFull),
+    nextFull: phaseDate.format(m.nextFull),
+    nextNew: phaseDate.format(m.nextNew),
     distance: formatDistanceKm(m.distanceKm),
   };
 }
@@ -173,17 +180,21 @@ export function deriveSky(
     times.sunset,
     () => getSunTimes(nextLocalDate(now)).sunrise,
   );
+  // At high latitudes a sunrise or sunset may not occur on this day.
+  const hasSunrise = Number.isFinite(displayedSunrise.time.getTime());
+  const hasSunset = Number.isFinite(times.sunset.getTime());
+  const daylightStart = Math.max(now.getTime(), times.sunrise.getTime());
   const remSec = Math.max(
     0,
-    Math.floor((times.sunset.getTime() - now.getTime()) / 1000),
+    Math.floor((times.sunset.getTime() - daylightStart) / 1000),
   );
   return {
     instant: now,
     moon: skyMoon(now, lat, lon),
-    sunrise: formatTimeHM(displayedSunrise.time),
-    sunriseIsTomorrow: displayedSunrise.isTomorrow,
-    sunset: formatTimeHM(times.sunset),
-    lightLeft: formatDurationHM(remSec),
+    sunrise: hasSunrise ? formatTimeHM(displayedSunrise.time) : "—",
+    sunriseIsTomorrow: hasSunrise && displayedSunrise.isTomorrow,
+    sunset: hasSunset ? formatTimeHM(times.sunset) : "—",
+    lightLeft: Number.isFinite(remSec) ? formatDurationHM(remSec) : "—",
     arc: sunArcPosition(now, times.sunrise, times.sunset),
     place: location?.label ?? null,
   };

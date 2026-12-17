@@ -13,6 +13,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
@@ -1224,7 +1225,13 @@ describe("mobile Folio Back", () => {
           readFolioHistoryDestination(router.history.location.state),
         ).toMatchObject({ folioPath: "notes/beta.md" }),
       );
-      await user.click(screen.getByRole("button", { name: "Page actions" }));
+      await user.click(screen.getByRole("tab", { name: "Page" }));
+      await user.click(
+        within(screen.getByRole("tabpanel", { name: "Page" })).getByRole(
+          "button",
+          { name: "Page actions" },
+        ),
+      );
       await user.click(
         await screen.findByRole("button", { name: "Complete page archival" }),
       );

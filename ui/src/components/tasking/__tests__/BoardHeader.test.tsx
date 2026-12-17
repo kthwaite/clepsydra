@@ -248,7 +248,7 @@ describe("BoardHeader", () => {
     expect(screen.getByTestId("filter-bar-count")).toHaveTextContent("1 of 3");
   });
 
-  describe("Stone & Lamp header", () => {
+  describe("Board scope and progress", () => {
     it("titles a scoped board with the project name", () => {
       useBoardStore.setState({ opFilter: PROJECT_SCOPES[0].key });
       renderHeader({ activeOp: operations[0] });

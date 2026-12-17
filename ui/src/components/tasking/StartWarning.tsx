@@ -16,7 +16,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useState } from "react";
 import type { BoardResponse, BoardTask } from "#/api/board";
 import { queryKeys } from "#/api/keys";
-import { Tick } from "#/components/codex/Tick";
 import { Button } from "#/components/ui/button";
 import {
   BOARD_MODAL_WIDTHS,
@@ -96,13 +95,7 @@ function StartWarningDialog({
     >
       <div className="flex items-start gap-3 pt-6 pr-5 pl-7">
         <div className="flex flex-col gap-2">
-          <span className="flex items-center gap-2.5">
-            <Tick />
-            <span className="font-serif text-[19px] italic text-mute">
-              Blocked
-            </span>
-          </span>
-          <h2 className="m-0 font-serif text-[28px] font-normal leading-none text-ink">
+          <h2 className="m-0 text-[25px] leading-tight font-[850] tracking-[-0.04em] text-ink">
             Start anyway?
           </h2>
         </div>
@@ -118,7 +111,7 @@ function StartWarningDialog({
           {blockers.map((b) => (
             <li
               key={b.id}
-              className="flex items-baseline gap-2.5 rounded-[10px] bg-sink px-3 py-2 text-[13.5px]"
+              className="flex items-baseline gap-2.5 border-t border-rule py-2 text-[13.5px]"
             >
               <span className="shrink-0 tabular-nums text-ink-2">{b.code}</span>
               <span className="min-w-0 flex-1 truncate text-ink">
@@ -132,10 +125,10 @@ function StartWarningDialog({
         </ul>
       </div>
 
-      <div className="flex items-center justify-end gap-2.5 bg-ground px-5 pt-4 pb-4.5">
+      <div className="flex items-center justify-end gap-2.5 border-t border-rule px-5 py-3">
         <Button
           variant="secondary"
-          className="h-10 rounded-full"
+          className="h-10"
           onPress={onCancel}
           data-testid="start-warning-cancel"
         >

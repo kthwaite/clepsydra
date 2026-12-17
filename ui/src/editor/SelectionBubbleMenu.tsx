@@ -27,6 +27,7 @@ import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -34,6 +35,8 @@ import {
   useState,
 } from "react";
 import { TooltipTrigger } from "react-aria-components";
+import { createPortal } from "react-dom";
+import { CompactToolbar, FolioToolbarHost } from "./CompactToolbar";
 import {
   type BaseRange,
   Editor,
@@ -272,10 +275,7 @@ function ColourPanel({
   onApply,
 }: ColourPanelProps) {
   return (
-    <fieldset
-      id={id}
-      className="m-0 flex items-center gap-1 rounded-full bg-sink p-1"
-    >
+    <fieldset id={id} className="m-0 flex items-center gap-1 bg-sink p-1">
       <legend className="sr-only">{paletteName}</legend>
       {swatches.map((swatch) => (
         <TooltipTrigger key={swatch.value} delay={300} closeDelay={0}>
@@ -289,7 +289,7 @@ function ColourPanel({
           >
             <span
               aria-hidden="true"
-              className="h-4 w-4 rounded-full shadow-[inset_0_0_0_1px_var(--color-rule)]"
+              className="h-4 w-4 border border-rule"
               style={{ backgroundColor: swatch.value }}
             />
           </IconButton>
@@ -302,7 +302,7 @@ function ColourPanel({
         type="color"
         value={nativeColourValue(textNodes, mark, customDefault)}
         className={cn(
-          "h-7 w-7 cursor-pointer rounded-full bg-transparent p-0.5",
+          "h-7 w-7 cursor-pointer bg-transparent p-0.5",
           FOCUS_RING_NATIVE,
         )}
         onChange={(event) => onApply(event.currentTarget.value)}
@@ -324,6 +324,7 @@ export function SelectionBubbleMenu({
   pages,
 }: SelectionBubbleMenuProps) {
   const editor = useSlate();
+  const host = useContext(FolioToolbarHost);
   const selection = editor.selection;
   const highlightPanelId = useId();
   const textPanelId = useId();
@@ -332,7 +333,6 @@ export function SelectionBubbleMenu({
   const previousSelectionRef = useRef<BaseRange | null>(null);
   const [openPalette, setOpenPalette] = useState<OpenPalette>(null);
   const [linkMode, setLinkMode] = useState<LinkMode | null>(null);
-  const linkOpen = linkMode !== null;
 
   const inspection =
     !readOnly && selection && !Range.isCollapsed(selection)
@@ -347,8 +347,21 @@ export function SelectionBubbleMenu({
       !inspection.touchesCode,
   );
 
-  if (visible && selection) {
-    preservedRangeRef.current = cloneRange(selection);
+  const caret = host && !readOnly && selection && Range.isCollapsed(selection);
+  const marks = caret ? Editor.marks(editor) : null;
+  const canFormat =
+    visible ||
+    Boolean(
+      caret &&
+        !marks?.code &&
+        !Editor.above(editor, {
+          match: (node) =>
+            SlateElement.isElement(node) &&
+            (node.type === "code-block" || editor.isVoid(node)),
+        }),
+    );
+  if ((visible || caret) && selection) {
+    preservedRangeRef.current = selection;
   }
 
   useEffect(() => {
@@ -356,12 +369,12 @@ export function SelectionBubbleMenu({
     const selectionChanged = previousSelection
       ? !selection || !Range.equals(previousSelection, selection)
       : selection !== null;
-    if (selectionChanged || !visible) {
+    if (selectionChanged || !canFormat) {
       setOpenPalette(null);
       setLinkMode(null);
     }
     previousSelectionRef.current = selection ? cloneRange(selection) : null;
-  }, [selection, visible]);
+  }, [selection, canFormat]);
 
   const reference = useMemo(
     () =>
@@ -389,6 +402,12 @@ export function SelectionBubbleMenu({
       const preservedRange = preservedRangeRef.current;
       if (!preservedRange) return;
 
+      // Slate ignores blur while syncing the DOM selection. A quick keyboard
+      // command can land in that window, so return actual focus before
+      // applying the saved range rather than relying on Slate's focus flag.
+      if (host?.contains(host.ownerDocument.activeElement)) {
+        ReactEditor.toDOMNode(editor, editor).focus({ preventScroll: true });
+      }
       Transforms.select(editor, cloneRange(preservedRange));
       Editor.withoutNormalizing(editor, apply);
 
@@ -397,7 +416,7 @@ export function SelectionBubbleMenu({
       }
       ReactEditor.focus(editor);
     },
-    [editor],
+    [editor, host],
   );
 
   const toggleBooleanMark = useCallback(
@@ -442,7 +461,7 @@ export function SelectionBubbleMenu({
       })
     : null;
   const linkable = Boolean(
-    visible &&
+    canFormat &&
       selection &&
       startBlock &&
       endBlock &&
@@ -473,10 +492,17 @@ export function SelectionBubbleMenu({
       setLinkMode(null);
       return;
     }
-    if (!label) return;
     Transforms.select(editor, cloneRange(range));
     if (kind === "page") {
-      Transforms.insertNodes(editor, makeWikilink({ target, alias: label }));
+      Transforms.insertNodes(
+        editor,
+        makeWikilink({ target, alias: label || undefined }),
+      );
+    } else if (!label) {
+      Transforms.insertNodes(
+        editor,
+        makeLink({ url: target, children: [{ text: target }] }),
+      );
     } else {
       Transforms.wrapNodes(editor, makeLink({ url: target }), {
         at: range,
@@ -487,149 +513,178 @@ export function SelectionBubbleMenu({
     ReactEditor.focus(editor);
   };
 
-  if (!visible || !selection || !inspection || !reference) return null;
+  const linkPicker = linkMode && selection && (
+    <SelectionLinkPicker
+      key={linkMode}
+      id={linkPanelId}
+      mode={linkMode}
+      pages={pages}
+      initialQuery={linkMode === "all" ? "" : Editor.string(editor, selection)}
+      onInsert={(target, kind) => {
+        if (editor.selection && Range.equals(editor.selection, selection)) {
+          insertLink(target, kind);
+        }
+      }}
+      onCancel={() => {
+        setLinkMode(null);
+        ReactEditor.focus(editor);
+      }}
+    />
+  );
+  const toolbar =
+    host && !readOnly
+      ? createPortal(
+          <>
+            <CompactToolbar
+              canFormat={canFormat}
+              markState={(mark) =>
+                inspection
+                  ? booleanMarkState(inspection.textNodes, mark)
+                  : Boolean(marks?.[mark])
+              }
+              toggle={toggleBooleanMark}
+              apply={applyToPreservedRange}
+              linkable={linkable}
+              linkOpen={linkMode === "all"}
+              linkPanelId={linkPanelId}
+              openLink={() => openLinkPicker("all")}
+            />
+            {caret && linkPicker && (
+              <div className="absolute top-full left-0 z-50 border border-keyline bg-raise">
+                {linkPicker}
+              </div>
+            )}
+          </>,
+          host,
+        )
+      : null;
+  if (!visible || !selection || !inspection || !reference) return toolbar;
 
   return (
-    <div
-      ref={refs.setFloating}
-      role="toolbar"
-      aria-label="Text formatting"
-      className="fixed z-50 flex flex-col gap-1 rounded-2xl bg-raise p-1 text-ink shadow-lg"
-      style={floatingStyles}
-    >
-      <div className="flex items-center gap-0.5">
-        {BOOLEAN_CONTROLS.map(({ label, mark, Icon }) => {
-          const state = booleanMarkState(inspection.textNodes, mark);
-          return (
-            <TooltipIconButton
-              key={mark}
-              label={label}
-              pressed={state}
-              onPress={() => toggleBooleanMark(mark, state)}
-            >
-              <Icon />
-            </TooltipIconButton>
-          );
-        })}
-        <TooltipIconButton
-          label="Bulleted list"
-          onPress={() =>
-            applyToPreservedRange(() =>
-              applySelectionList(editor, "bulleted-list"),
-            )
-          }
-        >
-          <List />
-        </TooltipIconButton>
-        <TooltipIconButton
-          label="Numbered list"
-          onPress={() =>
-            applyToPreservedRange(() =>
-              applySelectionList(editor, "numbered-list"),
-            )
-          }
-        >
-          <ListOrdered />
-        </TooltipIconButton>
-        {linkable && (
-          <>
-            <TooltipIconButton
-              label="Add link"
-              controls={linkPanelId}
-              expanded={linkMode === "all"}
-              onPress={() => openLinkPicker("all")}
-            >
-              <Link2 />
-            </TooltipIconButton>
-            <TooltipIconButton
-              label="Quick wiki link"
-              controls={linkPanelId}
-              expanded={linkMode === "wiki"}
-              onPress={() => openLinkPicker("wiki")}
-            >
-              <Brackets />
-            </TooltipIconButton>
-            <TooltipIconButton
-              label="Quick person link"
-              controls={linkPanelId}
-              expanded={linkMode === "person"}
-              onPress={() => openLinkPicker("person")}
-            >
-              <UserRound />
-            </TooltipIconButton>
-          </>
-        )}
-        <span aria-hidden="true" className="mx-1 h-4 w-px bg-sink" />
-        <TooltipIconButton
-          label="Highlight colour"
-          controls={highlightPanelId}
-          expanded={openPalette === "highlight"}
-          onPress={() =>
-            setOpenPalette((current) =>
-              current === "highlight" ? null : "highlight",
-            )
-          }
-        >
-          <Highlighter />
-        </TooltipIconButton>
-        <TooltipIconButton
-          label="Text colour"
-          controls={textPanelId}
-          expanded={openPalette === "text"}
-          onPress={() =>
-            setOpenPalette((current) => (current === "text" ? null : "text"))
-          }
-        >
-          <Palette />
-        </TooltipIconButton>
-      </div>
-      {linkOpen && (
-        <SelectionLinkPicker
-          key={linkMode}
-          id={linkPanelId}
-          mode={linkMode}
-          pages={pages}
-          initialQuery={
-            linkMode === "all" ? "" : Editor.string(editor, selection)
-          }
-          onInsert={(target, kind) => {
-            if (editor.selection && Range.equals(editor.selection, selection)) {
-              insertLink(target, kind);
+    <>
+      {toolbar}
+      <div
+        ref={refs.setFloating}
+        role="toolbar"
+        aria-label="Text formatting"
+        className="fixed z-50 flex max-w-[calc(100vw-24px)] flex-col gap-1 border border-keyline bg-raise p-1 text-ink"
+        style={floatingStyles}
+      >
+        <div className="flex flex-wrap items-center gap-0.5">
+          {BOOLEAN_CONTROLS.map(({ label, mark, Icon }) => {
+            const state = booleanMarkState(inspection.textNodes, mark);
+            return (
+              <TooltipIconButton
+                key={mark}
+                label={label}
+                pressed={state}
+                onPress={() => toggleBooleanMark(mark, state)}
+              >
+                <Icon />
+              </TooltipIconButton>
+            );
+          })}
+          <TooltipIconButton
+            label="Bulleted list"
+            onPress={() =>
+              applyToPreservedRange(() =>
+                applySelectionList(editor, "bulleted-list"),
+              )
             }
-          }}
-          onCancel={() => {
-            setLinkMode(null);
-            ReactEditor.focus(editor);
-          }}
-        />
-      )}
+          >
+            <List />
+          </TooltipIconButton>
+          <TooltipIconButton
+            label="Numbered list"
+            onPress={() =>
+              applyToPreservedRange(() =>
+                applySelectionList(editor, "numbered-list"),
+              )
+            }
+          >
+            <ListOrdered />
+          </TooltipIconButton>
+          {linkable && (
+            <>
+              <TooltipIconButton
+                label="Add link"
+                controls={linkPanelId}
+                expanded={linkMode === "all"}
+                onPress={() => openLinkPicker("all")}
+              >
+                <Link2 />
+              </TooltipIconButton>
+              <TooltipIconButton
+                label="Quick wiki link"
+                controls={linkPanelId}
+                expanded={linkMode === "wiki"}
+                onPress={() => openLinkPicker("wiki")}
+              >
+                <Brackets />
+              </TooltipIconButton>
+              <TooltipIconButton
+                label="Quick person link"
+                controls={linkPanelId}
+                expanded={linkMode === "person"}
+                onPress={() => openLinkPicker("person")}
+              >
+                <UserRound />
+              </TooltipIconButton>
+            </>
+          )}
+          <span aria-hidden="true" className="mx-1 h-4 w-px bg-sink" />
+          <TooltipIconButton
+            label="Highlight colour"
+            controls={highlightPanelId}
+            expanded={openPalette === "highlight"}
+            onPress={() =>
+              setOpenPalette((current) =>
+                current === "highlight" ? null : "highlight",
+              )
+            }
+          >
+            <Highlighter />
+          </TooltipIconButton>
+          <TooltipIconButton
+            label="Text colour"
+            controls={textPanelId}
+            expanded={openPalette === "text"}
+            onPress={() =>
+              setOpenPalette((current) => (current === "text" ? null : "text"))
+            }
+          >
+            <Palette />
+          </TooltipIconButton>
+        </div>
+        {linkPicker}
 
-      {openPalette === "highlight" ? (
-        <ColourPanel
-          id={highlightPanelId}
-          paletteName="Highlight colour palette"
-          customName="Custom highlight colour"
-          customDefault="#fef08a"
-          clearName="Clear highlight colour"
-          mark="backgroundColor"
-          swatches={HIGHLIGHT_SWATCHES}
-          textNodes={inspection.textNodes}
-          onApply={(value) => applyColour("backgroundColor", value)}
-        />
-      ) : null}
-      {openPalette === "text" ? (
-        <ColourPanel
-          id={textPanelId}
-          paletteName="Text colour palette"
-          customName="Custom text colour"
-          customDefault="#334155"
-          clearName="Clear text colour"
-          mark="color"
-          swatches={TEXT_SWATCHES}
-          textNodes={inspection.textNodes}
-          onApply={(value) => applyColour("color", value)}
-        />
-      ) : null}
-    </div>
+        {openPalette === "highlight" ? (
+          <ColourPanel
+            id={highlightPanelId}
+            paletteName="Highlight colour palette"
+            customName="Custom highlight colour"
+            customDefault="#fef08a"
+            clearName="Clear highlight colour"
+            mark="backgroundColor"
+            swatches={HIGHLIGHT_SWATCHES}
+            textNodes={inspection.textNodes}
+            onApply={(value) => applyColour("backgroundColor", value)}
+          />
+        ) : null}
+        {openPalette === "text" ? (
+          <ColourPanel
+            id={textPanelId}
+            paletteName="Text colour palette"
+            customName="Custom text colour"
+            customDefault="#334155"
+            clearName="Clear text colour"
+            mark="color"
+            swatches={TEXT_SWATCHES}
+            textNodes={inspection.textNodes}
+            onApply={(value) => applyColour("color", value)}
+          />
+        ) : null}
+      </div>
+    </>
   );
 }

@@ -47,7 +47,7 @@ export const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
 };
 
 const INPUT = cn(
-  "block h-10 w-full rounded-full bg-sink px-4 text-[14px] text-ink placeholder:text-mute aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-hot",
+  "block h-10 w-full bg-sink px-4 text-[14px] text-ink placeholder:text-mute aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-hot",
   FOCUS_RING_NATIVE,
 );
 
@@ -155,7 +155,7 @@ function OptionEditor({
             return (
               <li
                 key={option}
-                className="flex min-h-9 shrink-0 flex-wrap items-center gap-1 rounded-[10px] bg-ground py-0.5 pr-1.5 pl-3"
+                className="flex min-h-9 shrink-0 flex-wrap items-center gap-1 bg-ground py-0.5 pr-1.5 pl-3"
               >
                 {editingOption === option ? (
                   <>
@@ -208,7 +208,7 @@ function OptionEditor({
                       <select
                         aria-label={`Lifecycle group for ${option}`}
                         className={cn(
-                          "rounded-full bg-sink px-2 py-1 text-sm",
+                          "bg-sink px-2 py-1 text-sm",
                           FOCUS_RING_NATIVE,
                         )}
                         value={typeof entry === "string" ? "" : entry.group}
@@ -389,13 +389,7 @@ export function PropertyDefinitionEditor({
         tabIndex={-1}
         className={FOCUS_RING_NATIVE}
       >
-        <td
-          className={cn(
-            cell,
-            "rounded-tl-xl py-1.5 text-center",
-            !open && "rounded-bl-xl",
-          )}
-        >
+        <td className={cn(cell, "py-1.5 text-center", !open && "")}>
           <ReorderHandle
             label={property.key}
             setHandle={setHandle}
@@ -412,17 +406,11 @@ export function PropertyDefinitionEditor({
           {property.key}
         </th>
         <td className={cn(cell, "py-2.5 pr-2")}>
-          <span className="inline-block max-w-full break-words rounded-full bg-sink px-2.5 py-0.5 text-[12.5px] text-ink-2">
+          <span className="inline-block max-w-full break-words bg-sink px-2.5 py-0.5 text-[12.5px] text-ink-2">
             {propertySummary(property.definition)}
           </span>
         </td>
-        <td
-          className={cn(
-            cell,
-            "rounded-tr-xl py-1.5 pr-1.5",
-            !open && "rounded-br-xl",
-          )}
-        >
+        <td className={cn(cell, "py-1.5 pr-1.5", !open && "")}>
           <fieldset className="m-0 flex flex-wrap items-center justify-end gap-0.5 p-0">
             <legend className="sr-only">Actions for {property.key}</legend>
             <MoveButtons
@@ -470,11 +458,11 @@ export function PropertyDefinitionEditor({
               that gap so a row and its editor read as one raise surface. */}
           <td
             colSpan={4}
-            className="relative rounded-b-xl bg-raise px-4 pt-1 pb-5 before:absolute before:inset-x-0 before:-top-1.5 before:h-1.5 before:bg-raise sm:pr-[22px] sm:pl-9"
+            className="relative bg-raise px-4 pt-1 pb-5 before:absolute before:inset-x-0 before:-top-1.5 before:h-1.5 before:bg-raise sm:pr-[22px] sm:pl-9"
           >
             <div className="flex flex-col gap-5">
               {renaming && (
-                <div className="rounded-xl bg-sink p-3">
+                <div className="bg-sink p-3">
                   <label className="flex flex-col gap-1.5 text-[12.5px] text-mute">
                     New key for {property.key}
                     <input

@@ -1,7 +1,7 @@
 /**
  * CycleStrip — the cycle picker at the top of the Cycle view.
  *
- * A sink track of tabs: one per cycle (state dot, code, state word), then
+ * When the scope rail is collapsed, one tab per cycle, then
  * Backlog with its unassigned-task count, then a "New cycle" button outside
  * the tablist. Selecting a tab writes `cycleSel` — the same store key the
  * ScopeRail uses — so the rail and the strip always agree.
@@ -22,33 +22,10 @@ import { cycleStateLabel } from "./board-constants";
 const BACKLOG_KEY = "BACKLOG";
 
 const TAB = cn(
-  "flex h-[30px] cursor-pointer items-center gap-2 rounded-full px-3.5 text-mute transition-colors",
-  "data-[hovered]:text-ink data-[selected]:bg-raise data-[selected]:font-medium data-[selected]:text-ink",
+  "flex min-h-9 cursor-pointer items-center gap-2 border-b-[3px] border-transparent text-mute",
+  "data-[hovered]:text-ink data-[selected]:border-ink data-[selected]:font-extrabold data-[selected]:text-ink",
   FOCUS_RING,
 );
-
-/** State word colour: active cobalt, the rest mute (faint is decoration only). */
-function stateWordClass(state: string): string {
-  if (state === "ACTIVE") return "text-accent";
-  return "text-mute";
-}
-
-/** 6px state dot: active cobalt, planned outline, closed faint. */
-function StateDot({ state }: { state: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "inline-block h-1.5 w-1.5 flex-shrink-0 rounded-full",
-        state === "ACTIVE" && "bg-accent",
-        state === "CLOSED" && "bg-faint",
-        state !== "ACTIVE" &&
-          state !== "CLOSED" &&
-          "shadow-[inset_0_0_0_1.5px_var(--mute)]",
-      )}
-    />
-  );
-}
 
 interface CycleStripProps {
   cycles: BoardCycle[];
@@ -67,18 +44,17 @@ export function CycleStrip({
   const openCycleModal = useBoardStore((s) => s.openCycleModal);
 
   return (
-    <div className="flex flex-wrap items-center gap-1 self-start rounded-[20px] bg-sink p-1 text-[13px]">
+    <div className="flex flex-wrap items-center gap-x-5 border-b border-rule text-[13px] font-[620]">
       <Tabs
         selectedKey={selectedCode}
         onSelectionChange={(key) => setCycleSel(String(key))}
         keyboardActivation="manual"
       >
-        <TabList aria-label="Cycles" className="flex flex-wrap gap-1">
+        <TabList aria-label="Cycles" className="flex flex-wrap gap-x-5">
           {cycles.map((c) => (
             <Tab key={c.code} id={c.code} className={TAB}>
-              <StateDot state={c.state} />
               {c.code}
-              <span className={cn("font-normal", stateWordClass(c.state))}>
+              <span className="font-medium text-mute">
                 {cycleStateLabel(c.state)}
               </span>
             </Tab>
@@ -94,7 +70,7 @@ export function CycleStrip({
       <Button
         variant="ghost"
         size="sm"
-        className="ml-1 h-[30px] text-accent data-[hovered]:text-accent"
+        className="ml-auto"
         onPress={() => openCycleModal({ kind: "new" })}
       >
         New cycle

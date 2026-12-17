@@ -41,7 +41,7 @@ export function ShortcutHelpModal() {
       widthClassName="w-[92%]"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h2 className="font-serif text-[30px] leading-none text-ink md:text-[36px]">
+        <h2 className="font-black tracking-[-0.04em] text-[30px] leading-none text-ink md:text-[36px]">
           Keyboard shortcuts
         </h2>
         <span className="flex-1" />
@@ -57,7 +57,7 @@ export function ShortcutHelpModal() {
           >
             <h3 className="flex items-center gap-2.5">
               <Tick />
-              <span className="font-serif text-[20px] italic text-mute">
+              <span className="font-[800] tracking-[-0.025em] text-[20px] text-mute">
                 {group}
               </span>
             </h3>

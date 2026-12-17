@@ -194,7 +194,7 @@ export function TagConditionEditor({
       ) : null}
 
       <details className="text-[12.5px] text-mute">
-        <summary className={`cursor-pointer rounded-sm ${FOCUS_RING_NATIVE}`}>
+        <summary className={`cursor-pointer ${FOCUS_RING_NATIVE}`}>
           Tag options
         </summary>
         <Button size="sm" variant="ghost" onPress={() => setAdvanced(true)}>

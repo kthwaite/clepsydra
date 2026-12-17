@@ -1,16 +1,12 @@
 /**
  * OpenCycleModal — confirm opening (activating) a cycle.
  *
- * Design: the Stone & Lamp vocabulary of TaskingSealCycle (spec §5.5/§5.6):
- * tick + italic serif eyebrow, serif title and figures, primary commit.
- *
  * Opened by openCycleModal({ kind: "open", cycleId }).
  * On success: closeCycleModal + setCycleSel(cycle.code).
  */
 
 import type { BoardCycle, BoardTask } from "#/api/board";
 import { usePatchCycle } from "#/api/board";
-import { Tick } from "#/components/codex/Tick";
 import { Button } from "#/components/ui/button";
 import { useBoardStore } from "#/store/board";
 import { BoardModalFrame, ModalEscChip } from "./BoardModalFrame";
@@ -19,7 +15,7 @@ import { cycleStats } from "./board-stats";
 
 // ── shared pieces ─────────────────────────────────────────────────────────────
 
-/** One summary figure: mute label under a serif tabular numeral. */
+/** One summary figure: mute label under a tabular numeral. */
 function OpenStat({
   label,
   value,
@@ -35,7 +31,7 @@ function OpenStat({
     <div className="flex flex-col-reverse gap-1.5">
       <dt className="text-[12.5px] text-mute">{label}</dt>
       <dd
-        className={`m-0 font-serif text-[36px] leading-none tabular-nums ${tone}`}
+        className={`m-0 font-black tracking-[-0.04em] text-[36px] leading-none tabular-nums ${tone}`}
         data-testid={testId}
       >
         {value}
@@ -56,12 +52,12 @@ function OpenNote({
 }) {
   return (
     <p
-      className="m-0 flex items-start gap-2.5 rounded-xl bg-sink px-4 py-3 text-[13.5px] leading-snug text-ink-2"
+      className="m-0 flex items-start gap-2.5 bg-sink px-4 py-3 text-[13.5px] leading-snug text-ink-2"
       data-testid={testId}
     >
       <span
         aria-hidden
-        className={`mt-[6px] h-[7px] w-[7px] flex-shrink-0 rounded-[1px] ${tone}`}
+        className={`mt-[6px] h-[7px] w-[7px] flex-shrink-0 ${tone}`}
       />
       <span>{children}</span>
     </p>
@@ -116,16 +112,9 @@ export function OpenCycleModal({ cycle, cycles, tasks }: OpenCycleModalProps) {
       modalTestId="open-cycle-modal"
       onClose={closeCycleModal}
     >
-      {/* Header: tick eyebrow + serif title */}
       <div className="flex items-start gap-3 pt-[26px] pr-[22px] pl-8">
         <div className="flex flex-col gap-2">
-          <span className="flex items-center gap-2.5">
-            <Tick />
-            <span className="font-serif text-[19px] italic text-mute">
-              Cycle
-            </span>
-          </span>
-          <h2 className="m-0 font-serif text-[36px] font-normal leading-none tracking-[-0.01em] text-ink">
+          <h2 className="m-0 font-black tracking-[-0.04em] text-[36px] leading-none text-ink">
             Start cycle
           </h2>
         </div>
@@ -192,7 +181,7 @@ export function OpenCycleModal({ cycle, cycles, tasks }: OpenCycleModalProps) {
         </span>
         <Button
           variant="secondary"
-          className="h-10 rounded-full"
+          className="h-10"
           onPress={closeCycleModal}
           data-testid="open-cycle-cancel"
         >

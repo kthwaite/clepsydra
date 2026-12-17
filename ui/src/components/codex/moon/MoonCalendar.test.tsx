@@ -25,9 +25,7 @@ function setup(selected = TODAY) {
 describe("MoonCalendar", () => {
   it("titles the month and lays out 31 day buttons", () => {
     setup();
-    expect(screen.getByRole("heading", { name: "October 2026" })).toHaveClass(
-      "font-serif",
-    );
+    expect(screen.getByRole("heading", { name: "October 2026" })).toBeVisible();
     const group = screen.getByRole("group", { name: "October 2026" });
     expect(within(group).getAllByRole("button")).toHaveLength(31);
     // Thursday 1st sits after three blanks.
@@ -42,14 +40,14 @@ describe("MoonCalendar", () => {
     expect(within(cell).getByTestId("phase-glyph")).toBeInTheDocument();
   });
 
-  it("marks the selected day pressed and today in accent", () => {
+  it("distinguishes the selected day from today's date", () => {
     setup(new Date(2026, 9, 26, 9));
     expect(
       screen.getByRole("button", { name: /^Monday 26 October/ }),
     ).toHaveAttribute("aria-pressed", "true");
     const today = screen.getByRole("button", { name: /^Saturday 3 October/ });
     expect(today).toHaveAttribute("aria-pressed", "false");
-    expect(today).toHaveClass("text-accent");
+    expect(today).toHaveAttribute("aria-current", "date");
   });
 
   it("lists the month's quarter events by date", () => {

@@ -279,7 +279,7 @@ export function FilterComparisonEditor({
 
   const labelClass = "text-[12.5px] text-mute";
   const controlClass = cn(
-    "mt-1 h-10 w-full min-w-0 rounded-full bg-sink px-4 text-[14px] text-ink placeholder:text-mute disabled:cursor-not-allowed disabled:opacity-45 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-hot",
+    "mt-1 h-10 w-full min-w-0 bg-sink px-4 text-[14px] text-ink placeholder:text-mute disabled:cursor-not-allowed disabled:opacity-45 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-hot",
     FOCUS_RING_NATIVE,
   );
   const inputType =

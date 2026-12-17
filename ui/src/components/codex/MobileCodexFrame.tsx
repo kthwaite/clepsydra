@@ -9,7 +9,7 @@ import {
   Settings,
   Sun,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import type { CodexFrameChromeProps } from "#/components/codex/CodexFrame";
 import { OpenPagesSheet } from "#/components/codex/OpenPagesSheet";
@@ -41,8 +41,28 @@ const SLOT_ICON: Partial<Record<MobileSlot, LucideIcon>> = {
   folio: Files,
 };
 
-/** The mobile companion shell (spec §9 Q3): a quiet top bar with the status
- *  dot, and a five-slot bottom bar. */
+/** The on-screen keyboard can shrink only the visual viewport. Reserve that
+ *  space below the bar so the routed scroller and sticky actions shrink too.
+ *  Pinch zoom should pan freely rather than reflowing the workspace. */
+function reserveKeyboardSpace(nav: HTMLElement | null) {
+  const viewport = window.visualViewport;
+  if (!viewport || !nav) return;
+  const update = () => {
+    const inset =
+      viewport.scale === 1
+        ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
+        : 0;
+    nav.style.marginBottom = inset ? `${inset}px` : "";
+  };
+  update();
+  viewport.addEventListener("resize", update);
+  viewport.addEventListener("scroll", update);
+  return () => {
+    viewport.removeEventListener("resize", update);
+    viewport.removeEventListener("scroll", update);
+  };
+}
+
 export function MobileCodexFrame({
   bottomSlot,
   forceView,
@@ -57,8 +77,8 @@ export function MobileCodexFrame({
   const openTab = useOpenTab();
   const activateTab = useActivateTabWithFolioHistory();
   const leaveWorkspace = useLeaveFolioWorkspace();
-  const pageCount = useWorkspaceStore(
-    (s) => s.tabs.filter((tab) => tab.type === "page").length,
+  const pageCount = useWorkspaceStore((s) =>
+    s.tabs.reduce((n, tab) => (tab.type === "page" ? n + 1 : n), 0),
   );
   const [pagesOpen, setPagesOpen] = useState(false);
   const ownBar = useMobileChrome((s) => s.ownBar);
@@ -74,34 +94,38 @@ export function MobileCodexFrame({
     <>
       {/* Folio carries its own page bar (MobileFolioLayout). */}
       {!(view === "folio" && ownBar) && (
-        <header className="cl-mobile-top order-0 flex h-14 min-w-0 flex-shrink-0 items-center gap-2.5 bg-ground pr-2.5 pl-5">
-          {view === "atrium" && (
-            <span className="flex min-w-0 items-center gap-2.5 overflow-hidden">
-              <img
-                src={`${import.meta.env.BASE_URL}favicon.svg`}
-                alt=""
-                className="h-[22px] w-[22px] rounded-[6px]"
-              />
-              <span className="font-serif text-[21px] leading-none text-ink">
-                Clepsydra
+        <header className="cl-mobile-top order-0 flex min-h-[calc(46px+env(safe-area-inset-top))] min-w-0 shrink-0 items-center gap-1.5 border-b border-keyline bg-ground pr-[max(4px,env(safe-area-inset-right))] pl-[max(16px,env(safe-area-inset-left))] text-ink">
+          <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+            {view === "atrium" ? (
+              <>
+                <span
+                  aria-hidden
+                  className="size-[23px] shrink-0 bg-current [mask:url(/favicon.svg)_center/contain_no-repeat]"
+                />
+                <span className="truncate text-[21px] font-black leading-snug tracking-[-0.04em]">
+                  Clepsydra
+                </span>
+              </>
+            ) : (
+              <span className="truncate text-sm font-bold">
+                {VIEW_REGISTRY[view].label}
               </span>
-            </span>
-          )}
-          <span className="flex-1" />
+            )}
+          </span>
           <fieldset className="m-0 flex min-w-0 shrink-0 items-center border-0 p-0">
             <legend className="sr-only">Global actions</legend>
             <StatusDot />
             <IconButton
               aria-label="New note"
               onPress={openInscribe}
-              className="h-11 w-11 text-mute"
+              className="h-11 w-11 text-ink [&_svg]:size-[18px]"
             >
               <Plus />
             </IconButton>
             <IconButton
               aria-label="Settings"
               onPress={() => openSettings("appearance")}
-              className="h-11 w-11 text-mute"
+              className="h-11 w-11 text-ink [&_svg]:size-[18px]"
             >
               <Settings />
             </IconButton>
@@ -112,8 +136,9 @@ export function MobileCodexFrame({
       {bottomSlot
         ? createPortal(
             <nav
+              ref={reserveKeyboardSpace}
               aria-label="Mobile roots"
-              className="cl-mobile-bottom order-3 grid flex-shrink-0 grid-cols-5 bg-sink px-2 pt-2"
+              className="cl-mobile-bottom order-3 grid shrink-0 grid-cols-5 border-t border-keyline bg-ground pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
             >
               {MOBILE_BAR.map((slot) => {
                 const Icon = SLOT_ICON[slot] ?? Search;
@@ -122,27 +147,41 @@ export function MobileCodexFrame({
                     ? "Search"
                     : (VIEW_REGISTRY[slot].mobile?.label ?? slot);
                 const current = slot !== "search" && root === slot;
-                const lit = current || (slot === "search" && isSearchOpen);
+                const lit =
+                  current ||
+                  (slot === "search" && isSearchOpen) ||
+                  (slot === "folio" && pagesOpen);
                 return (
                   <button
                     key={slot}
                     type="button"
                     onClick={() => press(slot)}
                     aria-current={current ? "page" : undefined}
-                    {...slotAria(slot, pageCount, isSearchOpen)}
+                    {...slotAria(slot, pageCount, isSearchOpen, pagesOpen)}
                     className={cn(
-                      "flex min-h-12 flex-col items-center gap-1 rounded-lg text-[11.5px]",
-                      lit ? "font-medium text-accent" : "text-mute",
+                      "relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 py-1.5 text-xs leading-4 tracking-[-0.01em] hover:bg-hover active:bg-hover",
+                      lit
+                        ? "font-extrabold text-ink after:absolute after:inset-x-1/4 after:top-0 after:border-t-[3px]"
+                        : "font-medium text-mute",
                       FOCUS_RING_NATIVE,
+                      "focus-visible:-outline-offset-2",
                     )}
                   >
-                    {slot === "folio" ? (
-                      <FolioIcon count={pageCount} lit={lit}>
-                        <Icon aria-hidden size={22} strokeWidth={1.7} />
-                      </FolioIcon>
-                    ) : (
-                      <Icon aria-hidden size={22} strokeWidth={1.7} />
-                    )}
+                    <span className="relative">
+                      <Icon
+                        aria-hidden
+                        size={19}
+                        strokeWidth={lit ? 2.1 : 1.7}
+                      />
+                      {slot === "folio" && pageCount > 0 && (
+                        <span
+                          aria-hidden
+                          className="absolute -top-0.5 left-3.5 min-w-4 bg-ink px-0.5 text-center text-xs font-bold leading-4 text-ground tabular-nums"
+                        >
+                          {pageCount > 99 ? "99+" : pageCount}
+                        </span>
+                      )}
+                    </span>
                     {label}
                   </button>
                 );
@@ -156,41 +195,20 @@ export function MobileCodexFrame({
   );
 }
 
-function slotAria(slot: MobileSlot, pageCount: number, searchOpen: boolean) {
+function slotAria(
+  slot: MobileSlot,
+  pageCount: number,
+  searchOpen: boolean,
+  pagesOpen: boolean,
+) {
   if (slot === "search") return { "aria-expanded": searchOpen };
   if (slot === "folio")
     return {
       "aria-haspopup": "dialog" as const,
+      "aria-expanded": pagesOpen,
       "aria-label": pageCount
         ? `Folio, ${pageCount} open ${pageCount === 1 ? "page" : "pages"}`
         : "Folio",
     };
   return {};
-}
-
-function FolioIcon({
-  count,
-  lit,
-  children,
-}: {
-  count: number;
-  lit: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <span className="relative block h-[22px] w-[22px]">
-      {children}
-      {count > 0 && (
-        <span
-          aria-hidden
-          className={cn(
-            "absolute -top-1.5 -right-2 h-4 min-w-4 rounded-full px-1 text-center text-[11.5px] leading-4 text-ground",
-            lit ? "bg-accent" : "bg-ink",
-          )}
-        >
-          {count}
-        </span>
-      )}
-    </span>
-  );
 }

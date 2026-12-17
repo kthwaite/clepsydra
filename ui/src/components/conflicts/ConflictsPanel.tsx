@@ -1,6 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useSyncConflicts } from "#/api/index";
-import { Tick } from "#/components/codex/Tick";
 import { Button } from "#/components/ui/button";
 import { useOpenTab } from "#/hooks/useOpenTab";
 
@@ -16,13 +15,7 @@ export function ConflictsPanel() {
       <header className="px-4 pt-6 pb-2 md:px-10">
         <div className="flex flex-wrap items-end justify-between gap-x-7 gap-y-3">
           <div className="flex min-w-0 flex-col gap-2.5">
-            <div className="flex items-center gap-2.5">
-              <Tick />
-              <p className="font-serif text-[19px] italic leading-none text-mute">
-                Vault sync
-              </p>
-            </div>
-            <h1 className="m-0 font-serif text-[40px] font-normal leading-none md:text-[56px]">
+            <h1 className="m-0 font-black tracking-[-0.04em] text-[40px] leading-none md:text-[46px]">
               Conflicts
             </h1>
           </div>
@@ -32,10 +25,10 @@ export function ConflictsPanel() {
         </div>
         <p className="mt-4 max-w-2xl text-[14px] leading-[1.55] text-ink-2">
           Each entry is a page another device changed at the same time as this
-          one; the local version kept its place, the remote version was saved
-          as a copy. Compare the two to pick what to keep, hunk by hunk;
-          resolving writes the result into the original and moves the copy to
-          the rubbish bin.
+          one; the local version kept its place, the remote version was saved as
+          a copy. Compare the two to pick what to keep, hunk by hunk; resolving
+          writes the result into the original and moves the copy to the rubbish
+          bin.
         </p>
       </header>
 
@@ -55,7 +48,7 @@ export function ConflictsPanel() {
         </div>
       ) : items.length === 0 ? (
         <div className="flex flex-1 items-center justify-center p-8 text-center">
-          <p className="font-serif text-[22px] italic text-mute">
+          <p className="font-[800] tracking-[-0.025em] text-[22px] text-mute">
             No conflict copies. Merges are clean.
           </p>
         </div>
@@ -67,7 +60,7 @@ export function ConflictsPanel() {
           {items.map((item) => (
             <li
               key={item.path}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl px-2 py-3 hover:bg-raise md:px-3"
+              className="flex flex-wrap items-center justify-between gap-3 px-2 py-3 hover:bg-raise md:px-3"
             >
               <div className="min-w-0 flex-1">
                 <p

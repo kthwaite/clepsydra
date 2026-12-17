@@ -25,11 +25,17 @@ export function CodexFrame({ children, forceView }: CodexFrameProps) {
   const resolvedView = useCodexView();
   const view = forceView ?? resolvedView;
   const fullPage = VIEW_REGISTRY[view].fullPage === true;
+  // Folio owns its resizable page rail. Other page lists sit beside the route.
+  const pageRail =
+    !mobile && view !== "folio" && VIEW_REGISTRY[view].showsSheaf;
 
   return (
     <div
       className={cn(
-        "cl-root bg-ground flex w-screen flex-col overflow-hidden",
+        "cl-root w-screen overflow-hidden bg-ground",
+        pageRail
+          ? "grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]"
+          : "flex flex-col",
         mobile ? "h-dvh" : "h-screen",
       )}
     >

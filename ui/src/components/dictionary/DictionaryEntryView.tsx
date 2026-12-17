@@ -19,7 +19,7 @@ export interface DictionaryEntryViewProps {
 }
 
 const CHIP_CLASS = cn(
-  "cursor-pointer rounded-full bg-sink px-3 py-1 text-[13px] text-ink-2 transition-colors hover:bg-accent-tint hover:text-accent",
+  "cursor-pointer bg-sink px-3 py-1 text-[13px] text-ink-2 transition-colors hover:bg-accent-tint hover:text-accent",
   FOCUS_RING_NATIVE,
 );
 
@@ -127,14 +127,14 @@ function HomographHeader({
   return (
     <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-[14px] text-mute">
       {subHead ? (
-        <span className="font-serif text-[20px] leading-tight text-ink">
+        <span className="font-[800] tracking-[-0.025em] text-[20px] leading-tight text-ink">
           {subHead}
         </span>
       ) : null}
       {pron ? <span className="text-ink-2">{pron}</span> : null}
       {pron && pos ? <span aria-hidden>·</span> : null}
       {pos ? (
-        <span className="font-serif text-[16px] italic text-mute">{pos}</span>
+        <span className="font-medium text-[16px] italic text-mute">{pos}</span>
       ) : null}
     </div>
   );
@@ -144,8 +144,8 @@ function EtymologyBlock({ etymology }: { etymology?: string | null }) {
   const trimmed = etymology?.trim();
   if (!trimmed) return null;
   return (
-    <div className="rounded-xl bg-sink px-4 py-3 text-[13.5px] leading-[1.55] text-ink-2">
-      <span className="font-serif italic text-mute">Etym. </span>
+    <div className="bg-sink px-4 py-3 text-[13.5px] leading-[1.55] text-ink-2">
+      <span className="font-medium italic text-mute">Etym. </span>
       <span>{trimmed}</span>
     </div>
   );
@@ -171,7 +171,7 @@ function HomographLinks({
     <div className="space-y-3">
       {synonymNote ? (
         <p className="text-[14px] leading-[1.6] text-ink-2">
-          <span className="font-serif italic text-mute">Syn. </span>
+          <span className="font-medium italic text-mute">Syn. </span>
           <span>{synonymNote}</span>
         </p>
       ) : null}
@@ -229,7 +229,7 @@ function HomographSection({
             key={`${sense.number ?? senseIndex}-${sense.definition.slice(0, 24)}`}
             className="flex gap-3"
           >
-            <span className="w-6 shrink-0 pt-0.5 text-right font-serif text-[16px] text-faint">
+            <span className="w-6 shrink-0 pt-0.5 text-right font-[800] tracking-[-0.025em] text-[16px] text-faint">
               {formatSenseNumber(sense.number, senseIndex)}
             </span>
             <div className="min-w-0 flex-1 space-y-2.5">
@@ -249,7 +249,7 @@ function HomographSection({
                       key={`${sub.label}-${sub.definition}`}
                       className="flex gap-2.5 text-[14.5px] leading-[1.6] text-ink-2"
                     >
-                      <span className="shrink-0 font-serif italic text-mute">
+                      <span className="shrink-0 font-medium italic text-mute">
                         {cleanSubSenseLabel(sub.label)}.
                       </span>
                       <span className="min-w-0 flex-1">{sub.definition}</span>
@@ -265,7 +265,7 @@ function HomographSection({
                       key={`${quote.author ?? ""}-${quote.text}`}
                       className="m-0 pl-3.5"
                     >
-                      <blockquote className="m-0 font-serif text-[17px] italic leading-[1.45] text-ink">
+                      <blockquote className="m-0 font-medium text-[17px] italic leading-[1.45] text-ink">
                         <span aria-hidden>“</span>
                         <span>{quote.text}</span>
                         <span aria-hidden>”</span>
@@ -373,7 +373,7 @@ export function DictionaryEntryView({
     <article className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-serif text-[38px] leading-[1.05] tracking-[-0.02em] text-ink">
+          <h2 className="font-black tracking-[-0.04em] text-[38px] leading-[1.05] tracking-[-0.02em] text-ink">
             {entry.headword}
           </h2>
           {matchedVia && matchedVia !== "exact" ? (
@@ -386,7 +386,7 @@ export function DictionaryEntryView({
         <Button
           variant="secondary"
           size="sm"
-          className="shrink-0 rounded-full"
+          className="shrink-0"
           onPress={() => void handleCopyLink()}
         >
           {copied ? (

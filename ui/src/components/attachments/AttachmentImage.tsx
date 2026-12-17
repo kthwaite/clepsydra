@@ -32,7 +32,7 @@ export function AttachmentImage({
         type="button"
         aria-label={`Open image: ${alt || filename}`}
         className={cn(
-          "inline-block max-w-full cursor-zoom-in rounded-[12px] align-middle",
+          "inline-block max-w-full cursor-zoom-in align-middle",
           FOCUS_RING_NATIVE,
         )}
         onClick={(event) => {
@@ -49,10 +49,7 @@ export function AttachmentImage({
           {...imageProps}
           src={resolved}
           alt={alt}
-          className={cn(
-            "max-h-[32rem] max-w-full rounded-[12px] object-contain",
-            className,
-          )}
+          className={cn("max-h-[32rem] max-w-full object-contain", className)}
         />
       </button>
       <Lightbox

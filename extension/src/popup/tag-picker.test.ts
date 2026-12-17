@@ -359,6 +359,20 @@ describe("disabled state", () => {
 		expect(picker.getTags()).toEqual([]);
 	});
 
+	it("keeps late tag suggestions hidden once capture has started", async () => {
+		vi.useFakeTimers();
+		const { input, suggestionList, picker, fetchSuggestions } = setup();
+		fetchSuggestions.mockResolvedValue(["research"]);
+		input.value = "re";
+		input.dispatchEvent(new linkedom.Event("input"));
+		vi.advanceTimersByTime(200);
+		picker.setDisabled(true);
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(suggestionList.hidden).toBe(true);
+		expect(input.getAttribute("aria-expanded")).toBe("false");
+	});
+
 	it("closes an open suggestion list when disabled", async () => {
 		vi.useFakeTimers();
 		const { input, suggestionList, picker, fetchSuggestions } = setup();

@@ -119,11 +119,11 @@ export function PreviewBody({
           {encrypted ? "Locked" : count(words, "word")} · {backlinkCount}
         </span>
       </div>
-      <div className="mt-1.5 mb-2 font-serif text-[22px] leading-[1.15] text-ink">
+      <div className="mt-1.5 mb-2 font-[800] tracking-[-0.025em] text-[22px] leading-[1.15] text-ink">
         {title}
       </div>
       {encrypted ? (
-        <div className="my-3 rounded-xl bg-sink px-3 py-3 text-center text-[13px] text-mute">
+        <div className="my-3 bg-sink px-3 py-3 text-center text-[13px] text-mute">
           Protected note · open to unlock
         </div>
       ) : null}
@@ -146,7 +146,7 @@ export function PreviewBody({
       !previewError &&
       preview &&
       (preview.fields.length > 0 || preview.remaining_count > 0) ? (
-        <dl className="mt-3 grid min-w-0 grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-x-3 gap-y-1.5 rounded-xl bg-sink px-3 py-2.5 text-[12.5px] leading-snug">
+        <dl className="mt-3 grid min-w-0 grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-x-3 gap-y-1.5 bg-sink px-3 py-2.5 text-[12.5px] leading-snug">
           {preview.fields.map((field) => {
             const body = field.key === "body";
             const definition =

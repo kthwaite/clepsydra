@@ -1,9 +1,6 @@
 /**
  * Shared form-field primitives for the Tasking board panels
  * (NewTaskModal, TaskEditPanel and the cycle modals).
- *
- * Stone & Lamp (spec §5.5): a sentence-case mute label over a sink input;
- * choice rows are segmented tracks on sink with the selected option raised.
  */
 
 import { useLayoutEffect, useRef } from "react";
@@ -15,7 +12,7 @@ import {
   type ColLabelFn,
   PRI_LABEL,
   PRI_ORDER,
-  priColor,
+  StatePip,
   TYPE_LABEL,
   TYPE_ORDER,
 } from "./board-constants";
@@ -33,9 +30,9 @@ export function EdField({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[12.5px] text-mute">{label}</span>
+        <span className="text-[13px] font-semibold text-mute">{label}</span>
         {hint && <span className="text-[12px] text-mute">{hint}</span>}
       </div>
       {children}
@@ -45,9 +42,8 @@ export function EdField({
 
 // ── input classes ─────────────────────────────────────────────────────────────
 
-/** Sink input: 38px tall on one line, 10px radius, no hairline. */
 export const INPUT_CLS = cn(
-  "w-full min-w-0 rounded-[10px] bg-sink px-3 py-2 text-[14px] leading-5.5 text-ink placeholder:text-mute disabled:opacity-45",
+  "w-full min-w-0 border border-keyline bg-ground px-2.5 py-2 text-[14px] leading-5 text-ink tabular-nums placeholder:text-mute disabled:opacity-45",
   FOCUS_RING_NATIVE,
 );
 
@@ -55,35 +51,21 @@ export const INPUT_CLS = cn(
 
 /** One option in a segmented choice row (radio or plain button). */
 const RADIO_CLS_BASE = cn(
-  "flex h-7.5 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] px-1.5 py-0 text-[13px] text-mute transition-colors hover:text-ink",
-  FOCUS_RING_NATIVE,
+  "min-h-8 min-w-fit flex-1 cursor-pointer justify-center gap-1.5 whitespace-nowrap border border-rule px-2 py-1 text-[13px] font-semibold text-ink-2",
+  "data-[hovered]:bg-hover data-[selected]:border-ink data-[selected]:bg-ink data-[selected]:text-ground data-[hovered]:data-[selected]:bg-ink data-[hovered]:data-[selected]:text-ground",
+  "data-[selected]:[--check-ink:var(--ink)] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45",
 );
 
-/** The sink track a choice row sits in (pair with RADIO_CLS_BASE). */
-const CHOICE_TRACK_CLS = "flex w-full gap-0.5 rounded-xl bg-sink p-0.75";
-
-/** Priority fills in the priority colour (kept for the board's chips). */
-export const PRI_ON_STYLE: Record<string, React.CSSProperties> =
-  Object.fromEntries(
-    PRI_ORDER.map((p) => {
-      const { bar } = priColor(p);
-      // Ground text reads on the hot, ink and mute fills; only Low's faint
-      // fill is light enough to take ink.
-      const color = p === "P3" ? "var(--ink)" : "var(--ground)";
-      return [p, { background: bar, borderColor: bar, color }];
-    }),
-  );
+const CHOICE_TRACK_CLS = "flex w-full flex-wrap gap-1";
 
 function TaskRadio({
   value,
   className,
-  style,
   children,
   "data-testid": testId,
 }: {
   value: string;
   className: string;
-  style?: React.CSSProperties;
   children: React.ReactNode;
   "data-testid": string;
 }) {
@@ -94,12 +76,7 @@ function TaskRadio({
   }, [testId]);
 
   return (
-    <Radio
-      value={value}
-      className={className}
-      style={style}
-      inputRef={inputRef}
-    >
+    <Radio value={value} className={className} inputRef={inputRef}>
       {children}
     </Radio>
   );
@@ -131,7 +108,6 @@ export function DispositionRow({
       value={value}
       onChange={onChange}
       isDisabled={isDisabled}
-      segmented
       optionsClassName={CHOICE_TRACK_CLS}
     >
       {COL_ORDER.map((colId) => (
@@ -141,6 +117,7 @@ export function DispositionRow({
           className={RADIO_CLS_BASE}
           data-testid={`${testIdPrefix}-status-${colId}`}
         >
+          <StatePip col={colId} />
           {colLabel(colId)}
         </TaskRadio>
       ))}
@@ -149,7 +126,7 @@ export function DispositionRow({
 }
 
 /**
- * 4-option priority row (P0–P3, each with its colour dot).
+ * 4-option priority row (P0–P3).
  * data-testid: `${testIdPrefix}-priority-${pri}`.
  */
 export function PriorityRow({
@@ -169,7 +146,6 @@ export function PriorityRow({
       value={value}
       onChange={onChange}
       isDisabled={isDisabled}
-      segmented
       optionsClassName={CHOICE_TRACK_CLS}
     >
       {PRI_ORDER.map((p) => (
@@ -179,16 +155,7 @@ export function PriorityRow({
           className={RADIO_CLS_BASE}
           data-testid={`${testIdPrefix}-priority-${p}`}
         >
-          <span
-            aria-hidden
-            data-testid={`${testIdPrefix}-priority-dot-${p}`}
-            className="h-1.5 w-1.5 shrink-0 rounded-full"
-            style={{ background: priColor(p).bar }}
-          />
-          {/* The id stays in the accessible name ("P0 Critical"); the
-              visible label is the plain word, per the mockup. */}
-          <span className="sr-only">{p}</span>
-          {` ${PRI_LABEL[p]}`}
+          {`${p} ${PRI_LABEL[p]}`}
         </TaskRadio>
       ))}
     </RadioGroup>
@@ -220,7 +187,6 @@ export function TypeRow({
       value={value || TYPE_NONE_VALUE}
       onChange={(v) => onChange(v === TYPE_NONE_VALUE ? null : v)}
       isDisabled={isDisabled}
-      segmented
       optionsClassName={CHOICE_TRACK_CLS}
     >
       <TaskRadio

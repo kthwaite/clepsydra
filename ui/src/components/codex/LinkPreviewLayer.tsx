@@ -226,7 +226,7 @@ export function LinkPreviewLayer() {
           }}
           className="fixed inset-0 z-[1000] bg-scrim p-2"
         >
-          <Modal className="h-full max-h-[calc(var(--visual-viewport-height,100dvh)-1rem)] w-full overflow-hidden rounded-2xl bg-raise shadow-lg">
+          <Modal className="h-full max-h-[calc(var(--visual-viewport-height,100dvh)-1rem)] w-full overflow-hidden bg-raise border border-keyline">
             <Dialog
               aria-labelledby={
                 active ? `preview-label-${active.id}` : undefined
@@ -343,10 +343,7 @@ function PagePreviewWindow(props: WindowProps & { win: PW & PreviewTarget }) {
               <p>Could not load this page.</p>
               <button
                 type="button"
-                className={cn(
-                  "mt-2 rounded-full text-accent",
-                  FOCUS_RING_NATIVE,
-                )}
+                className={cn("mt-2 text-accent", FOCUS_RING_NATIVE)}
                 onClick={() => void query.refetch()}
               >
                 Retry
@@ -514,7 +511,7 @@ function PreviewWindowFrame({
           }}
           onPointerDown={() => state().raise(win.id)}
           className={cn(
-            "cursor-default flex-col overflow-hidden rounded-2xl bg-raise text-ink shadow-lg",
+            "cursor-default flex-col overflow-hidden bg-raise text-ink border border-keyline",
             hidden ? "hidden" : "flex",
             !sheet && "fixed",
           )}
@@ -682,13 +679,13 @@ function Tray({ windows }: { windows: PW[] }) {
       {windows.map((win) => (
         <div
           key={win.id}
-          className="flex h-9 items-center gap-1 rounded-full bg-raise pr-1.5 pl-4 shadow-md"
+          className="flex h-9 items-center gap-1 bg-raise pr-1.5 pl-4 border border-keyline"
         >
           <button
             type="button"
             onClick={() => usePreviewStore.getState().restore(win.id)}
             className={cn(
-              "cursor-pointer rounded-full text-[13px] text-ink hover:text-accent",
+              "cursor-pointer text-[13px] text-ink hover:text-accent",
               FOCUS_RING_NATIVE,
             )}
           >
@@ -725,7 +722,7 @@ function IconBtn({
       onClick={onClick}
       onPointerDown={(event) => event.stopPropagation()}
       className={cn(
-        "flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full",
+        "flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center",
         FOCUS_RING_NATIVE,
         active
           ? "bg-accent-tint text-accent"

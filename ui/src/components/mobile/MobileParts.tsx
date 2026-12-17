@@ -16,10 +16,10 @@ import { useOpenTab } from "#/hooks/useOpenTab";
 import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 
-/** A mobile section heading: tick, italic serif label, optional action. */
+/** A ruled section heading, optionally paired with a count or action. */
 export function Eyebrow({
   label,
-  tick = "bg-accent",
+  tick,
   tone = "text-ink",
   count,
   action,
@@ -33,13 +33,20 @@ export function Eyebrow({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-2.5">
-      <Tick className={tick} />
-      <h2 className={cn("font-serif text-[20px] italic leading-none", tone)}>
+    <div className="flex min-h-9 items-center gap-2 border-b border-keyline">
+      {tick && <Tick className={tick} />}
+      <h2
+        className={cn(
+          "text-[21px] font-[850] leading-tight tracking-[-0.035em]",
+          tone,
+        )}
+      >
         {label}
       </h2>
       {count !== undefined && (
-        <span className="text-[12.5px] text-mute">{count}</span>
+        <span className="text-[13px] font-medium text-mute tabular-nums">
+          {count}
+        </span>
       )}
       <span className="flex-1" />
       {action}
@@ -63,7 +70,7 @@ export function EyebrowAction({
       aria-label={label}
       onClick={onPress}
       className={cn(
-        "min-h-11 rounded-md px-1 text-[14px] text-accent",
+        "min-h-11 min-w-11 shrink-0 text-sm font-bold text-ink hover:underline active:bg-hover",
         FOCUS_RING_NATIVE,
       )}
     >
@@ -135,8 +142,10 @@ export function AgendaRow({
   const metaLine = (
     <span
       className={cn(
-        "truncate text-[12.5px]",
-        meta.overdue ? "text-hot" : "text-mute",
+        "block max-w-full truncate text-[13px] leading-5 tabular-nums",
+        meta.overdue
+          ? "font-bold text-ink underline underline-offset-2"
+          : "text-mute",
       )}
     >
       {meta.text}
@@ -149,11 +158,11 @@ export function AgendaRow({
         type="button"
         onClick={() => openTab("page", item.path, item.title)}
         className={cn(
-          "ml-[17px] flex min-h-11 min-w-0 flex-col gap-[3px] rounded-md text-left",
+          "flex min-h-11 min-w-0 flex-col border-b border-rule py-2 text-left wrap-anywhere last:border-0 hover:bg-hover active:bg-hover",
           FOCUS_RING_NATIVE,
         )}
       >
-        <span className="text-[15.5px] leading-[1.35] text-ink">
+        <span className="text-base font-semibold leading-snug text-ink">
           {item.title}
         </span>
         {metaLine}
@@ -162,7 +171,7 @@ export function AgendaRow({
   }
 
   return (
-    <div className="ml-[17px] flex min-w-0 flex-col gap-[3px]">
+    <div className="flex min-w-0 flex-col border-b border-rule pb-2 last:border-0">
       <Checkbox
         isSelected={toggle.isPending || toggle.isSuccess}
         isDisabled={toggle.isPending || toggle.isSuccess}
@@ -176,13 +185,13 @@ export function AgendaRow({
             expectedContent: item.content,
           });
         }}
-        className="min-h-11 justify-center [&_[data-slot=checkbox-box]]:size-[18px]"
+        className="[&_[data-slot=checkbox-box]]:size-[18px] [&_label]:min-h-11 [&_label]:py-2 [&_label]:active:bg-hover"
       >
-        <span className="text-[15.5px] leading-[1.35]">
+        <span className="text-base font-semibold leading-snug wrap-anywhere">
           {agendaItemTitle(item)}
         </span>
       </Checkbox>
-      <span className="-mt-2.5 flex pl-[26px]">{metaLine}</span>
+      <span className="pointer-events-none -mt-2 pl-[26px]">{metaLine}</span>
       {item.properties.assignee && (
         <span className="pl-[26px]">
           <TodoAssignee value={item.properties.assignee} />

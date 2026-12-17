@@ -144,7 +144,7 @@ describe("RubbishBin", () => {
     expect(timestamp).toHaveAttribute("datetime", alpha.item.deleted_at);
   });
 
-  it("heads the bin with a serif title and an item count that says items stay until emptied", () => {
+  it("heads the bin with a title and an item count that says items stay until emptied", () => {
     render(<RubbishBin />);
 
     expect(
@@ -164,7 +164,7 @@ describe("RubbishBin", () => {
     await user.click(row);
 
     expect(row).toHaveAttribute("aria-current", "true");
-    expect(row).toHaveClass("bg-accent-tint", "rounded-xl");
+    expect(row).toHaveClass("bg-accent-tint");
   });
 
   it("sentence-cases a stored kind the app no longer knows", () => {

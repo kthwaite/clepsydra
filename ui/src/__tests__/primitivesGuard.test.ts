@@ -4,45 +4,25 @@ import { describe, expect, it } from "vitest";
 
 const src = path.resolve(import.meta.dirname, "..");
 
-/** Sanctioned exceptions: file (relative to src) → rule names it may use.
- *  Mono belongs to code only (spec §3.2); code blocks get it from main.css. */
-const ALLOW: Record<string, string[]> = {};
-
-/** Not yet clean; each task removes its files. `it.fails` makes a file
- *  that is already clean fail, forcing its removal here. */
-const PENDING = new Set<string>([]);
-
 const FORBIDDEN: Array<[string, RegExp]> = [
   ["uppercase", /\buppercase\b/],
-  // Negative tracking tightens large serif display type (mockup); Vessel's
-  // chrome was positive tracking on caps.
+  // Display type and compact labels use tight, not spaced-out, tracking.
   ["tracking", /\btracking-(?!\[-)/],
   ["cl-mono", /\bcl-mono\b/],
   ["cl-serif", /\bcl-serif\b/],
   ["font-mono", /\bfont-mono\b/],
-  ["border-ink", /\bborder-ink\b/],
-  ["border-[…]", /\bborder-\[/],
-  ["border-rule", /\bborder-rule\b/],
   ["border-border", /\bborder-border\b/],
-  ["bare border", /["'\s]border["'\s]/],
-  // Unprefixed only: a breakpoint variant (max-md:rounded-none for a
-  // full-screen mobile sheet) is a layout choice, not Vessel chrome.
-  ["rounded-none", /(^|["'\s])rounded-none\b/],
   ["9–11px type", /\btext-\[(9|10|11)px\]/],
   ["paper-2", /\bpaper-2\b/],
   ["ink-mute", /\bink-mute\b/],
   ["muted-foreground", /\bmuted-foreground\b/],
-  // Phase 5.6: the .cl-btn stopgap CSS is gone, and Vessel-only variables
-  // (cool = accent, paper, bar-*, ink-3, bg) have Stone & Lamp role names.
   ["cl-btn", /\bcl-btn\b/],
   ["cl-marg", /\bcl-marg\b/],
   [
-    "Vessel var",
-    /var\(--(ink-3|ink-4|ink-mute|ink-faint|bg|paper|cool|bar-|highlight|grid|accent-deep|rule-soft)/,
+    "retired colour variable",
+    /var\(--(ink-3|ink-4|ink-mute|ink-faint|bg|paper|cool|bar-|highlight|accent-deep|rule-soft)/,
   ],
   ["cool", /\b(bg|text|border|fill|stroke)-cool\b/],
-  // Phase 6: Vessel and shadcn colour names are gone from the theme, so a
-  // class using one would silently render no colour.
   [
     "legacy colour",
     /\b(bg|text|border|decoration|fill|stroke|ring|outline|shadow|from|to|via|divide|placeholder|caret)-(paper(-2|-edge)?|ink-mute|ink-faint|highlight|accent-deep|rule-soft|background|foreground|card|popover|primary|secondary|muted|destructive|input)\b/,
@@ -67,13 +47,20 @@ const files = walk(src).sort();
 
 function offences(file: string): string[] {
   const text = readFileSync(path.join(src, file), "utf8");
-  const allowed = ALLOW[file] ?? [];
-  return FORBIDDEN.filter(
-    ([name, re]) => !allowed.includes(name) && re.test(text),
-  ).map(([name]) => name);
+  const found = FORBIDDEN.filter(([, re]) => re.test(text)).map(
+    ([name]) => name,
+  );
+  if (
+    !file.endsWith(".mdx") &&
+    !file.includes(".stories.") &&
+    /\bfont-serif\b/.test(text)
+  ) {
+    found.push("font-serif");
+  }
+  return found;
 }
 
-describe("the UI source carries no Vessel chrome", () => {
+describe("the UI source uses current typography and colour roles", () => {
   it("scans the whole tree", () => {
     expect(files.length).toBeGreaterThan(500);
     expect(files).toContain("components/ui/button.tsx");
@@ -81,15 +68,8 @@ describe("the UI source carries no Vessel chrome", () => {
   });
 
   for (const file of files) {
-    const run = PENDING.has(file) ? it.fails : it;
-    run(`${file} is clean`, () => {
+    it(`${file} is clean`, () => {
       expect(offences(file)).toEqual([]);
     });
   }
-
-  it("every pending and allowed file still exists", () => {
-    for (const file of [...PENDING, ...Object.keys(ALLOW)]) {
-      expect(files).toContain(file);
-    }
-  });
 });

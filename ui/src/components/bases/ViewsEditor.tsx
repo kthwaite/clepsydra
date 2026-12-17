@@ -177,7 +177,7 @@ export function ViewsEditor({
         <div className="min-w-0 flex-1">
           <h2
             id="views-editor-heading"
-            className="flex items-center gap-2.5 font-serif text-[22px] italic leading-none text-ink"
+            className="flex items-center gap-2.5 font-[800] tracking-[-0.025em] text-[22px] leading-none text-ink"
           >
             <Tick />
             Views
@@ -194,7 +194,7 @@ export function ViewsEditor({
       </div>
 
       {views.length === 0 ? (
-        <div className="mt-6 ml-[17px] rounded-xl bg-sink px-4 py-3.5">
+        <div className="mt-6 ml-[17px] bg-sink px-4 py-3.5">
           <p className="text-[14px] font-medium text-ink">
             No views configured
           </p>
@@ -341,7 +341,7 @@ function ViewRow({
     <li
       ref={rowRef}
       className={cn(
-        "rounded-xl py-1.5 pr-1.5 pl-1",
+        "py-1.5 pr-1.5 pl-1",
         selected ? "bg-raise" : "hover:bg-raise/60",
       )}
     >

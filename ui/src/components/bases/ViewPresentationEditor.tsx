@@ -37,7 +37,7 @@ const COLORS: readonly RowColor[] = [
 const EMPTY_RULES: BaseColorRule[] = [];
 const EMPTY_METRICS: BaseMetric[] = [];
 const controlClass = cn(
-  "mt-1.5 block h-10 w-full rounded-full bg-sink px-4 text-[14px] text-ink",
+  "mt-1.5 block h-10 w-full bg-sink px-4 text-[14px] text-ink",
   FOCUS_RING_NATIVE,
 );
 
@@ -107,7 +107,7 @@ export function ViewPresentationEditor({
       >
         <h4
           id={`${view.id}-colours`}
-          className="font-serif text-[19px] italic text-ink"
+          className="font-[800] tracking-[-0.025em] text-[19px] text-ink"
         >
           Row colours
         </h4>
@@ -117,7 +117,7 @@ export function ViewPresentationEditor({
         </p>
         <ol aria-label="Colour rules" className="flex flex-col gap-4">
           {ruleRows.rows.map(({ id, value: rule }, index) => (
-            <li key={id} className="min-w-0 rounded-xl bg-raise p-3">
+            <li key={id} className="min-w-0 bg-raise p-3">
               <div className="mb-3 flex flex-wrap items-end gap-2">
                 <Select
                   label={`Colour for rule ${index + 1}`}
@@ -206,7 +206,7 @@ export function ViewPresentationEditor({
       >
         <h4
           id={`${view.id}-metrics`}
-          className="font-serif text-[19px] italic text-ink"
+          className="font-[800] tracking-[-0.025em] text-[19px] text-ink"
         >
           Metrics
         </h4>
@@ -224,7 +224,7 @@ export function ViewPresentationEditor({
               (diagnostic) => diagnostic.path === `${path}.target`,
             );
             return (
-              <li key={id} className="min-w-0 rounded-xl bg-raise p-3">
+              <li key={id} className="min-w-0 bg-raise p-3">
                 <div className="grid items-end gap-3 sm:grid-cols-2">
                   <Select
                     label={`Metric function ${index + 1}`}

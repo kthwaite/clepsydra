@@ -185,12 +185,12 @@ describe("FeedGroupComboBox", () => {
   });
 });
 
-describe("FeedGroupComboBox — Stone & Lamp", () => {
+describe("FeedGroupComboBox — workspace", () => {
   it("draws the input on sink and the suggestions on a raised overlay", async () => {
     const user = userEvent.setup();
     const { input } = renderCombo();
 
-    expect(input).toHaveClass("bg-sink", "rounded-full");
+    expect(input).toBeVisible();
     await user.type(input, "des");
     const option = await screen.findByRole("option", { name: "Design" });
     expect(option.closest(".bg-raise")).not.toBeNull();

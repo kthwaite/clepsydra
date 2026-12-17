@@ -1,8 +1,9 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import {
-  PanelLeftClose,
-  PanelLeftOpen,
-  PanelRightClose,
+  ArrowUpRight,
+  BookOpen,
+  ChevronDown,
+  Pencil,
   PanelRightOpen,
 } from "lucide-react";
 import {
@@ -11,9 +12,11 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { type Descendant, Element as SlateElement } from "slate";
 import type { AttachmentInfo } from "#/api/attachments";
@@ -49,7 +52,7 @@ import {
   visibleFolioOutlinks,
 } from "#/components/codex/folio-utils";
 import { resolveFolioSurface } from "#/components/codex/folioSurface";
-import { buildToc, type TocEntry } from "#/components/codex/folioToc";
+import { buildToc } from "#/components/codex/folioToc";
 import {
   highlightMatch,
   plainWikiText,
@@ -64,7 +67,6 @@ import { RawMarkdownEditor } from "#/components/codex/RawMarkdownEditor";
 import { ReadingColumnResizer } from "#/components/codex/ReadingColumnResizer";
 import { useSetReadingProgress } from "#/components/codex/ReadingProgressContext";
 import { RecipeFolioBody } from "#/components/codex/recipe/RecipeFolioBody";
-import { Section } from "#/components/codex/Section";
 import { useCollapsibleRail } from "#/components/codex/useCollapsibleRail";
 import { useEmbedTocExpander } from "#/components/codex/useEmbedTocExpander";
 import { useFolioMode } from "#/components/codex/useFolioMode";
@@ -80,10 +82,8 @@ import {
 } from "#/components/codex/useRawMarkdownSession";
 import { useReadingColumn } from "#/components/codex/useReadingColumn";
 import { useScrollSpy } from "#/components/codex/useScrollSpy";
-import { KindIcon } from "#/components/KindIcon";
 import { OfflineUnavailable } from "#/components/OfflineUnavailable";
 import { Button } from "#/components/ui/button";
-import { IconButton } from "#/components/ui/icon-button";
 import { TagInput } from "#/components/ui/tag-input";
 import { useOptionalEncryptionActions } from "#/crypto/EncryptionProvider";
 import { BaseRenderingProvider } from "#/editor/baseRendering";
@@ -125,6 +125,11 @@ import {
 import { useFooterContext } from "#/store/footerContext";
 import { quireColorVar } from "#/store/quires";
 import { runWorkspaceTransition, useWorkspaceStore } from "#/store/workspace";
+import { FolioToolbarHost } from "#/editor/CompactToolbar";
+import { FolioInspector } from "./FolioInspector";
+import { PageRail } from "./PageRail";
+import { Sheaf } from "./Sheaf";
+import "./folio.css";
 
 type FolioProps = {
   tabId: string;
@@ -323,9 +328,9 @@ export function Folio({ tabId, path }: FolioProps) {
     offlineReadOnly,
     bodyProtected,
     locked,
-    readOnly: folioReadOnly,
-    bodyReadOnly,
     contentAvailable: restorationAvailable,
+    readOnly: restricted,
+    bodyReadOnly: bodyRestricted,
     rawAvailable: rawMarkdownAvailable,
   } = resolveFolioSurface({
     bodyPresentation: presentation.bodyPresentation,
@@ -346,6 +351,12 @@ export function Folio({ tabId, path }: FolioProps) {
       todayJournal.pending && !shouldHoldTodayJournalRedirect(editor),
     rawSessionOpen: rawMarkdownSession !== null,
   });
+  const [readingPath, setReadingPath] = useState<string | null>(null);
+  const canSwitchMode =
+    !mobile && !bodyRestricted && surface === "editor" && !isAiConversation;
+  const reading = canSwitchMode && readingPath === path;
+  const folioReadOnly = restricted || reading;
+  const bodyReadOnly = bodyRestricted || reading;
   const { onEditorUnmount } = useFolioRestoration({
     tabId,
     path,
@@ -488,40 +499,50 @@ export function Folio({ tabId, path }: FolioProps) {
     </Suspense>
   );
 
+  const unavailable = (panel: React.ReactNode) =>
+    mobile ? (
+      panel
+    ) : (
+      <DesktopFolioLayout active={isActiveTab} document={panel} />
+    );
   if (surface === "journal-today") {
-    return (
+    return unavailable(
       <div className="p-10 text-[13.5px] text-mute">
         Fetching today’s journal…
-      </div>
+      </div>,
     );
   }
   if (surface === "loading") {
-    return <div className="p-10 text-[13.5px] text-mute">Fetching {path}…</div>;
+    return unavailable(
+      <div className="p-10 text-[13.5px] text-mute">Fetching {path}…</div>,
+    );
   }
   if (surface === "error") {
     // Only a settled 404 means the file is actually gone; any other query
     // error is a load failure the user can retry without losing the tab.
     if (editor.pageNotFound) {
-      return <FolioNotFound path={path} onClose={() => closeTab(tabId)} />;
+      return unavailable(
+        <FolioNotFound path={path} onClose={() => closeTab(tabId)} />,
+      );
     }
     // The service worker's offline_uncached 503: the page was never synced
     // to this device, so retrying while still offline can't succeed either.
     // Same panel RouteError shows for a route-level throw of the same shape.
     if (isOfflineUncached(editor.error)) {
-      return <OfflineUnavailable onRetry={resetErroredQueries} />;
+      return unavailable(<OfflineUnavailable onRetry={resetErroredQueries} />);
     }
-    return (
+    return unavailable(
       <FolioError
         path={path}
         error={toError(editor.error)}
         onRetry={resetErroredQueries}
         onClose={() => closeTab(tabId)}
-      />
+      />,
     );
   }
   // The status check only narrows the state type; "locked" implies it.
   if (surface === "locked" && encryptionState.status !== "plain") {
-    return (
+    return unavailable(
       <LockedFolio
         path={path}
         title={editor.title}
@@ -530,7 +551,7 @@ export function Folio({ tabId, path }: FolioProps) {
         state={encryptionState}
         properties={folioProperties}
         pageActions={pageActions}
-      />
+      />,
     );
   }
 
@@ -563,13 +584,10 @@ export function Folio({ tabId, path }: FolioProps) {
               : "not saved yet"}
           </span>
         </span>
-        {!mobile && <div className="flex items-center gap-3">{saveState}</div>}
       </div>
     </>
   );
 
-  // Kind-specific facts (a meeting's occurred/attendees) belong beside the
-  // title, not in the META rail: they are content, not sidebar metadata.
   const HeaderExtras = presentation.headerExtras;
   const headerExtras = HeaderExtras ? (
     <HeaderExtras
@@ -589,13 +607,19 @@ export function Folio({ tabId, path }: FolioProps) {
   ) : null;
 
   const documentKey = editor.documentKey ?? path;
+  const pageExtras = (
+    <>
+      {kind === "PROJECT" && project && (
+        <div className="mb-4">
+          <ProjectOverviewLink project={project} />
+        </div>
+      )}
+      {headerExtras}
+      {folioProperties}
+    </>
+  );
   const document = (
-    <PageAttachmentGallery
-      key={documentKey}
-      pagePath={path}
-      markdown={attachmentMarkdown}
-      attachedPaths={editor.attachments}
-    >
+    <>
       {folioReadOnly ? (
         <ReadOnlyPageHeader
           path={path}
@@ -606,13 +630,13 @@ export function Folio({ tabId, path }: FolioProps) {
           archive={bodyProtected ? editor.archive : null}
           archiveTagEditor={archiveTagEditor}
           onOpenRawMarkdown={
-            rawMarkdownAvailable && !rawMarkdownSession
+            mobile && rawMarkdownAvailable && !rawMarkdownSession
               ? rawMarkdown.open
               : undefined
           }
         />
       ) : (
-        <div className="mt-4">
+        <div className="max-md:mt-4">
           <PageEditorHeader
             path={path}
             title={editor.title}
@@ -627,27 +651,21 @@ export function Folio({ tabId, path }: FolioProps) {
             onRetryTagSuggestions={tagSuggestionRequest.refetch}
             onTagsChange={editor.setTags}
             aliases={editor.aliases}
-            onAliasesChange={editor.setAliases}
+            onAliasesChange={mobile ? editor.setAliases : undefined}
             onSaveNow={editor.saveNow}
             encrypted={encrypted}
             onRequestLock={
               rawMarkdownSession ? undefined : encryptionActions?.lock
             }
             onOpenRawMarkdown={
-              rawMarkdownAvailable && !rawMarkdownSession
+              mobile && rawMarkdownAvailable && !rawMarkdownSession
                 ? rawMarkdown.open
                 : undefined
             }
           />
         </div>
       )}
-      {kind === "PROJECT" && project && (
-        <div className="mb-4">
-          <ProjectOverviewLink project={project} />
-        </div>
-      )}
-      {headerExtras}
-      {folioProperties}
+      {mobile && pageExtras}
       {isAiConversation ? (
         <>
           {rawMarkdownSession ? null : (
@@ -661,7 +679,7 @@ export function Folio({ tabId, path }: FolioProps) {
           (conversationDiagnostics.malformedMarkerLines.length > 0 ||
             conversationDiagnostics.validMarkers === 0) ? (
             <div
-              className="my-4 flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-hot/5 px-4 py-3 text-[13.5px] leading-[1.5] text-hot"
+              className="my-4 flex flex-wrap items-center justify-between gap-3 bg-hot/5 px-4 py-3 text-[13.5px] leading-[1.5] text-hot"
               role="alert"
             >
               <span className="min-w-0 flex-1">
@@ -693,7 +711,7 @@ export function Folio({ tabId, path }: FolioProps) {
 
       {isRecipe && activeRecipeParse?.ok !== true ? (
         <div
-          className="my-4 rounded-[12px] bg-hot/5 px-4 py-3 text-[13.5px] leading-[1.5] text-hot"
+          className="my-4 bg-hot/5 px-4 py-3 text-[13.5px] leading-[1.5] text-hot"
           role="alert"
         >
           The recipe structure could not be read. The original Markdown is
@@ -713,11 +731,7 @@ export function Folio({ tabId, path }: FolioProps) {
           onCancel={rawMarkdown.discard}
         />
       ) : (
-        <article
-          className={cn(
-            "codex-prose mt-9 font-sans text-[17px] leading-[1.7] text-ink-2",
-          )}
-        >
+        <article className="codex-prose mt-5 text-[17px] font-[460] leading-[1.52] tracking-[-0.012em] text-ink-2">
           {offlineReadOnly ? (
             <OfflineBodyNotice />
           ) : bodyProtected ? (
@@ -762,9 +776,12 @@ export function Folio({ tabId, path }: FolioProps) {
                     onUploaded={(attachment) => {
                       editor.attachAttachment(attachment.path);
                       setAttachmentsOpen(true);
-                      useFolioRails
-                        .getState()
-                        .setCollapsed(FOLIO_LEFT_RAIL, false);
+                      if (!mobile) {
+                        useFolioRails.setState({ inspector: "Files" });
+                        useFolioRails
+                          .getState()
+                          .setCollapsed(FOLIO_RIGHT_RAIL, false);
+                      }
                     }}
                     onChange={(value, slateEditor) => {
                       editor.onSlateChange(value, slateEditor);
@@ -796,13 +813,12 @@ export function Folio({ tabId, path }: FolioProps) {
           </WikilinkResolutionProvider>
         </article>
       )}
-      {surface !== "raw-markdown" ? <PageAttachmentSection /> : null}
-    </PageAttachmentGallery>
+    </>
   );
 
   const details = (
-    <Section compact label="Properties">
-      <dl className="m-0 grid grid-cols-[64px_minmax(0,1fr)] gap-x-3.5 gap-y-3 text-[13.5px] leading-[1.4]">
+    <InspectorSection label="Properties">
+      <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-2 py-2 text-[14px] tabular-nums leading-[1.4]">
         <Prop k="Kind">
           {folioReadOnly ? (
             <span>{kindDisplayLabel(kind)}</span>
@@ -873,7 +889,7 @@ export function Folio({ tabId, path }: FolioProps) {
             <button
               type="button"
               className={cn(
-                "cursor-pointer rounded text-accent hover:underline disabled:cursor-default disabled:text-mute",
+                "cursor-pointer text-accent hover:underline disabled:cursor-default disabled:text-mute",
                 FOCUS_RING_NATIVE,
               )}
               disabled={!editor.pageId}
@@ -894,7 +910,53 @@ export function Folio({ tabId, path }: FolioProps) {
           </span>
         </Prop>
       </dl>
-    </Section>
+    </InspectorSection>
+  );
+
+  const files = (
+    <InspectorSection label="Attachments">
+      {folioReadOnly ? (
+        <p className="m-0 text-[13px] text-mute">
+          Switch to Edit to manage attachments.
+        </p>
+      ) : (
+        <>
+          <button
+            type="button"
+            aria-expanded={attachmentsOpen}
+            className={cn(
+              "flex w-full cursor-pointer items-center justify-between min-h-[34px] text-[14px] font-[650] text-ink hover:bg-hover",
+              FOCUS_RING_NATIVE,
+            )}
+            onClick={() => setAttachmentsOpen((open) => !open)}
+          >
+            <span>Manage attachments</span>
+            <span aria-hidden>{attachmentsOpen ? "⌄" : "›"}</span>
+          </button>
+          {attachmentsOpen ? (
+            <Suspense
+              fallback={
+                <p className="mt-2 mb-0 text-[13px] text-mute">
+                  Loading attachment tools…
+                </p>
+              }
+            >
+              <div className="mt-2">
+                <AttachmentManager
+                  key={documentKey}
+                  protectedPage={encrypted}
+                  pagePath={path}
+                  pageMarkdown={attachmentMarkdown}
+                  attachedPaths={editor.attachments}
+                  onAttachAttachment={editor.attachAttachment}
+                  onInsertMarkdown={requestAttachmentInsertion}
+                />
+              </div>
+            </Suspense>
+          ) : null}
+        </>
+      )}
+    </InspectorSection>
   );
 
   const supplementalDetails = (
@@ -902,57 +964,13 @@ export function Folio({ tabId, path }: FolioProps) {
       {(() => {
         const Extras = presentation.metaExtras;
         return Extras ? (
-          <Section compact label={presentation.metaExtrasLabel ?? "Details"}>
+          <InspectorSection label={presentation.metaExtrasLabel ?? "Details"}>
             <Extras path={path} tabId={tabId} isDraft={editor.isDraft} />
-          </Section>
+          </InspectorSection>
         ) : null;
       })()}
 
-      <Section compact pip="dim" label="Attachments">
-        {folioReadOnly ? (
-          <p className="m-0 text-[13px] text-mute">
-            Switch to Edit to manage attachments.
-          </p>
-        ) : (
-          <>
-            <button
-              type="button"
-              aria-expanded={attachmentsOpen}
-              className={cn(
-                "flex w-full cursor-pointer items-center justify-between rounded text-[13.5px] text-mute transition-colors hover:text-ink",
-                FOCUS_RING_NATIVE,
-              )}
-              onClick={() => setAttachmentsOpen((open) => !open)}
-            >
-              <span>Manage attachments</span>
-              <span aria-hidden>{attachmentsOpen ? "⌄" : "›"}</span>
-            </button>
-            {attachmentsOpen ? (
-              <Suspense
-                fallback={
-                  <p className="mt-2 mb-0 text-[13px] text-mute">
-                    Loading attachment tools…
-                  </p>
-                }
-              >
-                <div className="mt-2">
-                  <AttachmentManager
-                    key={documentKey}
-                    protectedPage={encrypted}
-                    pagePath={path}
-                    pageMarkdown={attachmentMarkdown}
-                    attachedPaths={editor.attachments}
-                    onAttachAttachment={editor.attachAttachment}
-                    onInsertMarkdown={requestAttachmentInsertion}
-                  />
-                </div>
-              </Suspense>
-            ) : null}
-          </>
-        )}
-      </Section>
-
-      <Section compact pip="dim" label="Organization">
+      <InspectorSection label="Organization">
         {editor.isDraft ? (
           <p className="m-0 text-[13px] text-mute">
             Save this page before moving or archiving it.
@@ -970,7 +988,7 @@ export function Folio({ tabId, path }: FolioProps) {
               type="button"
               aria-expanded={organizationOpen}
               className={cn(
-                "flex w-full cursor-pointer items-center justify-between rounded text-[13.5px] text-mute transition-colors hover:text-ink",
+                "flex w-full cursor-pointer items-center justify-between min-h-[34px] text-[14px] font-[650] text-ink hover:bg-hover",
                 FOCUS_RING_NATIVE,
               )}
               onClick={() => setOrganizationOpen((open) => !open)}
@@ -1012,16 +1030,16 @@ export function Folio({ tabId, path }: FolioProps) {
             ) : null}
           </>
         )}
-      </Section>
+      </InspectorSection>
     </>
   );
 
   const contents = (
-    <Section compact label="On this page">
+    <InspectorSection label="On this page">
       {toc.length === 0 ? (
         <p className="m-0 text-[13px] text-mute">No headings yet.</p>
       ) : (
-        <nav aria-label="On this page" className="flex flex-col gap-2.5">
+        <nav aria-label="On this page" className="flex flex-col">
           {toc.map((h, i) => {
             const active = i === activeIndex;
             return (
@@ -1031,8 +1049,8 @@ export function Folio({ tabId, path }: FolioProps) {
                 onClick={() => scrollTo(i)}
                 aria-current={active ? "location" : undefined}
                 className={cn(
-                  "cursor-pointer truncate rounded text-left text-[14px] transition-colors",
-                  active ? "text-ink" : "text-mute hover:text-ink",
+                  "min-h-[34px] cursor-pointer truncate border-b border-rule text-left text-[14px] hover:bg-hover",
+                  active ? "font-bold text-ink" : "text-mute hover:text-ink",
                   FOCUS_RING_NATIVE,
                 )}
                 style={{ paddingLeft: (h.depth - 1) * 14 }}
@@ -1043,7 +1061,7 @@ export function Folio({ tabId, path }: FolioProps) {
           })}
         </nav>
       )}
-    </Section>
+    </InspectorSection>
   );
 
   const similarItems = similar?.items ?? [];
@@ -1064,11 +1082,11 @@ export function Folio({ tabId, path }: FolioProps) {
   );
   const relationships = (
     <>
-      <Section compact label="Linked from" caption={String(linkedFrom.length)}>
+      <InspectorSection label="Linked from" caption={String(linkedFrom.length)}>
         {linkedFrom.length === 0 ? (
           <p className="m-0 text-[13px] text-mute">No pages link here yet.</p>
         ) : (
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-0">
             {linkedFrom.map((b) => (
               <RailLinkEntry
                 key={b.source_path}
@@ -1080,16 +1098,14 @@ export function Folio({ tabId, path }: FolioProps) {
             ))}
           </div>
         )}
-      </Section>
+      </InspectorSection>
 
       {unlinked.length > 0 ? (
-        <Section
-          compact
-          pip="dim"
+        <InspectorSection
           label="Unlinked mentions"
           caption={String(unlinked.length)}
         >
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-0">
             {unlinked.map((m) => (
               <RailLinkEntry
                 key={m.source_path}
@@ -1100,12 +1116,10 @@ export function Folio({ tabId, path }: FolioProps) {
               />
             ))}
           </div>
-        </Section>
+        </InspectorSection>
       ) : null}
 
-      <Section
-        compact
-        pip="dim"
+      <InspectorSection
         label="Links out"
         caption={String(visibleOutlinks.length)}
       >
@@ -1116,7 +1130,7 @@ export function Folio({ tabId, path }: FolioProps) {
             title: o.target_raw || o.target_path,
           }))}
         />
-      </Section>
+      </InspectorSection>
 
       {!editor.isDraft &&
       !encrypted &&
@@ -1126,7 +1140,7 @@ export function Folio({ tabId, path }: FolioProps) {
       ) : null}
 
       {similarItems.length > 0 ? (
-        <Section compact pip="dim" label="Similar">
+        <InspectorSection label="Similar" caption={String(similarItems.length)}>
           <LinkList
             empty=""
             items={similarItems.map((s) => ({
@@ -1134,7 +1148,7 @@ export function Folio({ tabId, path }: FolioProps) {
               title: s.title || s.path,
             }))}
           />
-        </Section>
+        </InspectorSection>
       ) : null}
     </>
   );
@@ -1170,9 +1184,59 @@ export function Folio({ tabId, path }: FolioProps) {
     </>
   );
 
-  if (mobile) {
-    return (
-      <>
+  const modes = (
+    <div className="ml-auto flex items-center gap-2">
+      {(editor.saveStatus === "error" || editor.revisionConflict) && saveState}
+      {rawMarkdownAvailable && !rawMarkdownSession && !reading ? (
+        <RawMarkdownButton onPress={rawMarkdown.open} />
+      ) : null}
+      {canSwitchMode ? (
+        <div className="relative flex h-7 items-center">
+          {reading ? (
+            <BookOpen size={16} aria-hidden />
+          ) : (
+            <Pencil size={16} aria-hidden />
+          )}
+          <select
+            aria-label="Page mode"
+            value={reading ? "read" : "edit"}
+            onChange={(event) =>
+              setReadingPath(event.target.value === "read" ? path : null)
+            }
+            className={cn(
+              "cursor-pointer appearance-none bg-ground pl-2 pr-5 hover:bg-hover",
+              FOCUS_RING_NATIVE,
+            )}
+          >
+            <option value="edit">Editing</option>
+            <option value="read">Reading</option>
+          </select>
+          <ChevronDown
+            aria-hidden
+            size={15}
+            className="pointer-events-none absolute right-0"
+          />
+        </div>
+      ) : (
+        <span>
+          {rawMarkdownSession
+            ? "Raw Markdown"
+            : folioReadOnly
+              ? "Reading"
+              : "Editing"}
+        </span>
+      )}
+    </div>
+  );
+
+  return (
+    <PageAttachmentGallery
+      key={documentKey}
+      pagePath={path}
+      markdown={attachmentMarkdown}
+      attachedPaths={editor.attachments}
+    >
+      {mobile ? (
         <MobileFolioLayout
           header={dossierHeader}
           document={
@@ -1182,12 +1246,14 @@ export function Folio({ tabId, path }: FolioProps) {
               className="cl-noscroll h-full overflow-y-auto px-4 pt-1 pb-10"
             >
               {document}
+              {surface !== "raw-markdown" && <PageAttachmentSection />}
             </div>
           }
           details={
             <>
               {details}
               {supplementalDetails}
+              {files}
             </>
           }
           relationships={relationships}
@@ -1201,27 +1267,48 @@ export function Folio({ tabId, path }: FolioProps) {
           status={saveState}
           linkedCount={linkedFrom.length}
         />
-        {overlays}
-      </>
-    );
-  }
-
-  return (
-    <DesktopFolioLayout
-      header={dossierHeader}
-      document={document}
-      details={details}
-      supplementalDetails={supplementalDetails}
-      calendar={calendar}
-      relationships={relationships}
-      contents={contents}
-      bodyRef={bodyRef}
-      onScroll={onScroll}
-      toc={toc}
-      activeIndex={activeIndex}
-      onJump={scrollTo}
-      protection={overlays}
-    />
+      ) : (
+        <DesktopFolioLayout
+          active={isActiveTab}
+          document={document}
+          tools={modes}
+          inspector={{
+            Page: (
+              <>
+                {contents}
+                {details}
+                {!folioReadOnly && (
+                  <TagInput
+                    label="Aliases"
+                    values={editor.aliases}
+                    onChange={editor.setAliases}
+                    onBlur={() => {
+                      void Promise.resolve(editor.saveNow()).catch(
+                        () => undefined,
+                      );
+                    }}
+                    placeholder="Add alias..."
+                  />
+                )}
+                {pageExtras}
+                {calendar}
+                {supplementalDetails}
+              </>
+            ),
+            Links: relationships,
+            Files: (
+              <>
+                {surface !== "raw-markdown" && <PageAttachmentSection />}
+                {files}
+              </>
+            ),
+          }}
+          bodyRef={bodyRef}
+          onScroll={onScroll}
+        />
+      )}
+      {overlays}
+    </PageAttachmentGallery>
   );
 }
 
@@ -1250,137 +1337,191 @@ function FolioSlateEditor({
 /** Width of a panel docked in the right column (the base embed inspector). */
 const DOCK_WIDTH = 400;
 
+function subscribeViewport(notify: () => void) {
+  window.addEventListener("resize", notify);
+  return () => window.removeEventListener("resize", notify);
+}
+
+const viewportWidth = () => window.innerWidth;
+const STUB = 32;
+
 function DesktopFolioLayout({
-  header,
   document,
-  details,
-  calendar,
-  relationships,
-  supplementalDetails,
-  contents,
+  inspector,
   bodyRef,
   onScroll,
-  toc,
-  activeIndex,
-  onJump,
-  protection,
+  tools,
+  active,
 }: {
-  header: React.ReactNode;
   document: React.ReactNode;
-  details: React.ReactNode;
-  /** Desktop only: the mobile layout has no right rail for it (Q3). */
-  calendar: React.ReactNode;
-  relationships: React.ReactNode;
-  contents: React.ReactNode;
-  supplementalDetails: React.ReactNode;
-  bodyRef: React.RefObject<HTMLDivElement | null>;
-  onScroll: () => void;
-  toc: TocEntry[];
-  activeIndex: number;
-  onJump: (index: number) => void;
-  protection: React.ReactNode;
+  inspector?: React.ComponentProps<typeof FolioInspector>["panels"];
+  bodyRef?: React.RefObject<HTMLDivElement | null>;
+  onScroll?: () => void;
+  tools?: React.ReactNode;
+  active: boolean;
 }) {
+  const viewport = useSyncExternalStore(subscribeViewport, viewportWidth);
   const left = useCollapsibleRail({
     storageKey: FOLIO_LEFT_RAIL,
     side: "left",
-    defaultWidth: 232,
+    defaultWidth: Math.min(224, Math.max(190, Math.round(viewport * 0.15))),
     min: 180,
     max: 480,
   });
   const right = useCollapsibleRail({
     storageKey: FOLIO_RIGHT_RAIL,
     side: "right",
-    defaultWidth: 296,
+    defaultWidth: Math.min(320, Math.max(276, Math.round(viewport * 0.21))),
     min: 220,
     max: 480,
   });
   const column = useReadingColumn();
   const rightDock = useFolioDock((s) => s.rightDock);
-  const lw = left.collapsed ? 32 : left.width;
-  const rw = rightDock ? DOCK_WIDTH : right.collapsed ? 32 : right.width;
+  const preferred = useFolioRails((s) => s.preferred);
+  const selected = useFolioRails((s) => s.inspector);
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  // On narrow desktops one rail gives way to the last one explicitly opened.
+  // This does not touch either saved width or collapsed preference.
+  const crowded =
+    inspector &&
+    !left.collapsed &&
+    (rightDock || !right.collapsed) &&
+    viewport - left.width - (rightDock ? DOCK_WIDTH : right.width) < 500;
+  const forced = crowded
+    ? rightDock || preferred === FOLIO_RIGHT_RAIL
+      ? FOLIO_LEFT_RAIL
+      : FOLIO_RIGHT_RAIL
+    : null;
+  useLayoutEffect(() => {
+    if (!active) return;
+    useFolioRails.setState({ forced });
+    return () => useFolioRails.setState({ forced: null });
+  }, [active, forced]);
+  const hideLeft = left.collapsed || forced === FOLIO_LEFT_RAIL;
+  const hideRight = right.collapsed || forced === FOLIO_RIGHT_RAIL;
+  // Don't start metadata queries for a collapsed inspector. After the first
+  // opening keep its form state alive across collapse and dock changes.
+  const [inspected, setInspected] = useState(false);
+  if (inspector && !hideRight && !rightDock && !inspected) setInspected(true);
+  const maxRail = viewport - STUB - 320;
+  const lw = hideLeft ? STUB : Math.min(maxRail, left.width);
+  const rw = !inspector
+    ? 0
+    : rightDock
+      ? DOCK_WIDTH
+      : hideRight
+        ? STUB
+        : Math.min(maxRail, right.width);
 
   return (
     <div
-      className="grid h-full min-h-0 gap-8 px-6 xl:gap-16 xl:px-10"
-      style={{ gridTemplateColumns: `${lw}px 1fr ${rw}px` }}
+      className="grid h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)]"
+      style={{ gridTemplateColumns: `${lw}px minmax(0,1fr) ${rw}px` }}
     >
-      {left.collapsed ? (
-        <RailStub side="left" onExpand={left.toggle} />
-      ) : (
-        <aside
-          aria-label="Page details"
-          className="cl-noscroll relative flex min-w-0 flex-col gap-12 overflow-auto pt-16 pb-10"
-        >
-          <RailHideButton side="left" onCollapse={left.toggle} />
-          {contents}
-          {details}
-          {supplementalDetails}
-          <Resizer onPointerDown={left.onResizeStart} side="right" />
-        </aside>
-      )}
-
-      <div
-        className="relative min-h-0"
-        ref={column.paneRef}
-        // Published for the content: an embed may exceed the reading column,
-        // but the pane is the hard bound.
-        style={
-          column.available > 0
-            ? ({
-                "--folio-pane-w": `${Math.round(column.available)}px`,
-              } as CSSProperties)
-            : undefined
-        }
-      >
+      <PageRail inFolio collapsed={hideLeft} onToggle={left.toggle}>
+        {active && <Sheaf />}
+        <Resizer onPointerDown={left.onResizeStart} side="right" />
+      </PageRail>
+      {inspector ? (
         <div
-          ref={bodyRef}
-          onScroll={onScroll}
-          className="cl-noscroll h-full overflow-auto"
+          className="relative flex min-h-0 min-w-0 flex-col"
+          ref={column.paneRef}
+          style={
+            column.available > 0
+              ? ({
+                  "--folio-pane-w": `${Math.round(column.available)}px`,
+                } as CSSProperties)
+              : undefined
+          }
         >
+          <div className="relative z-20 mx-4 flex min-h-[38px] flex-wrap items-center justify-between gap-x-2 border-b border-rule bg-ground text-[13.5px] font-[650] tracking-[-0.01em] text-ink">
+            <div ref={setHost} />
+            {tools}
+          </div>
           <div
-            className="mx-auto px-7 pt-16 pb-16"
-            style={{ maxWidth: `${column.width}px` }}
+            ref={bodyRef}
+            onScroll={onScroll}
+            className="cl-noscroll min-h-0 flex-1 overflow-auto"
           >
-            {header}
-            {document}
+            <div
+              className="mx-auto px-[28px] pt-6 pb-12"
+              style={{ maxWidth: `${column.width}px` }}
+            >
+              <FolioToolbarHost value={host}>{document}</FolioToolbarHost>
+            </div>
+          </div>
+          <div
+            className="pointer-events-none absolute top-[38px] bottom-0 left-1/2 z-10"
+            style={{ transform: `translateX(${column.width / 2 - 8}px)` }}
+          >
+            <div className="pointer-events-auto relative h-full">
+              <ReadingColumnResizer
+                width={column.width}
+                onWidth={column.setWidth}
+                onReset={column.reset}
+                onDragStart={column.onDragStart}
+              />
+            </div>
           </div>
         </div>
-        {/* Anchored to the column's right edge, which sits half its width from
-            the centre of the pane. */}
-        <div
-          className="pointer-events-none absolute inset-y-0 left-1/2 z-10"
-          style={{ transform: `translateX(${column.width / 2}px)` }}
-        >
-          <div className="pointer-events-auto relative h-full">
-            <ReadingColumnResizer
-              width={column.width}
-              onWidth={column.setWidth}
-              onReset={column.reset}
-              onDragStart={column.onDragStart}
-            />
-          </div>
-        </div>
-        <ReadingTicks toc={toc} activeIndex={activeIndex} onJump={onJump} />
-      </div>
-
-      {rightDock ? (
-        // The docked panel is fixed over this slot; it only reserves room.
-        <div aria-hidden data-folio-dock-slot />
-      ) : right.collapsed ? (
-        <RailStub side="right" onExpand={right.toggle} />
       ) : (
-        <aside
-          aria-label="Page links"
-          className="cl-noscroll relative flex min-w-0 flex-col gap-7 overflow-auto pt-16 pb-10"
-        >
-          <Resizer onPointerDown={right.onResizeStart} side="left" />
-          <RailHideButton side="right" onCollapse={right.toggle} />
-          {calendar}
-          {relationships}
-        </aside>
+        <div className="min-h-0 min-w-0 overflow-auto">{document}</div>
       )}
-      {protection}
+      {inspector && (
+        <div
+          data-folio-dock-slot={rightDock || undefined}
+          className="relative min-h-0 min-w-0"
+        >
+          {!rightDock && hideRight && <InspectorStub onExpand={right.toggle} />}
+          {inspected && (
+            <aside
+              aria-label="Page inspector"
+              hidden={rightDock || hideRight}
+              className="relative h-full min-w-0 border-l border-keyline"
+            >
+              <Resizer onPointerDown={right.onResizeStart} side="left" />
+              <FolioInspector
+                panels={inspector}
+                selected={selected}
+                onSelect={(inspector) => useFolioRails.setState({ inspector })}
+                onHide={right.toggle}
+              />
+            </aside>
+          )}
+        </div>
+      )}
     </div>
+  );
+}
+
+function InspectorSection({
+  label,
+  caption,
+  children,
+}: {
+  label: string;
+  caption?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="min-w-0">
+      <div className="flex min-h-9 items-center justify-between gap-2 border-b border-keyline">
+        <h2 className="text-[17px] font-[850] leading-[1.1] tracking-[-0.035em] text-ink">
+          {label}
+        </h2>
+        {caption && (
+          <span
+            data-section-caption
+            className="text-[14px] font-bold tabular-nums"
+          >
+            {caption}
+          </span>
+        )}
+      </div>
+      <div data-section-body className="[&>p]:pt-2">
+        {children}
+      </div>
+    </section>
   );
 }
 
@@ -1419,13 +1560,13 @@ function ReadOnlyPageHeader({
   return (
     <section
       aria-label="Page metadata"
-      className="mt-4 pb-4 max-md:flex max-md:flex-col max-md:gap-3"
+      className="max-md:mt-4 max-md:flex max-md:flex-col max-md:gap-3"
     >
       {encrypted ? (
         <span className="mb-2 block text-[13px] text-mute">Encrypted</span>
       ) : null}
       <div className="flex items-start gap-2">
-        <h1 className="min-w-0 w-full flex-1 font-serif text-[clamp(44px,4.2vw,60px)] font-normal leading-[1.02] tracking-[-0.015em] text-ink">
+        <h1 className="-ml-0.5 min-w-0 w-full flex-1 break-words text-[52px] font-black leading-[1.08] tracking-[-0.04em] text-ink max-md:text-[38px]">
           {displayTitle}
         </h1>
         {onOpenRawMarkdown ? (
@@ -1439,7 +1580,7 @@ function ReadOnlyPageHeader({
           to="/archive/$"
           params={{ _splat: path }}
           className={cn(
-            "mt-3 inline-block rounded text-[13.5px] text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent",
+            "mt-3 inline-block text-[14px] text-ink underline underline-offset-4",
             FOCUS_RING_NATIVE,
           )}
         >
@@ -1463,7 +1604,7 @@ function ReadOnlyPageHeader({
         />
       ) : null}
       {!archiveTagEditor || aliases.length > 0 ? (
-        <dl className="mt-3 grid gap-2 text-[13px]">
+        <dl className="mt-2 grid gap-2 text-[14px]">
           {!archiveTagEditor ? (
             <div className="flex flex-wrap items-baseline gap-2">
               <dt className="text-mute">Tags</dt>
@@ -1472,7 +1613,7 @@ function ReadOnlyPageHeader({
                   ? tags.map((tag) => (
                       <span
                         key={tag}
-                        className="rounded-full bg-sink px-2.5 leading-6"
+                        className="font-bold leading-5 before:content-['#']"
                       >
                         {tag}
                       </span>
@@ -1486,10 +1627,7 @@ function ReadOnlyPageHeader({
               <dt className="text-mute">Aliases</dt>
               <dd className="m-0 flex flex-wrap gap-1.5 text-ink-2">
                 {aliases.map((alias) => (
-                  <span
-                    key={alias}
-                    className="rounded-full bg-sink px-2.5 leading-6"
-                  >
+                  <span key={alias} className="leading-5">
                     {alias}
                   </span>
                 ))}
@@ -1502,62 +1640,11 @@ function ReadOnlyPageHeader({
   );
 }
 
-/* ── small presentational helpers ─────────────────────────────────────── */
-
-/**
- * Reading-position rail: one horizontal tick per heading, stacked vertically in
- * the prose gutter, with the active section's tick widened + accented. Replaces
- * the old horizontal scroll-fraction bar. Ticks step in from the right edge by
- * heading depth, echoing the left-rail TOC's indentation.
- */
-function ReadingTicks({
-  toc,
-  activeIndex,
-  onJump,
-}: {
-  toc: TocEntry[];
-  activeIndex: number;
-  onJump: (index: number) => void;
-}) {
-  if (toc.length === 0) return null;
-  return (
-    <nav
-      aria-label="Reading position"
-      className="pointer-events-none absolute top-1/2 right-3 z-10 flex max-h-[88%] -translate-y-1/2 flex-col items-end gap-1 overflow-hidden"
-    >
-      {toc.map((h, i) => {
-        const active = i === activeIndex;
-        return (
-          <button
-            key={h.number}
-            type="button"
-            onClick={() => onJump(i)}
-            aria-label={`${h.number} ${h.text}`}
-            aria-current={active ? "location" : undefined}
-            title={h.text}
-            style={{ marginRight: (h.depth - 1) * 4 }}
-            className="group pointer-events-auto flex flex-shrink-0 cursor-pointer items-center justify-end py-[5px] pl-5"
-          >
-            <span
-              className={cn(
-                "h-[3px] rounded-full transition-all",
-                active
-                  ? "w-7 bg-accent"
-                  : "w-3.5 bg-faint group-hover:w-5 group-hover:bg-ink",
-              )}
-            />
-          </button>
-        );
-      })}
-    </nav>
-  );
-}
-
 function OfflineBodyNotice() {
   return (
     <div
       role="status"
-      className="mb-6 flex items-center gap-3 rounded-xl bg-sink px-4 py-3 text-[13.5px] text-ink-2"
+      className="mb-6 flex items-center gap-3 bg-sink px-4 py-3 text-[13.5px] text-ink-2"
     >
       <span>
         Offline — read only. Edits resume when the connection returns.
@@ -1571,7 +1658,7 @@ function ProtectedBodyNotice({ onUnlock }: { onUnlock: () => void }) {
   return (
     <div
       role="status"
-      className="mb-6 flex items-center justify-between gap-3 rounded-xl bg-sink px-4 py-3 text-[13.5px] text-ink-2"
+      className="mb-6 flex items-center justify-between gap-3 bg-sink px-4 py-3 text-[13.5px] text-ink-2"
     >
       <span>
         This page is a captured archive. Its body is kept as captured so the
@@ -1597,54 +1684,20 @@ function ProtectedBodyNotice({ onUnlock }: { onUnlock: () => void }) {
   );
 }
 
-const RAIL_CHORD = {
-  left: SHORTCUTS["folio.toggleLeft"].chord,
-  right: SHORTCUTS["folio.toggleRight"].chord,
-} as const;
-
-/** The rail's hide control: a 32px round ghost button level with the first
- *  section's eyebrow (mockup), so no header band is needed. */
-function RailHideButton({
-  side,
-  onCollapse,
-}: {
-  side: "left" | "right";
-  onCollapse: () => void;
-}) {
+function InspectorStub({ onExpand }: { onExpand: () => void }) {
   return (
-    <IconButton
-      aria-label={`Hide ${side} sidebar`}
-      onPress={onCollapse}
-      className="absolute top-[58px] right-0 z-10 text-faint"
-    >
-      <span aria-hidden title={`Hide sidebar ${formatChord(RAIL_CHORD[side])}`}>
-        {side === "left" ? <PanelLeftClose /> : <PanelRightClose />}
-      </span>
-    </IconButton>
-  );
-}
-
-/** A collapsed rail: one 32px round `sink` button that shows it again. */
-function RailStub({
-  side,
-  onExpand,
-}: {
-  side: "left" | "right";
-  onExpand: () => void;
-}) {
-  return (
-    <div className={cn("flex pt-16", side === "right" && "justify-end")}>
+    <div className="flex h-full justify-end border-l border-keyline pt-[3px]">
       <button
         type="button"
         onClick={onExpand}
-        aria-label={`Show ${side} sidebar`}
-        title={`Show sidebar ${formatChord(RAIL_CHORD[side])}`}
+        aria-label="Show right sidebar"
+        title={`Show inspector ${formatChord(SHORTCUTS["folio.toggleRight"].chord)}`}
         className={cn(
-          "flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-sink text-mute transition-colors hover:text-ink [&_svg]:h-4 [&_svg]:w-4",
+          "flex size-8 cursor-pointer items-center justify-center text-mute hover:bg-hover hover:text-ink",
           FOCUS_RING_NATIVE,
         )}
       >
-        {side === "left" ? <PanelLeftOpen /> : <PanelRightOpen />}
+        <PanelRightOpen size={16} aria-hidden />
       </button>
     </div>
   );
@@ -1661,7 +1714,7 @@ function Resizer({
     <div
       onPointerDown={onPointerDown}
       className={cn(
-        "absolute top-0 z-20 h-full w-[3px] cursor-col-resize rounded-full hover:bg-accent",
+        "absolute top-0 z-20 h-full w-[4px] touch-none cursor-col-resize hover:bg-ink",
         side === "left" ? "left-0" : "right-0",
       )}
       aria-hidden
@@ -1679,8 +1732,6 @@ function Prop({ k, children }: { k: string; children: React.ReactNode }) {
   );
 }
 
-/** A rail entry for a page that refers to this one: serif title, then the
- *  surrounding text with the reference highlighted. */
 function RailLinkEntry({
   path,
   title,
@@ -1696,20 +1747,20 @@ function RailLinkEntry({
     <CLink
       path={path}
       className={cn(
-        "cl-link-plain flex flex-col gap-1.5 rounded",
+        "cl-link-plain flex flex-col gap-[3px] border-b border-rule py-2.5 hover:bg-hover",
         FOCUS_RING_NATIVE,
       )}
     >
       <span
         data-link-title
-        className="font-serif text-[21px] leading-[1.2] text-ink"
+        className="text-[15px] font-[750] leading-[1.3] text-ink"
       >
         {title}
       </span>
       {context ? (
         <span
           data-link-snippet
-          className="text-[13.5px] leading-[1.55] text-mute"
+          className="text-[13.5px] leading-[18px] text-mute"
         >
           {highlightMatch(plainWikiText(context), needles)}
         </span>
@@ -1729,31 +1780,22 @@ function LinkList({
     return empty ? <p className="m-0 text-[13px] text-mute">{empty}</p> : null;
   }
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col">
       {items.map((it) => (
         <CLink
           key={it.path}
           path={it.path}
           className={cn(
-            "cl-link-plain flex min-w-0 items-center gap-2 rounded text-[14px] text-ink-2 hover:text-ink",
+            "cl-link-plain flex min-h-[34px] min-w-0 items-center justify-between gap-2 border-b border-rule text-[14px] font-[650] text-ink hover:bg-hover",
             FOCUS_RING_NATIVE,
           )}
         >
-          <KindIcon
-            kind={resolveKindAndColor(it.path)}
-            tone="mono"
-            className="flex-shrink-0"
-          />
           <span className="truncate" title={it.path}>
             {it.title}
           </span>
+          <ArrowUpRight aria-hidden size={18} className="shrink-0" />
         </CLink>
       ))}
     </div>
   );
-}
-
-function resolveKindAndColor(path: string) {
-  // list-level kind derives from path only
-  return resolveKind({ path });
 }

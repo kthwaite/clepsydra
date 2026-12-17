@@ -74,7 +74,7 @@ export function PlaintextAttachmentDialog({
             The attachment bytes, filename, path, MIME type, and size are not
             encrypted.
           </p>
-          <ul className="m-0 list-none space-y-1 break-all rounded-[12px] bg-ground px-3 py-2 text-[13px] text-mute">
+          <ul className="m-0 list-none space-y-1 break-all bg-ground px-3 py-2 text-[13px] text-mute">
             <li>Filename: {upload?.name ?? attachment?.name}</li>
             <li>
               {upload ? "Destination path" : "Attachment path"}:{" "}

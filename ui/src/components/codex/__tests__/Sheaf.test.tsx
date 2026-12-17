@@ -34,7 +34,7 @@ type DropTargetRegistration = Parameters<
 >[0];
 type MonitorRegistration = Parameters<typeof monitorForElementsAdapter>[0];
 type AttachClosestEdge = typeof attachClosestEdgeAdapter;
-type ClosestEdge = "left" | "right";
+type ClosestEdge = "top" | "bottom";
 type DropPayload = ElementDropTargetEventPayloadMap["onDrop"];
 type DropTargetRecord = DropPayload["self"];
 type DragSource = {
@@ -46,7 +46,7 @@ const dnd = vi.hoisted(() => ({
   draggables: [] as DraggableRegistration[],
   dropTargets: [] as DropTargetRegistration[],
   monitors: [] as MonitorRegistration[],
-  closestEdge: "left" as ClosestEdge,
+  closestEdge: "top" as ClosestEdge,
   closestEdgeKey: Symbol("closest-edge"),
 }));
 
@@ -333,8 +333,12 @@ beforeEach(() => {
   dnd.draggables.splice(0);
   dnd.dropTargets.splice(0);
   dnd.monitors.splice(0);
-  dnd.closestEdge = "left";
-  useUiStore.setState({ isInscribeOpen: false });
+  dnd.closestEdge = "top";
+  useUiStore.setState({
+    isInscribeOpen: false,
+    isTabGridOpen: false,
+    savedQuireDialog: null,
+  });
 });
 
 afterEach(() => {
@@ -348,7 +352,7 @@ describe("Sheaf accessible ordering", () => {
     render(<Sheaf activeTabId="t3" />);
     screen.getByRole("button", { name: "Alpha" }).focus();
 
-    await user.keyboard("{Alt>}{ArrowRight}{/Alt}");
+    await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
 
     const group = screen.getByRole("group", { name: "thesis" });
     expect(group).toHaveTextContent(/thesis.*Beta.*Alpha/);
@@ -364,11 +368,11 @@ describe("Sheaf accessible ordering", () => {
       "t3",
     ]);
 
-    await user.keyboard("{Alt>}{ArrowLeft}{/Alt}");
+    await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
     expect(screen.getByRole("status")).toHaveTextContent(
       "Moved Alpha to position 1 of 3 in thesis.",
     );
-    await user.keyboard("{Alt>}{ArrowLeft}{/Alt}");
+    await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
     expect(screen.getByRole("button", { name: "Alpha" })).toHaveFocus();
     expect(useWorkspaceStore.getState().tabs.map((tab) => tab.id)).toEqual([
       "t1",
@@ -390,7 +394,7 @@ describe("Sheaf accessible ordering", () => {
     render(<Sheaf activeTabId="t4" />);
     screen.getByRole("button", { name: "Gamma" }).focus();
 
-    await user.keyboard("{Alt>}{ArrowLeft}{/Alt}");
+    await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
 
     expect(
       screen.queryByRole("button", { name: "Gamma" }),
@@ -423,44 +427,40 @@ describe("Sheaf quire rendering", () => {
     seed(true);
     render(<Sheaf activeTabId="t3" />);
     expect(screen.queryByText("Alpha")).not.toBeInTheDocument();
-    expect(screen.getByText("·2")).toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
   });
 
-  it("draws the quire rule on its segment and the active rule on the tab", () => {
+  it("tracks the current page when switching between identically named pages", async () => {
+    const user = userEvent.setup();
     seed(false);
-    useWorkspaceStore.setState({ activeTabId: "t1" });
-    render(<Sheaf activeTabId="t1" />);
-    const segment = screen.getByRole("group", { name: "thesis" });
-    expect(segment.style.boxShadow).toContain(
-      "color-mix(in srgb, var(--quire-sepia) 55%, transparent)",
-    );
-    const wrapper = screen.getByRole("button", { name: "Alpha" }).parentElement;
-    expect(wrapper?.style.boxShadow).toContain(
-      "inset 0 -2px 0 0 var(--accent)",
-    );
-    expect(wrapper?.style.boxShadow ?? "").not.toContain("--quire-");
+    useWorkspaceStore.getState().updateTabLabel("t3", "Alpha");
+    render(<Sheaf />);
+    const first = screen.getByRole("button", { name: "Alpha, a.md" });
+    const second = screen.getByRole("button", { name: "Alpha, c.md" });
+    expect(second).toHaveAttribute("aria-current", "page");
+    await user.click(first);
+    expect(first).toHaveAttribute("aria-current", "page");
+    expect(second).not.toHaveAttribute("aria-current");
+    expect(useWorkspaceStore.getState().activeTabId).toBe("t1");
   });
 
-  it("draws the quire and active rules across the close control too", () => {
-    seed(false);
-    useWorkspaceStore.setState({ activeTabId: "t1" });
-    render(<Sheaf activeTabId="t1" />);
-    const tabButton = screen.getByRole("button", { name: "Alpha" });
-    const wrapper = tabButton.parentElement;
-    if (!(wrapper instanceof HTMLElement)) {
-      throw new Error("Alpha tab wrapper was not rendered");
-    }
-    const close = within(wrapper).getByRole("button", {
-      name: "close folio",
-    });
-
-    // The rules live on the wrapper, which spans both the activation
-    // surface and the close control — not on the inner label button,
-    // which stops short of the ✕.
-    expect(wrapper).toContainElement(close);
-    expect(wrapper.style.boxShadow).toContain("inset 0 -2px 0 0 var(--accent)");
-    expect(tabButton.getAttribute("style")).toBeNull();
-    expect(close.getAttribute("style")).toBeNull();
+  it("moves focus through visible rows without activating skipped pages", async () => {
+    const user = userEvent.setup();
+    seed(true);
+    render(<Sheaf />);
+    const header = screen.getByRole("button", { name: /quire thesis/i });
+    header.focus();
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("button", { name: "Gamma" })).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(header).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(header).toHaveAttribute("aria-expanded", "true");
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("button", { name: "Alpha" })).toHaveFocus();
+    expect(useWorkspaceStore.getState().activeTabId).toBe("t3");
+    await user.keyboard(" ");
+    expect(useWorkspaceStore.getState().activeTabId).toBe("t1");
   });
 
   it("clicking the label toggles collapse in the store", async () => {
@@ -489,6 +489,29 @@ describe("Sheaf quire rendering", () => {
 });
 
 describe("Sheaf creation action", () => {
+  it("returns focus to New page after the last page closes", async () => {
+    seed(false);
+    useWorkspaceStore.getState().closeOtherTabs("t3");
+    const user = userEvent.setup();
+    render(<Sheaf />);
+    await user.click(screen.getByRole("button", { name: "close folio" }));
+    expect(screen.getByRole("button", { name: "New page" })).toHaveFocus();
+    expect(useWorkspaceStore.getState().activeTabId).toBeNull();
+    await user.click(screen.getByRole("button", { name: "All tabs" }));
+    expect(useUiStore.getState().isTabGridOpen).toBe(true);
+  });
+
+  it("opens saved quires from the rail menu even without open pages", async () => {
+    useWorkspaceStore.setState({ tabs: [], activeTabId: null, quires: {} });
+    const user = userEvent.setup();
+    render(<Sheaf />);
+    await user.click(screen.getByRole("button", { name: "Page actions" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Saved quires…" }),
+    );
+    expect(useUiStore.getState().savedQuireDialog).toEqual({ kind: "picker" });
+  });
+
   it("opens the existing Intake page-creation dialog state", async () => {
     const user = userEvent.setup();
     seed(false);
@@ -599,14 +622,50 @@ describe("Sheaf context menu integration", () => {
 });
 
 describe("Sheaf tab drag-and-drop wiring", () => {
+  it("scrolls vertically at the rail edges and stops when the drag is cancelled", () => {
+    vi.useFakeTimers();
+    seed(false);
+    render(<Sheaf />);
+    const source = sourceFor(screen.getByRole("button", { name: "Alpha" }));
+    const list = screen.getByRole("group", { name: "thesis" }).parentElement;
+    if (!list) throw new Error("Missing page list");
+    vi.spyOn(list, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 80, 200, 400),
+    );
+    dispatchDragStart(source);
+    const drag = (clientY: number) => {
+      const location = dragLocation();
+      dnd.monitors[0].onDrag?.({
+        location: {
+          ...location,
+          current: {
+            ...location.current,
+            input: { ...input, clientX: 100, clientY },
+          },
+        },
+        source: source.source,
+      });
+      act(() => vi.advanceTimersByTime(32));
+    };
+    drag(475);
+    const lower = list.scrollTop;
+    expect(lower).toBeGreaterThan(0);
+    drag(85);
+    expect(list.scrollTop).toBeLessThan(lower);
+    dispatchMonitorDrop(source);
+    const stopped = list.scrollTop;
+    act(() => vi.advanceTimersByTime(32));
+    expect(list.scrollTop).toBe(stopped);
+  });
+
   it.each([
     {
-      edge: "left" as const,
+      edge: "top" as const,
       expectedIds: ["t2", "t1", "t3"],
       position: "before",
     },
     {
-      edge: "right" as const,
+      edge: "bottom" as const,
       expectedIds: ["t2", "t3", "t1"],
       position: "after",
     },
@@ -636,11 +695,27 @@ describe("Sheaf tab drag-and-drop wiring", () => {
 
     const source = sourceFor(screen.getByRole("button", { name: "Gamma" }));
     const target = dropTargetFor(screen.getByRole("button", { name: "Beta" }));
-    dispatchDrop({ source, target, edge: "left" });
+    dispatchDrop({ source, target, edge: "top" });
 
     const state = useWorkspaceStore.getState();
     expect(state.tabs.map((tab) => tab.id)).toEqual(["t1", "t3", "t2"]);
     expect(state.tabs.find((tab) => tab.id === "t3")?.quireId).toBe("q1");
+  });
+
+  it("reveals the active page when it is dropped into a collapsed group", () => {
+    seed(true);
+    render(<Sheaf />);
+    const header = screen.getByRole("button", { name: /quire thesis/i });
+    dispatchDrop({
+      source: sourceFor(screen.getByRole("button", { name: "Gamma" })),
+      target: dropTargetFor(header),
+    });
+    expect(header).toHaveAttribute("aria-expanded", "true");
+    const active = within(
+      screen.getByRole("group", { name: "thesis" }),
+    ).getByRole("button", { name: "Gamma" });
+    expect(active).toHaveAttribute("aria-current", "page");
+    expect(active).toHaveFocus();
   });
 
   it("registers a collapsed quire header so a drop joins at the member end", () => {
@@ -814,7 +889,7 @@ describe("Sheaf tab drag-and-drop wiring", () => {
       screen.getByRole("button", { name: "Gamma" }),
     );
     const sheafTarget = dropTargetFor(sheaf);
-    dnd.closestEdge = "left";
+    dnd.closestEdge = "top";
     const tabRecord = dropRecordFor(source, tabTarget);
     const sheafRecord = dropRecordFor(source, sheafTarget);
     const location = dragLocation([tabRecord, sheafRecord]);
@@ -880,33 +955,18 @@ describe("Sheaf tab drag-and-drop wiring", () => {
     if (!(wrapper instanceof HTMLElement)) {
       throw new Error("Gamma tab wrapper was not rendered");
     }
-    const close = screen
-      .getAllByRole("button", { name: "close folio" })
-      .find((button) => button.parentElement === wrapper);
-    if (!(close instanceof HTMLElement)) {
-      throw new Error("Gamma close control was not rendered");
-    }
     const target = dropTargetFor(wrapper);
-    expect(target.element).toBe(wrapper);
-    const idleWrapperStyle = wrapper.getAttribute("style");
     dispatchDragStart(source);
 
-    dispatchTargetEnter(source, target, "left");
-    expect(wrapper.style.boxShadow).toContain("inset 2px 0 0 0 var(--accent)");
-    expect(close.getAttribute("style")).toBeNull();
-
-    dispatchTargetDrag(source, target, "right");
-    expect(wrapper.style.boxShadow).not.toContain(
-      "inset 2px 0 0 0 var(--accent)",
-    );
-    expect(wrapper.style.boxShadow).toContain("inset -2px 0 0 0 var(--accent)");
-
+    dispatchTargetEnter(source, target, "top");
+    expect(wrapper).toHaveAttribute("data-drop-edge", "top");
+    dispatchTargetDrag(source, target, "bottom");
+    expect(wrapper).toHaveAttribute("data-drop-edge", "bottom");
     dispatchTargetLeave(source, target);
-    expect(wrapper.getAttribute("style")).toBe(idleWrapperStyle);
-
-    dispatchTargetEnter(source, target, "right");
-    dispatchDrop({ source, target, edge: "right" });
-    expect(wrapper.getAttribute("style")).toBe(idleWrapperStyle);
+    expect(wrapper).not.toHaveAttribute("data-drop-edge");
+    dispatchTargetEnter(source, target, "bottom");
+    dispatchDrop({ source, target, edge: "bottom" });
+    expect(wrapper).not.toHaveAttribute("data-drop-edge");
   });
 
   it("highlights a quire join target distinctly and clears it on leave or drop", () => {
@@ -915,25 +975,14 @@ describe("Sheaf tab drag-and-drop wiring", () => {
     const source = sourceFor(screen.getByRole("button", { name: "Gamma" }));
     const quire = screen.getByRole("button", { name: /quire thesis/i });
     const target = dropTargetFor(quire);
-    const idleStyle = quire.getAttribute("style");
     dispatchDragStart(source);
-
     dispatchTargetEnter(source, target);
-    expect(quire.getAttribute("style")).not.toBe(idleStyle);
-    expect(quire.getAttribute("style")).toContain("var(--accent)");
-    expect(quire.style.boxShadow).not.toContain(
-      "inset 2px 0 0 0 var(--accent)",
-    );
-    expect(quire.style.boxShadow).not.toContain(
-      "inset -2px 0 0 0 var(--accent)",
-    );
-
+    expect(quire).toHaveAttribute("data-drop-target");
     dispatchTargetLeave(source, target);
-    expect(quire.getAttribute("style")).toBe(idleStyle);
-
+    expect(quire).not.toHaveAttribute("data-drop-target");
     dispatchTargetEnter(source, target);
     dispatchDrop({ source, target });
-    expect(quire.getAttribute("style")).toBe(idleStyle);
+    expect(quire).not.toHaveAttribute("data-drop-target");
   });
 
   it.each([
@@ -952,12 +1001,9 @@ describe("Sheaf tab drag-and-drop wiring", () => {
         throw new Error("Gamma tab wrapper was not rendered");
       }
       const target = dropTargetFor(gamma);
-      const idleStyle = gammaWrapper.getAttribute("style");
       dispatchDragStart(source);
-      const targetRecord = dispatchTargetEnter(source, target, "left");
-      expect(gammaWrapper.style.boxShadow).toContain(
-        "inset 2px 0 0 0 var(--accent)",
-      );
+      const targetRecord = dispatchTargetEnter(source, target, "top");
+      expect(gammaWrapper).toHaveAttribute("data-drop-edge", "top");
       const close = source.registration.element.querySelector(
         '[aria-label="close folio"]',
       );
@@ -971,12 +1017,39 @@ describe("Sheaf tab drag-and-drop wiring", () => {
       ).not.toBeInTheDocument();
       dispatchMonitorDrop(source, includeTarget ? [targetRecord] : []);
 
-      expect(gammaWrapper.getAttribute("style")).toBe(idleStyle);
+      expect(gammaWrapper).not.toHaveAttribute("data-drop-edge");
     },
   );
 });
 
 describe("Sheaf tab preview gating", () => {
+  it("supports keyboard inspection and dismisses the preview with Escape", () => {
+    vi.useFakeTimers();
+    seed(false);
+    render(<Sheaf />);
+    const alpha = screen.getByRole("button", { name: "Alpha" });
+    alpha.focus();
+    act(() => vi.advanceTimersByTime(220));
+    expect(screen.getByTestId("tab-preview")).toHaveTextContent("a.md");
+    fireEvent.keyDown(alpha, { key: "Escape" });
+    expect(screen.queryByTestId("tab-preview")).not.toBeInTheDocument();
+    expect(alpha).toHaveFocus();
+    expect(useWorkspaceStore.getState().activeTabId).toBe("t3");
+  });
+
+  it("dismisses anchored previews when the list scrolls", () => {
+    vi.useFakeTimers();
+    seed(false);
+    render(<Sheaf />);
+    const group = screen.getByRole("group", { name: "thesis" });
+    fireEvent.mouseEnter(screen.getByRole("button", { name: "Alpha" }));
+    act(() => vi.advanceTimersByTime(220));
+    expect(screen.getByTestId("tab-preview")).toHaveTextContent("a.md");
+    if (!group.parentElement) throw new Error("Missing page list");
+    fireEvent.scroll(group.parentElement);
+    expect(screen.queryByTestId("tab-preview")).not.toBeInTheDocument();
+  });
+
   it("suppresses the active tab's preview while its folio is on screen", () => {
     vi.useFakeTimers();
     seed(false);
@@ -1000,17 +1073,7 @@ describe("Sheaf tab preview gating", () => {
   });
 });
 
-describe("Sheaf C3 segments", () => {
-  it("gives the + and tab buttons a visible keyboard focus ring", () => {
-    seed(false);
-    render(<Sheaf activeTabId="t3" />);
-    for (const name of ["New page", "Alpha"]) {
-      expect(screen.getByRole("button", { name })).toHaveClass(
-        "focus-visible:ring-2",
-      );
-    }
-  });
-
+describe("Sheaf page groups", () => {
   it("keeps ungrouped runs in place, each on a neutral segment", () => {
     useWorkspaceStore.setState({
       tabs: [
@@ -1033,10 +1096,9 @@ describe("Sheaf C3 segments", () => {
     ]);
     expect(within(groups[0]).getByText("Zero")).toBeInTheDocument();
     expect(within(groups[2]).getByText("Gamma")).toBeInTheDocument();
-    expect(groups[0].style.boxShadow).toContain("var(--rule)");
   });
 
-  it("puts + on a trailing stretching segment even when a quire is last", () => {
+  it("keeps an ungrouped drop destination after the final quire", () => {
     useWorkspaceStore.setState({
       tabs: [
         { id: "t1", type: "page", path: "a.md", label: "Alpha", quireId: "q1" },
@@ -1050,10 +1112,12 @@ describe("Sheaf C3 segments", () => {
     render(<Sheaf activeTabId="t1" />);
     const last = screen.getAllByRole("group").at(-1) as HTMLElement;
     expect(last.getAttribute("aria-label")).toBe("Ungrouped");
-    expect(last).toHaveClass("flex-1");
-    expect(
-      within(last).getByRole("button", { name: "New page" }),
-    ).toBeInTheDocument();
+    dispatchDrop({
+      source: sourceFor(screen.getByRole("button", { name: "Alpha" })),
+      target: dropTargetFor(last),
+    });
+    expect(useWorkspaceStore.getState().tabs[0].quireId).toBeUndefined();
+    expect(useWorkspaceStore.getState().activeTabId).toBe("t1");
   });
 
   it("still offers + with no tabs open", () => {
@@ -1069,27 +1133,16 @@ describe("Sheaf C3 segments", () => {
     ).toBeInTheDocument();
   });
 
-  it("labels a quire with a dot and italic serif name, and the hidden count when collapsed", () => {
+  it("keeps the count visible as the quire opens and closes", async () => {
+    const user = userEvent.setup();
     seed(true);
-    render(<Sheaf activeTabId="t3" />);
+    render(<Sheaf />);
     const label = screen.getByRole("button", { name: /quire thesis/i });
-    expect(within(label).getByText("thesis")).toHaveClass(
-      "font-serif",
-      "italic",
-    );
-    expect(within(label).getByText("·2")).toBeInTheDocument();
-  });
-
-  it("draws glyphs in currentColor: accent on the active tab, mute elsewhere", () => {
-    seed(false);
-    render(<Sheaf activeTabId="t3" />);
-    const active = screen.getByRole("button", { name: "Gamma" });
-    const idle = screen.getByRole("button", { name: "Alpha" });
-    expect(active.querySelector("svg")?.getAttribute("stroke")).toBe(
-      "currentColor",
-    );
-    expect(active.querySelector("svg")).toHaveClass("text-accent");
-    expect(idle.querySelector("svg")).not.toHaveClass("text-accent");
+    expect(label).toHaveAttribute("aria-expanded", "false");
+    expect(within(label).getByText("2")).toBeVisible();
+    await user.click(label);
+    expect(label).toHaveAttribute("aria-expanded", "true");
+    expect(within(label).getByText("2")).toBeVisible();
   });
 
   it("shows × on the active tab and reveals it on hover or focus elsewhere", () => {

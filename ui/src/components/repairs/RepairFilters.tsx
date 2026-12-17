@@ -44,7 +44,7 @@ function FilterChip({ value, children }: { value: string; children: string }) {
       aria-label={children}
       value={value}
       className={cn(
-        "flex h-8 cursor-pointer items-center rounded-full bg-sink px-3.5 text-[13.5px] text-ink-2 transition-colors data-[hovered]:bg-sink/70 data-[selected]:bg-accent-tint data-[selected]:text-accent",
+        "flex h-8 cursor-pointer items-center bg-sink px-3.5 text-[13.5px] text-ink-2 transition-colors data-[hovered]:bg-sink/70 data-[selected]:bg-accent-tint data-[selected]:text-accent",
         FOCUS_RING,
       )}
     >
@@ -79,7 +79,7 @@ function FilterSelect<T extends { id: string; label: string }>({
       </Button>
       <Popover
         hideArrow
-        className="min-w-(--trigger-width) rounded-xl bg-raise text-ink shadow-lg"
+        className="min-w-(--trigger-width) bg-raise text-ink border border-keyline"
       >
         <SelectListBox items={items}>
           {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
@@ -132,7 +132,7 @@ export function RepairFilters({ filters, onChange }: RepairFiltersProps) {
         onChange={(project) =>
           onChange({ ...filters, project: project || undefined })
         }
-        className="flex h-8 items-center gap-2 rounded-full bg-sink pl-3.5 pr-2 text-[13.5px] text-mute focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 focus-within:ring-offset-ground"
+        className="flex h-8 items-center gap-2 bg-sink pl-3.5 pr-2 text-[13.5px] text-mute focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 focus-within:ring-offset-ground"
       >
         <Label>Project</Label>
         <Input

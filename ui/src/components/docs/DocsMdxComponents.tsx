@@ -12,13 +12,13 @@ import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 import { classifyLinkResource } from "#/lib/linkResource";
 
 const linkClasses = cn(
-  "rounded-sm text-accent underline decoration-1 underline-offset-[3px] transition-colors hover:decoration-2",
+  "text-accent underline decoration-1 underline-offset-[3px] transition-colors hover:decoration-2",
   FOCUS_RING_NATIVE,
 );
 
 /** Prose scale shared with Folio's heading descriptor (spec §5.6). */
 const headingClasses = {
-  h2: "relative mt-10 font-serif text-[30px] font-normal leading-[1.15] text-ink",
+  h2: "relative mt-10 font-black tracking-[-0.04em] text-[30px] leading-[1.15] text-ink",
   h3: "mt-8 text-[19px] font-semibold leading-[1.3] text-ink",
   h4: "mt-6 text-[16px] font-semibold text-ink",
   h5: "mt-4 text-[14px] font-semibold text-ink-2",
@@ -49,7 +49,7 @@ function createHeading(Tag: HeadingTag) {
           <span
             aria-hidden
             data-tick
-            className="pointer-events-none absolute -left-[22px] top-1/2 h-2 w-2 -translate-y-1/2 rounded-[1px] bg-accent"
+            className="pointer-events-none absolute -left-[22px] top-1/2 h-2 w-2 -translate-y-1/2 bg-accent"
           />
         ) : null}
         {children}
@@ -58,7 +58,7 @@ function createHeading(Tag: HeadingTag) {
             href={`#${id}`}
             aria-label={`Link to ${id.replaceAll("-", " ")} section`}
             className={cn(
-              "ml-2 rounded-sm font-sans text-[0.7em] text-mute opacity-0 transition-opacity hover:text-accent focus-visible:opacity-100 group-hover:opacity-100",
+              "ml-2 font-sans text-[0.7em] text-mute opacity-0 transition-opacity hover:text-accent focus-visible:opacity-100 group-hover:opacity-100",
               FOCUS_RING_NATIVE,
             )}
           >
@@ -153,7 +153,7 @@ function DocsCallout({
       {...props}
       role="note"
       className={cn(
-        "my-6 rounded-[14px] bg-accent-tint px-5 py-4 text-[15.5px] leading-[1.65] text-ink-2 [&>:first-child]:mt-0 [&>:last-child]:mb-0",
+        "my-6 bg-accent-tint px-5 py-4 text-[15.5px] leading-[1.65] text-ink-2 [&>:first-child]:mt-0 [&>:last-child]:mb-0",
         className,
       )}
     />
@@ -168,12 +168,12 @@ function DocsPre({
   const preRef = useRef<HTMLPreElement>(null);
 
   return (
-    <div className="group relative my-5 rounded-xl bg-sink">
+    <div className="group relative my-5 bg-sink">
       <pre
         {...props}
         ref={preRef}
         className={cn(
-          "overflow-x-auto px-[22px] py-[18px] text-[13px] leading-[1.7] text-ink-2 [&>code]:rounded-none [&>code]:bg-transparent [&>code]:p-0 [&>code]:text-inherit",
+          "overflow-x-auto px-[22px] py-[18px] text-[13px] leading-[1.7] text-ink-2 [&>code]: [&>code]:bg-transparent [&>code]:p-0 [&>code]:text-inherit",
           className,
         )}
       >
@@ -182,7 +182,7 @@ function DocsPre({
       <CopyButton
         getText={() => preRef.current?.textContent ?? ""}
         label="Copy code"
-        className="absolute right-2.5 top-2.5 h-8 w-8 rounded-full bg-raise opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+        className="absolute right-2.5 top-2.5 h-8 w-8 bg-raise opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
       />
     </div>
   );
@@ -194,10 +194,7 @@ function DocsTable({ className, ...props }: ComponentPropsWithoutRef<"table">) {
       aria-label="Scrollable table"
       // biome-ignore lint/a11y/noNoninteractiveTabindex: This named overflow region must be focusable so keyboard users can scroll wide tables in browsers that do not focus scroll containers automatically.
       tabIndex={0}
-      className={cn(
-        "my-5 overflow-x-auto rounded-[14px] bg-raise",
-        FOCUS_RING_NATIVE,
-      )}
+      className={cn("my-5 overflow-x-auto bg-raise", FOCUS_RING_NATIVE)}
     >
       <table
         {...props}
@@ -250,7 +247,7 @@ export const docsMdxComponents = {
       className={cn(
         // Pull quote, as Folio's blockquote (spec §5.6): a cobalt serif
         // open-quote hangs at the left; a pseudo-element, so copies skip it.
-        "relative my-8 pl-7 font-serif text-[25px] italic leading-[1.35] text-ink before:pointer-events-none before:absolute before:-left-1.5 before:-top-3.5 before:font-serif before:text-[64px] before:not-italic before:leading-none before:text-accent before:content-['“'] [&_p]:my-0 [&_p]:text-[25px] [&_p]:leading-[1.35] [&_p]:text-ink",
+        "relative my-8 pl-7 font-black tracking-[-0.04em] text-[25px] italic leading-[1.35] text-ink before:pointer-events-none before:absolute before:-left-1.5 before:-top-3.5 before:font-black tracking-[-0.04em] before:text-[64px] before:not-italic before:leading-none before:text-accent before:content-['“'] [&_p]:my-0 [&_p]:text-[25px] [&_p]:leading-[1.35] [&_p]:text-ink",
         className,
       )}
     />
@@ -263,7 +260,7 @@ export const docsMdxComponents = {
       className={cn(
         className
           ? "text-inherit"
-          : "rounded-[5px] bg-sink px-[5px] py-px text-[0.8em] text-ink",
+          : "bg-sink px-[5px] py-px text-[0.8em] text-ink",
         className,
       )}
     />
@@ -292,11 +289,7 @@ export const docsMdxComponents = {
     >
       <hr {...props} className="sr-only" />
       {[0, 1, 2].map((mark) => (
-        <span
-          key={mark}
-          aria-hidden="true"
-          className="size-[5px] rounded-[1px] bg-faint"
-        />
+        <span key={mark} aria-hidden="true" className="size-[5px] bg-faint" />
       ))}
     </div>
   ),

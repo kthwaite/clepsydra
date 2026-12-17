@@ -12,6 +12,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoardCycle, BoardOperation, BoardTask } from "#/api/board";
 import { useBoardStore } from "#/store/board";
+import { BoardDay } from "../board-presentation";
 import { deriveProjectScopes } from "../board-projects";
 import { TimelineView } from "../TimelineView";
 import {
@@ -300,7 +301,7 @@ describe("TimelineView — axis bands", () => {
     expect(band.textContent).toContain("C-01");
   });
 
-  it("ACTIVE cycle band has ACTIVE class", () => {
+  it("identifies active and planned cycles by their names and state", () => {
     wrap(
       <TimelineView
         colLabel={FIXTURE_COL_LABEL}
@@ -309,21 +310,12 @@ describe("TimelineView — axis bands", () => {
         cycles={TL_CYCLES}
       />,
     );
-    const band = screen.getByTestId("tl-band-C-01");
-    expect(band.className).toContain("ACTIVE");
-  });
-
-  it("PLANNED cycle band has PLANNED class", () => {
-    wrap(
-      <TimelineView
-        colLabel={FIXTURE_COL_LABEL}
-        tasks={[TL_TASK_ALPHA]}
-        projects={TL_SCOPES}
-        cycles={TL_CYCLES}
-      />,
+    expect(screen.getByTestId("tl-band-C-01")).toHaveTextContent(
+      /Cycle 01.*Active/,
     );
-    const band = screen.getByTestId("tl-band-C-02");
-    expect(band.className).toContain("PLANNED");
+    expect(screen.getByTestId("tl-band-C-02")).toHaveTextContent(
+      /Cycle 02.*Planned/,
+    );
   });
 
   it("band shows the cycle start day and state in words", () => {
@@ -623,6 +615,53 @@ describe("TimelineView — bar positioning", () => {
     );
   });
 
+  it("keeps a short Done task and its label visible at the right boundary", () => {
+    wrap(
+      <TimelineView
+        colLabel={() => "Done"}
+        tasks={[
+          {
+            ...TL_TASK_ALPHA,
+            start: "2026-06-24",
+            due: "2026-06-24",
+            status: "SEALED",
+          },
+        ]}
+        projects={TL_SCOPES}
+        cycles={TL_CYCLES}
+      />,
+    );
+    const bar = screen.getByTestId("tl-bar-t-alpha-1");
+    expect(bar).toHaveAccessibleName("Edit TSK-0010: Alpha Scheduled, Done");
+    const left = Number.parseFloat(bar.style.left);
+    expect(left + Number.parseFloat(bar.style.width)).toBeLessThanOrEqual(100);
+    const label = screen.getByTestId("tl-label-t-alpha-1");
+    expect(label).toHaveTextContent("Done");
+    expect(Number.parseFloat(label.style.right)).toBeCloseTo(100 - left);
+  });
+
+  it("puts a clipped blocked task's label after the left boundary", () => {
+    wrap(
+      <TimelineView
+        colLabel={FIXTURE_COL_LABEL}
+        tasks={[
+          {
+            ...TL_TASK_ALPHA,
+            start: "2026-05-01",
+            due: "2026-05-25",
+            blocked: true,
+          },
+        ]}
+        projects={TL_SCOPES}
+        cycles={TL_CYCLES}
+      />,
+    );
+    expect(screen.getByTestId("tl-bar-t-alpha-1").style.left).toBe("0%");
+    const label = screen.getByTestId("tl-label-t-alpha-1");
+    expect(label).toHaveTextContent("Blocked");
+    expect(Number.parseFloat(label.style.left)).toBeGreaterThan(0);
+  });
+
   it("bar has title attribute set to task title", () => {
     wrap(
       <TimelineView
@@ -776,11 +815,11 @@ describe("TimelineView — slug outside the passed scopes", () => {
 });
 
 // ══════════════════════════════════════════════════════════════════════════════
-// Gridlines per cycle
+// Calendar boundaries
 // ══════════════════════════════════════════════════════════════════════════════
 
-describe("TimelineView — gridlines per row", () => {
-  it("renders one gridline per dated cycle in each task row", () => {
+describe("TimelineView — calendar boundaries", () => {
+  it("aligns adjacent cycles with no empty day between them", () => {
     wrap(
       <TimelineView
         colLabel={FIXTURE_COL_LABEL}
@@ -789,28 +828,12 @@ describe("TimelineView — gridlines per row", () => {
         cycles={TL_CYCLES}
       />,
     );
-    const row = screen.getByTestId("tl-row-t-alpha-1");
-    // TL_CYCLES has 2 cycles with start dates → 2 gridline spans per row
-    const gridlines = row.querySelectorAll(".tl-grid");
-    expect(gridlines.length).toBe(TL_CYCLES.length);
-  });
-
-  it("gridlines have a left% style derived from cycle start", () => {
-    wrap(
-      <TimelineView
-        colLabel={FIXTURE_COL_LABEL}
-        tasks={[TL_TASK_ALPHA]}
-        projects={TL_SCOPES}
-        cycles={TL_CYCLES}
-      />,
-    );
-    const row = screen.getByTestId("tl-row-t-alpha-1");
-    const gridlines = Array.from(row.querySelectorAll(".tl-grid"));
-    // Every gridline must have a left style set
-    for (const gl of gridlines) {
-      const styleAttr = gl.getAttribute("style") ?? "";
-      expect(styleAttr).toMatch(/left:/);
-    }
+    const first = screen.getByTestId("tl-band-C-01");
+    const second = screen.getByTestId("tl-band-C-02");
+    expect(
+      Number.parseFloat(first.style.left) +
+        Number.parseFloat(first.style.width),
+    ).toBeCloseTo(Number.parseFloat(second.style.left));
   });
 });
 
@@ -873,9 +896,38 @@ describe("TimelineView — today marker", () => {
     // Padded window May 24–June 24 (31 days); today is day 8.
     expect(Number.parseFloat(marker.style.left)).toBeCloseTo((8 / 31) * 100);
     expect(marker).toHaveTextContent("Today");
-    // The line continues through each task row.
-    const row = screen.getByTestId("tl-row-t-alpha-1");
-    expect(row.querySelectorAll(".tl-today")).toHaveLength(1);
+    expect(marker).toHaveAttribute("aria-current", "date");
+    expect(marker).toHaveAttribute("datetime", "2026-06-01");
+  });
+
+  it("moves the current date to the final day at midnight without a task change", () => {
+    const timeline = (
+      <TimelineView
+        colLabel={FIXTURE_COL_LABEL}
+        tasks={[TL_TASK_ALPHA]}
+        projects={TL_SCOPES}
+        cycles={TL_CYCLES}
+        onEditTask={vi.fn()}
+      />
+    );
+    const { rerender } = render(
+      <BoardDay.Provider value="2026-06-23">{timeline}</BoardDay.Provider>,
+    );
+    expect(screen.getByTestId("tl-today")).toHaveAttribute(
+      "datetime",
+      "2026-06-23",
+    );
+    rerender(
+      <BoardDay.Provider value="2026-06-24">{timeline}</BoardDay.Provider>,
+    );
+    expect(screen.getByTestId("tl-today")).toHaveAttribute(
+      "datetime",
+      "2026-06-24",
+    );
+    rerender(
+      <BoardDay.Provider value="2026-06-25">{timeline}</BoardDay.Provider>,
+    );
+    expect(screen.queryByTestId("tl-today")).toBeNull();
   });
 
   it("draws no today marker when today is outside the window", () => {
@@ -890,7 +942,6 @@ describe("TimelineView — today marker", () => {
       />,
     );
     expect(screen.queryByTestId("tl-today")).not.toBeInTheDocument();
-    expect(document.querySelectorAll(".tl-today")).toHaveLength(0);
   });
 });
 

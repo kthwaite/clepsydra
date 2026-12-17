@@ -440,6 +440,7 @@ function init(): void {
 			...picker.getTags(),
 		]);
 		const note = annotation.value;
+		bookmarkStatus.dataset.tone = "";
 		bookmarkStatus.textContent = "Saving bookmark…";
 		try {
 			const tab = await activeTab();
@@ -449,6 +450,7 @@ function init(): void {
 				tab.url !== bookmarkTab.url ||
 				(tab.pendingUrl && tab.pendingUrl !== tab.url)
 			) {
+				bookmarkStatus.dataset.tone = "error";
 				bookmarkStatus.textContent =
 					"The tab changed. Reopen the popup to bookmark the current page.";
 				return;
@@ -462,9 +464,11 @@ function init(): void {
 			if (stopped) return;
 			bookmarkLink.href = pageUrl(settings.server_url, path);
 			bookmarkLink.hidden = false;
+			bookmarkStatus.dataset.tone = "success";
 			bookmarkStatus.textContent = "Bookmark saved.";
 		} catch (err) {
 			if (stopped) return;
+			bookmarkStatus.dataset.tone = "error";
 			bookmarkStatus.textContent = `Bookmark failed: ${err instanceof Error ? err.message : String(err)}. Try again.`;
 			bookmark.disabled = false;
 			annotation.disabled = false;

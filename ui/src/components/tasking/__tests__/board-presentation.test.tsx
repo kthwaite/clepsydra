@@ -1,6 +1,35 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { ChecklistBar, TypeChip } from "../board-presentation";
+import { act, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import {
+  BoardCalendar,
+  ChecklistBar,
+  TaskDueDate,
+  TypeChip,
+} from "../board-presentation";
+
+it("marks open work overdue at local midnight without flagging finished work", () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date(2026, 11, 17, 23, 59, 59));
+    render(
+      <BoardCalendar>
+        <TaskDueDate status="TRIAGE" due="2026-12-17" />
+        <TaskDueDate status="SEALED" due="2026-12-17" />
+      </BoardCalendar>,
+    );
+    expect(screen.getAllByText("Today")).toHaveLength(2);
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.getByText("Overdue · 17 Dec")).toHaveAttribute(
+      "datetime",
+      "2026-12-17",
+    );
+    expect(screen.getByText("17 Dec")).not.toHaveTextContent("Overdue");
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 describe("ChecklistBar", () => {
   it("renders percentage width and the incomplete color on its indicator", () => {

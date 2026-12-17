@@ -53,7 +53,7 @@ export function FeedFacetSelect({
         aria-label={`${label} filter`}
         isDisabled={options.length === 0}
         className={cn(
-          "inline-flex h-9 max-w-[16rem] cursor-pointer items-center gap-2 rounded-full pr-3 pl-3.5 text-[13.5px] transition-colors data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45",
+          "inline-flex h-9 max-w-[16rem] cursor-pointer items-center gap-2 pr-3 pl-3.5 text-[13.5px] transition-colors data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45",
           value.length > 0
             ? "bg-accent-tint text-accent"
             : "bg-sink text-ink data-[hovered]:bg-sink/70",
@@ -74,7 +74,7 @@ export function FeedFacetSelect({
       <Popover hideArrow placement="bottom start" offset={6}>
         <Dialog
           aria-label={`${label} options`}
-          className="max-h-64 w-[15rem] overflow-y-auto rounded-2xl bg-raise p-1.5 text-ink shadow-lg outline-none"
+          className="max-h-64 w-[15rem] overflow-y-auto bg-raise p-1.5 text-ink border border-keyline outline-none"
         >
           <div className="flex flex-col gap-0.5">
             {options.map((option) => {

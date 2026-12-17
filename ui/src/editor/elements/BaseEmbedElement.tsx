@@ -239,7 +239,7 @@ export function BaseEmbedElement({
         size="sm"
         aria-expanded={active}
         className={cn(
-          "h-7 rounded-full px-[11px] text-[12.5px] font-normal",
+          "h-7 px-[11px] text-[12.5px] font-normal",
           active && "bg-accent-tint text-accent data-[hovered]:bg-accent-tint",
         )}
         onPress={openInspector}
@@ -264,7 +264,7 @@ export function BaseEmbedElement({
       {...attributes}
       style={embedWidthStyle(previewWidth ?? authoredWidth)}
       className={cn(
-        "group relative my-4 min-w-0 rounded-[14px] transition-shadow",
+        "group relative my-4 min-w-0 transition-shadow",
         rendersDocument ? "ring-offset-8 ring-offset-ground" : "bg-raise",
         (selected || active) && "ring-2 ring-accent",
       )}
@@ -300,12 +300,12 @@ export function BaseEmbedElement({
           onClick={() => exit(path, "before")}
         />
         {active ? (
-          <div className="flex items-center justify-between gap-3 rounded-t-[14px] bg-accent-tint py-1.5 pr-2 pl-3.5 text-[12.5px] text-accent">
+          <div className="flex items-center justify-between gap-3 bg-accent-tint py-1.5 pr-2 pl-3.5 text-[12.5px] text-accent">
             <span>Editing in the side panel</span>
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 rounded-full px-[11px] text-[12.5px] font-medium text-accent"
+              className="h-7 px-[11px] text-[12.5px] font-medium text-accent"
               onPress={focusDockedInspector}
             >
               Go to embed settings

@@ -89,11 +89,11 @@ export function FilterValuePicker({
           ref={inputRef}
           placeholder={isMultiple ? "Search to add a value…" : "Search values…"}
           className={cn(
-            "h-10 w-full min-w-0 rounded-full bg-sink px-4 text-[14px] text-ink placeholder:text-mute aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-hot",
+            "h-10 w-full min-w-0 bg-sink px-4 text-[14px] text-ink placeholder:text-mute aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-hot",
             FOCUS_RING_NATIVE,
           )}
         />
-        <Popover className="min-w-(--trigger-width) max-w-[min(26rem,calc(100vw-2rem))] rounded-xl bg-raise p-1.5 text-ink shadow-lg">
+        <Popover className="min-w-(--trigger-width) max-w-[min(26rem,calc(100vw-2rem))] bg-raise p-1.5 text-ink border border-keyline">
           <ListBox<FilterValueChoice>
             className="max-h-64 overflow-auto outline-none"
             renderEmptyState={() => (

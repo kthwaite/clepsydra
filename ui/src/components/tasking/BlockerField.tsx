@@ -68,13 +68,13 @@ export function BlockerField({
               return (
                 <li
                   key={code}
-                  className="inline-flex items-center gap-0.5 rounded-full bg-sink pr-0.5 pl-2.5 text-[12.5px] leading-6"
+                  className="inline-flex max-w-full items-center gap-1 border border-rule pr-0.5 pl-2 text-[12.5px] leading-6"
                 >
                   {linked ? (
                     <button
                       type="button"
                       className={cn(
-                        "cursor-pointer rounded-full tabular-nums text-ink-2 hover:text-accent",
+                        "cursor-pointer truncate tabular-nums text-ink-2 hover:text-ink hover:underline",
                         isDone(linked.status) && "text-mute",
                         FOCUS_RING_NATIVE,
                       )}
@@ -96,7 +96,7 @@ export function BlockerField({
                     disabled={isDisabled}
                     aria-label={`Remove ${noun} ${code}`}
                     className={cn(
-                      "inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-mute hover:bg-raise hover:text-ink",
+                      "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center text-mute hover:bg-hover hover:text-ink",
                       FOCUS_RING_NATIVE,
                     )}
                     onClick={() => onRemove(code)}
@@ -188,22 +188,21 @@ function TaskCombo({
         ref={inputRef}
         placeholder="Add a task by code or title"
         className={cn(
-          "h-9 w-full rounded-[10px] bg-sink px-3 text-[14px] text-ink outline-none transition-shadow",
-          "placeholder:text-mute",
-          "data-[focused]:ring-[1.5px] data-[focused]:ring-accent data-[focused]:ring-inset",
+          "h-[38px] w-full border border-keyline bg-ground px-2.5 text-[14px] text-ink placeholder:text-mute",
+          "data-[focused]:outline-2 data-[focused]:outline-offset-2 data-[focused]:outline-ink",
           "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45",
         )}
       />
-      <Popover className="w-[320px] min-w-(--trigger-width) rounded-[14px] bg-raise p-1.5 shadow-lg outline-none">
+      <Popover className="w-(--trigger-width) max-w-[92vw] border border-keyline bg-raise p-1.5 outline-none">
         <ListBox<BoardTask> className="max-h-[280px] overflow-auto outline-none">
           {(task) => (
             <ListBoxItem
               id={task.id}
               textValue={`${task.code} ${task.title}`}
               className={cn(
-                "flex min-h-9 cursor-pointer items-baseline gap-2.5 rounded-[9px] px-3 py-1.5 text-[14px] text-ink-2 outline-none",
-                "data-[hovered]:bg-sink data-[hovered]:text-ink",
-                "data-[focused]:bg-sink data-[focused]:text-ink",
+                "flex min-h-9 cursor-pointer items-baseline gap-2.5 px-3 py-1.5 text-[14px] text-ink-2 outline-none",
+                "data-[hovered]:bg-hover data-[hovered]:text-ink",
+                "data-[focused]:bg-hover data-[focused]:text-ink",
               )}
             >
               <span className="shrink-0 text-[12.5px] tabular-nums text-mute">

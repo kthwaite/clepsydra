@@ -316,7 +316,7 @@ export function WordOfTheDayPanel({
             type="button"
             onClick={() => openDictionary?.()}
             className={cn(
-              "cursor-pointer rounded-sm text-[14px] text-accent hover:underline",
+              "cursor-pointer text-sm font-bold text-ink hover:underline",
               FOCUS_RING_NATIVE,
             )}
           >
@@ -337,14 +337,16 @@ export function WordOfTheDayPanel({
           Loading today&apos;s word…
         </p>
       ) : surface.kind === "wotd_error" ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sink px-5 py-4">
-          <p className="m-0 text-[14px] text-ink-2">{surface.message}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3 py-2">
+          <p role="alert" className="m-0 text-sm text-ink-2">
+            {surface.message}
+          </p>
           <Button variant="secondary" size="sm" onPress={surface.onRetry}>
             Retry
           </Button>
         </div>
       ) : displayedEntry && preview ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-10">
+        <div className="grid grid-cols-1 gap-4 wrap-anywhere lg:grid-cols-12 lg:gap-8">
           <div className="min-w-0 space-y-2.5 lg:col-span-5">
             <button
               type="button"
@@ -352,14 +354,14 @@ export function WordOfTheDayPanel({
                 openDictionary?.({ word: displayedEntry.headword })
               }
               className={cn(
-                "cursor-pointer rounded-sm text-left font-serif text-[clamp(36px,4vw,52px)] leading-[1.02] tracking-[-0.02em] text-ink transition-colors hover:text-accent",
+                "max-w-full cursor-pointer text-left text-[36px] font-bold leading-[1.1] tracking-[-0.04em] text-ink hover:underline",
                 FOCUS_RING_NATIVE,
               )}
             >
               {displayedEntry.headword}
             </button>
             {preview.pronunciation || preview.partOfSpeech ? (
-              <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-[15px] italic text-mute">
+              <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-sm font-medium text-mute">
                 {preview.pronunciation ? (
                   <span>{preview.pronunciation}</span>
                 ) : null}
@@ -373,7 +375,7 @@ export function WordOfTheDayPanel({
             ) : null}
             {preview.etymology ? (
               <p className="m-0 text-[13px] leading-[1.55] text-mute">
-                <span className="font-serif italic">Etym. </span>
+                <span className="font-bold">Etym. </span>
                 <span>{preview.etymology}</span>
               </p>
             ) : null}
@@ -384,12 +386,12 @@ export function WordOfTheDayPanel({
               <ol className="m-0 list-none space-y-3 p-0">
                 {preview.leadSenses.map(({ key, numLabel, sense }) => (
                   <li key={key} className="flex gap-3">
-                    <span className="w-5 shrink-0 pt-0.5 text-right font-serif text-[16px] text-faint">
+                    <span className="w-5 shrink-0 text-right text-base font-bold text-mute tabular-nums">
                       {numLabel}
                     </span>
-                    <p className="m-0 min-w-0 flex-1 text-[15.5px] leading-[1.6] text-ink-2">
+                    <p className="m-0 min-w-0 flex-1 text-base leading-normal text-ink-2">
                       {sense.labels.length > 0 ? (
-                        <span className="mr-1.5 italic text-mute">
+                        <span className="mr-1.5 font-medium text-mute">
                           ({sense.labels.map(cleanSenseLabel).join(", ")})
                         </span>
                       ) : null}
@@ -399,14 +401,14 @@ export function WordOfTheDayPanel({
                 ))}
               </ol>
             ) : preview.fallbackDefinition ? (
-              <p className="m-0 text-[15.5px] leading-[1.6] text-ink-2">
+              <p className="m-0 text-base leading-normal text-ink-2">
                 {preview.fallbackDefinition}
               </p>
             ) : null}
 
             {preview.featuredQuote ? (
-              <figure className="m-0 pl-3.5">
-                <blockquote className="m-0 font-serif text-[17px] italic leading-[1.45] text-ink">
+              <figure className="m-0 pl-8">
+                <blockquote className="m-0 text-[17px] font-bold leading-[1.45] tracking-[-0.012em] text-ink">
                   <span aria-hidden>“</span>
                   <span>{preview.featuredQuote.text}</span>
                   <span aria-hidden>”</span>
@@ -427,7 +429,7 @@ export function WordOfTheDayPanel({
                     openDictionary?.({ word: displayedEntry.headword })
                   }
                   className={cn(
-                    "cursor-pointer rounded-sm text-[13.5px] text-accent hover:underline",
+                    "cursor-pointer text-sm font-bold text-ink hover:underline",
                     FOCUS_RING_NATIVE,
                   )}
                 >
@@ -465,7 +467,7 @@ function InstallBanner({
       : null;
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl bg-sink px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 py-2 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0 flex-1 space-y-1.5">
         <p className="m-0 text-[14.5px] leading-[1.55] text-ink-2">
           {status.needs_rebuild
@@ -486,10 +488,10 @@ function InstallBanner({
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={progressPct ?? undefined}
-              className="h-1.5 w-full overflow-hidden rounded-full bg-ground"
+              className="h-1 w-full overflow-hidden bg-rule"
             >
               <div
-                className="h-full rounded-full bg-accent transition-all"
+                className="h-full bg-ink motion-safe:transition-[width]"
                 style={{ width: `${progressPct ?? 25}%` }}
               />
             </div>
@@ -543,7 +545,7 @@ export function MobileWordOfTheDay({ date }: { date: string }) {
     "";
 
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex min-w-0 flex-col gap-2 wrap-anywhere">
       <Eyebrow
         label="Word of the Day"
         action={
@@ -558,18 +560,22 @@ export function MobileWordOfTheDay({ date }: { date: string }) {
 
       {surface.kind === "install" ? (
         surface.isInstalling ? (
-          <p role="status" className="m-0 ml-[17px] text-[14px] text-mute">
+          <p role="status" className="m-0 text-sm text-mute tabular-nums">
             {describeInstallPhase(surface.status.phase)}
             {typeof surface.status.progress_pct === "number"
               ? ` (${Math.max(0, Math.min(100, surface.status.progress_pct))}%)`
               : ""}
           </p>
         ) : surface.installErrorText ? (
-          <div className="ml-[17px] flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <p role="alert" className="m-0 text-[13.5px] text-hot">
               {surface.installErrorText}
             </p>
-            <Button variant="secondary" size="sm" onPress={surface.onInstall}>
+            <Button
+              variant="secondary"
+              className="min-h-11"
+              onPress={surface.onInstall}
+            >
               Retry
             </Button>
           </div>
@@ -578,7 +584,7 @@ export function MobileWordOfTheDay({ date }: { date: string }) {
             type="button"
             onClick={surface.onInstall}
             className={cn(
-              "ml-[17px] inline-flex min-h-11 w-fit cursor-pointer items-center rounded-md text-left text-[15px] text-accent",
+              "inline-flex min-h-11 w-fit cursor-pointer items-center text-left text-[15px] font-bold text-ink hover:underline active:bg-hover",
               FOCUS_RING_NATIVE,
             )}
           >
@@ -586,7 +592,7 @@ export function MobileWordOfTheDay({ date }: { date: string }) {
           </button>
         )
       ) : surface.kind === "loading" ? (
-        <p role="status" className="m-0 ml-[17px] text-[14px] text-mute">
+        <p role="status" className="m-0 text-sm text-mute tabular-nums">
           Loading today&apos;s word…
         </p>
       ) : preview ? (
@@ -594,22 +600,22 @@ export function MobileWordOfTheDay({ date }: { date: string }) {
           type="button"
           onClick={() => openDictionary?.({ word: surface.entry.headword })}
           className={cn(
-            "ml-[17px] flex min-h-11 cursor-pointer flex-col gap-1 rounded-md py-1 text-left",
+            "flex min-h-11 cursor-pointer flex-col gap-1 text-left hover:bg-hover active:bg-hover",
             FOCUS_RING_NATIVE,
           )}
         >
           <span className="flex flex-wrap items-baseline gap-x-2">
-            <span className="font-serif text-[26px] leading-[1.15] text-ink">
+            <span className="text-[19px] font-bold leading-tight tracking-[-0.025em] text-ink">
               {surface.entry.headword}
             </span>
             {preview.partOfSpeech ? (
-              <span className="font-serif text-[14px] italic text-mute">
+              <span className="text-sm font-medium text-mute">
                 {preview.partOfSpeech}
               </span>
             ) : null}
           </span>
           {leadExcerpt ? (
-            <span className="line-clamp-3 text-[14.5px] leading-[1.55] text-ink-2">
+            <span className="line-clamp-3 text-base leading-normal text-ink-2">
               {leadExcerpt}
             </span>
           ) : null}

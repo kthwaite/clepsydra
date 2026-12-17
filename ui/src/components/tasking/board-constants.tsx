@@ -1,4 +1,4 @@
-/** Shared constants and micro-chips for the Tasking board. */
+/** Shared vocabulary and status marks for the Tasking board. */
 
 import type { BoardCycle, BoardOperation } from "#/api/board";
 import { formatDayMonth } from "#/lib/time";
@@ -118,11 +118,7 @@ export function cycleStateLabel(state: string): string {
   return CYCLE_STATE_LABEL[state] ?? state;
 }
 
-/**
- * Single-sourced priority color map: bar (on-state fill) and text (badge
- * foreground / off-state outline) per priority. Stone & Lamp ranks by tone:
- * Critical hot, High ink, Medium mute, Low faint (bar) / mute (label).
- */
+/** Tones for priority indicators outside the board lanes. */
 export const PRI_COLOR: Record<string, { bar: string; text: string }> = {
   P0: { bar: "var(--hot)", text: "var(--hot)" },
   P1: { bar: "var(--ink)", text: "var(--ink)" },
@@ -161,35 +157,6 @@ export const isDone = (status: string): boolean => status === DONE_STATUS;
 export const isInProgress = (status: string): boolean =>
   status === IN_PROGRESS_STATUS;
 
-/** How a Task status looks: pip colour, display label, and whether the
- *  column is one of the board's quiet ends (faint tick). */
-export interface StatusLook {
-  color: string;
-  label: string;
-  faint: boolean;
-}
-
-/** Status colour per board column: Inbox and Done faint, Ready ink-2,
- *  In Progress cobalt, Review hot. */
-const STATUS_COLOR: Record<string, string> = {
-  TRIAGE: "var(--ink-2)",
-  FIELD: "var(--accent)",
-  REVIEW: "var(--hot)",
-};
-
-/** Inbox and Done are the board's quiet ends. */
-const FAINT_STATUSES = new Set([DEFAULT_STATUS, DONE_STATUS]);
-
-/** Looks up a Task status's look; an unknown status is faint-coloured,
- *  labelled by its id, and not a quiet end. */
-export function statusLook(status: string): StatusLook {
-  return {
-    color: STATUS_COLOR[status] ?? "var(--faint)",
-    label: taskStatusLabel(status),
-    faint: FAINT_STATUSES.has(status),
-  };
-}
-
 // ── mode descriptor ──────────────────────────────────────────────────────────
 
 export const MODES = [
@@ -212,73 +179,51 @@ export function healthColor(health: string): string {
   return "var(--mute)";
 }
 
-// ── micro-chip components ────────────────────────────────────────────────────
-
-/** Priority as a tinted pill: P0 hot, P1 ink, P2 mute, P3 faint. */
 export function PriChip({ pri }: { pri: string }) {
-  const { text: color } = priColor(pri);
   return (
-    <span
-      className="inline-block rounded-full bg-sink px-2 text-[12px] leading-5 tabular-nums"
-      style={{ color }}
-    >
-      {pri}
-    </span>
+    <span className="text-xs font-extrabold text-ink tabular-nums">{pri}</span>
   );
 }
 
-/** 6px round status pip coloured by board column. */
+/** A monochrome progression: dashed, open, half, bullseye, checked. */
 export function StatePip({ col }: { col: string }) {
+  const done = isDone(col);
   return (
-    <span
-      className="inline-block h-1.5 w-1.5 flex-shrink-0 rounded-full"
-      style={{ background: statusLook(col).color }}
-    />
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 14 14"
+      className="size-[13px] shrink-0"
+      fill="currentColor"
+    >
+      <circle
+        cx="7"
+        cy="7"
+        r="6.2"
+        fill={done ? "currentColor" : "none"}
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeDasharray={col === DEFAULT_STATUS ? "2.5 1.4" : undefined}
+      />
+      {isInProgress(col) && <path d="M7 1a6 6 0 0 0 0 12Z" />}
+      {col === "REVIEW" && <circle cx="7" cy="7" r="3.6" />}
+      {done && (
+        <path
+          d="m3.5 7 2.3 2.3 4.7-5"
+          fill="none"
+          stroke="var(--check-ink,var(--ground))"
+          strokeWidth="1.55"
+        />
+      )}
+    </svg>
   );
 }
 
-/** 7px round health dot: GREEN cobalt, AMBER/RED hot (RED pulses), else mute. */
 export function HealthDot({ health }: { health: string }) {
-  const color = healthColor(health);
   return (
     <span
-      className={`inline-block h-[7px] w-[7px] flex-shrink-0 rounded-full${health === "RED" ? " animate-pulse" : ""}`}
-      style={{ background: color }}
-    />
-  );
-}
-
-/** Hot "Hold" pill. */
-export function HoldTag() {
-  return (
-    <span className="inline-block rounded-full bg-[color-mix(in_oklab,var(--hot)_12%,transparent)] px-2 text-[12px] leading-5 text-hot">
-      Hold
-    </span>
-  );
-}
-
-/**
- * 7px round cycle state pip.
- * PLANNED → hollow ring, ACTIVE → cobalt + pulse, CLOSED → faint, BACKLOG → hot.
- */
-export function CycleStatePip({ state }: { state: string }) {
-  if (state === "PLANNED") {
-    return (
-      <span className="inline-block h-[7px] w-[7px] flex-shrink-0 rounded-full shadow-[inset_0_0_0_1px_var(--mute)]" />
-    );
-  }
-  const color =
-    state === "ACTIVE"
-      ? "var(--accent)"
-      : state === "CLOSED"
-        ? "var(--faint)"
-        : state === "BACKLOG"
-          ? "var(--hot)"
-          : "var(--mute)";
-  return (
-    <span
-      className={`inline-block h-[7px] w-[7px] flex-shrink-0 rounded-full${state === "ACTIVE" ? " animate-pulse" : ""}`}
-      style={{ background: color }}
+      aria-hidden
+      className="inline-block size-2 shrink-0 border border-current"
+      style={{ background: healthColor(health) }}
     />
   );
 }

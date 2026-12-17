@@ -134,12 +134,11 @@ function renderScreen(props: Partial<ViewProps> = {}) {
 beforeEach(() => localStorage.clear());
 
 describe("Bases screen chrome", () => {
-  it("titles the base in serif under a Base eyebrow with its row count", () => {
+  it("titles the base with its row count", () => {
     renderScreen();
     expect(
       screen.getByRole("heading", { level: 1, name: "Reading Log" }),
-    ).toHaveClass("font-serif");
-    expect(screen.getByText("Base")).toBeVisible();
+    ).toBeVisible();
     expect(screen.getAllByText("1 row")[0]).toBeVisible();
   });
 

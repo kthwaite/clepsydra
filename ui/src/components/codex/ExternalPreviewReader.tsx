@@ -37,7 +37,7 @@ export function ExternalPreviewReader({ url }: { url: string }) {
     embed.isError || (data && (!src || data.state === "unavailable"));
   const fallback = screenshot || unavailable;
   const actionClass = cn(
-    "shrink-0 rounded-full px-3 py-1 text-accent hover:bg-sink",
+    "shrink-0 px-3 py-1 text-accent hover:bg-sink",
     FOCUS_RING_NATIVE,
   );
 

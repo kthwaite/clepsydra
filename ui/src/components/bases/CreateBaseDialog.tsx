@@ -183,11 +183,11 @@ export function CreateBaseDialog({
         </div>
         <section
           aria-labelledby="base-membership-heading"
-          className="rounded-xl bg-ground p-3 sm:p-4"
+          className="bg-ground p-3 sm:p-4"
         >
           <h3
             id="base-membership-heading"
-            className="font-serif text-[19px] italic text-ink"
+            className="font-[800] tracking-[-0.025em] text-[19px] text-ink"
           >
             Include pages
           </h3>

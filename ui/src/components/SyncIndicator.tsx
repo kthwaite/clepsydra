@@ -1,5 +1,5 @@
 import { useOnlineStatus } from "#/hooks/useOnlineStatus";
-import { cn } from "#/lib/cn";
+import { CloudCheck, CloudOff, RefreshCw } from "lucide-react";
 import {
   type ConnectionStatus,
   useConnectionStore,
@@ -55,13 +55,18 @@ export function useSyncState() {
   };
 }
 
-/** Footer sync state: a dot plus one word (spec decision 12). */
 export function SyncIndicator() {
-  const { word, title, dot } = useSyncState();
+  const { word, title, status } = useSyncState();
+  const Icon =
+    status === "connected"
+      ? CloudCheck
+      : status === "connecting"
+        ? RefreshCw
+        : CloudOff;
 
   return (
-    <span className="flex items-center gap-1.5" title={title}>
-      <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", dot)} />
+    <span className="flex shrink-0 items-center gap-1.5 text-ink" title={title}>
+      <Icon aria-hidden size={14} />
       <span>{word}</span>
     </span>
   );

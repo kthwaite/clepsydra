@@ -19,7 +19,7 @@ export function MermaidCodeBlock({ code }: { code: string }) {
   const showSource = !diagram || state.status === "error";
 
   return (
-    <div className="group my-4 overflow-hidden rounded-xl bg-sink">
+    <div className="group my-4 overflow-hidden bg-sink">
       <div
         className="flex select-none items-center justify-between px-3.5 pt-2 pb-1 text-[12.5px] text-mute"
         data-testid="mermaid-block-header"

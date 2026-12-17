@@ -16,9 +16,7 @@ export const blockquoteDescriptor: ElementDescriptor<BlockquoteElement> = {
     <blockquote
       {...attributes}
       data-block-id={element.blockId}
-      // Pull quote (spec §5.6): a cobalt serif open-quote hangs at the left.
-      // A pseudo-element, not a node, so copied text never carries it.
-      className="relative my-8 pl-7 font-serif text-[25px] italic leading-[1.35] text-ink before:pointer-events-none before:absolute before:-left-1.5 before:-top-3.5 before:font-serif before:text-[64px] before:not-italic before:leading-none before:text-accent before:content-['“']"
+      className="my-5 border-l-2 border-keyline pl-4 text-[18px] leading-[1.5] text-ink-2"
     >
       {children}
     </blockquote>

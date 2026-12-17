@@ -135,7 +135,7 @@ describe("MobileAgenda", () => {
     expect(screen.getByText("5 open")).toBeVisible();
   });
 
-  it("lists sections in order, overdue in the warning tone", () => {
+  it("lists overdue items first, followed by dated and undated items", () => {
     render(<MobileAgenda agenda={agenda()} today="2026-09-25" />);
     const headings = screen.getAllByRole("heading", { level: 2 });
     expect(headings.map((h) => h.textContent)).toEqual([
@@ -144,7 +144,6 @@ describe("MobileAgenda", () => {
       "This week",
       "No date",
     ]);
-    expect(headings[0]).toHaveClass("text-hot");
   });
 
   it("dates upcoming todos and checks them off", async () => {

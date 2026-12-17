@@ -37,7 +37,7 @@ const NO_TODO_DAYS: ReadonlyMap<DateKey, readonly CalendarTodoItem[]> =
   new Map();
 
 const ROW_LINK = cn(
-  "cl-link-plain flex min-w-0 items-center gap-1.5 rounded text-[13px] text-ink-2 hover:text-ink",
+  "cl-link-plain flex min-w-0 items-center gap-1.5 text-[13px] text-ink-2 hover:text-ink",
   FOCUS_RING_NATIVE,
 );
 
@@ -121,7 +121,7 @@ function DayColumn({
       data-today={isToday || undefined}
       data-active={isActive || undefined}
       className={cn(
-        "flex min-w-0 flex-col gap-2 rounded-[12px] bg-sink/40 p-2 md:min-h-40",
+        "flex min-w-0 flex-col gap-2 bg-sink/40 p-2 md:min-h-40",
         isToday && "ring-1 ring-accent/50 ring-inset",
         isActive && "ring-2 ring-accent ring-inset",
       )}
@@ -136,7 +136,7 @@ function DayColumn({
         )}
         onClick={() => onDayActivate(dateKey)}
         className={cn(
-          "flex items-baseline justify-between gap-2 rounded-[8px] px-1 py-0.5 text-left hover:bg-sink",
+          "flex items-baseline justify-between gap-2 px-1 py-0.5 text-left hover:bg-sink",
           FOCUS_RING_NATIVE,
         )}
       >
@@ -235,7 +235,7 @@ export function WeekRows({
           aria-label={`Week ${row.week}, ${row.isoYear}`}
           className="flex flex-col gap-2"
         >
-          <h3 className="m-0 font-serif text-[16px] italic leading-none text-mute">
+          <h3 className="m-0 font-[800] tracking-[-0.025em] text-[16px] leading-none text-mute">
             Week {row.week}
           </h3>
           <div className="grid grid-cols-1 gap-2 md:grid-cols-7">

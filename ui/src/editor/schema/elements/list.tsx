@@ -63,7 +63,7 @@ const CHIP_SPECS: Record<TaskPropertyKey, ChipSpec> = {
 };
 
 const CHIP_CLASS =
-  "inline-flex h-6 items-center rounded-full px-2.5 align-middle text-[12.5px] leading-none no-underline";
+  "inline-flex h-6 items-center px-2.5 align-middle text-[12.5px] leading-none no-underline";
 
 /** Dates carry the accent tint (they are the actionable part of a todo);
  *  priority sits quiet on sink. */

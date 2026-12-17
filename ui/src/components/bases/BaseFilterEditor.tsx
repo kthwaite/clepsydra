@@ -124,12 +124,10 @@ function FilterNodeEditor({
     const childPath: FilterPath = [...path, "not"];
     const depth = depthOf(path);
     return (
-      <fieldset
-        className={cn("m-0 min-w-0 rounded-xl p-2 sm:p-3", surfaceAt(depth))}
-      >
+      <fieldset className={cn("m-0 min-w-0 p-2 sm:p-3", surfaceAt(depth))}>
         <legend className="sr-only">Exclude matching condition</legend>
         <p aria-hidden="true" className="mb-3 flex items-center gap-2">
-          <span className="rounded-full bg-accent-tint px-2.5 py-0.5 text-[12.5px] font-medium text-accent">
+          <span className="bg-accent-tint px-2.5 py-0.5 text-[12.5px] font-medium text-accent">
             Not
           </span>
           <span className="text-[13px] text-mute">Exclude pages matching</span>
@@ -207,9 +205,7 @@ function FilterNodeEditor({
   }
 
   return (
-    <fieldset
-      className={cn("m-0 min-w-0 rounded-xl p-2 sm:p-3", surfaceAt(depth))}
-    >
+    <fieldset className={cn("m-0 min-w-0 p-2 sm:p-3", surfaceAt(depth))}>
       <legend className="sr-only">{label}</legend>
       <div className="mb-3 flex flex-wrap items-center gap-2 text-[13px] text-mute">
         <span aria-hidden="true">Match</span>
@@ -234,7 +230,7 @@ function FilterNodeEditor({
             <div
               key={id}
               className={cn(
-                "flex min-w-0 gap-2 rounded-xl",
+                "flex min-w-0 gap-2",
                 "field" in child || readTagCondition(child)
                   ? cn("p-2", surfaceAt(depth + 1))
                   : undefined,
@@ -379,7 +375,7 @@ export function BaseFilterEditor({
     return (
       <fieldset ref={root} className="m-0 min-w-0 p-0">
         <legend className="sr-only">{label}</legend>
-        <div className="flex flex-wrap items-center gap-4 rounded-xl bg-sink px-4 py-3.5">
+        <div className="flex flex-wrap items-center gap-4 bg-sink px-4 py-3.5">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <p className="text-[14px] font-medium text-ink">All pages</p>
             <p className="text-[12.5px] text-mute">

@@ -1,10 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Library, Settings } from "lucide-react";
+import { Library, Search, Settings } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { CodexFrameChromeProps } from "#/components/codex/CodexFrame";
 import { ContentsMenu } from "#/components/codex/ContentsMenu";
-import { Sheaf } from "#/components/codex/Sheaf";
+import { FramePageRail } from "#/components/codex/PageRail";
 import { ShellFooter } from "#/components/codex/ShellFooter";
 import { type CodexView, useCodexView } from "#/components/codex/useCodexView";
 import {
@@ -12,6 +12,7 @@ import {
   goToView,
   VIEW_REGISTRY,
 } from "#/components/codex/viewRegistry";
+import { ThemeToggle } from "#/components/ThemeToggle";
 import { IconButton } from "#/components/ui/icon-button";
 import {
   useActivateTabWithFolioHistory,
@@ -19,9 +20,9 @@ import {
 } from "#/hooks/useFolioHistoryNavigation";
 import { useOpenTab } from "#/hooks/useOpenTab";
 import { cn } from "#/lib/cn";
+import { formatChord, SHORTCUTS } from "#/lib/shortcuts";
 import { useUiStore } from "#/store/ui";
 import { useViewHistory } from "#/store/viewHistory";
-import { useWorkspaceStore } from "#/store/workspace";
 
 const TabGrid = lazy(() =>
   import("#/components/codex/TabGrid").then((module) => ({
@@ -29,28 +30,17 @@ const TabGrid = lazy(() =>
   })),
 );
 
-function ActiveDot() {
-  return (
-    <span
-      aria-hidden
-      className="absolute -bottom-2.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent"
-    />
-  );
-}
-
-/** Desktop shell (spec §5.1): wordmark home, the core three, Contents,
- *  Settings; the Sheaf where a view shows it; the simplified footer. */
 export function DesktopCodexFrame({
   bottomSlot,
   forceView,
 }: CodexFrameChromeProps) {
   const navigate = useNavigate();
   const openSettings = useUiStore((s) => s.openSettings);
+  const openSearch = useUiStore((s) => s.openSearch);
   const contentsOpen = useUiStore((s) => s.isContentsOpen);
   const tabGridOpen = useUiStore((s) => s.isTabGridOpen);
   const setTabGridOpen = useUiStore((s) => s.setTabGridOpen);
   const openSavedQuires = useUiStore((s) => s.openSavedQuires);
-  const activeTabId = useWorkspaceStore((s) => s.activeTabId);
   const openTab = useOpenTab();
   const activateTab = useActivateTabWithFolioHistory();
   const leaveWorkspace = useLeaveFolioWorkspace();
@@ -70,29 +60,25 @@ export function DesktopCodexFrame({
     <>
       <header
         ref={headerRef}
-        className="order-0 flex h-[72px] min-w-0 flex-shrink-0 items-center gap-10 px-10"
+        className="order-0 col-span-full flex h-[46px] min-w-0 shrink-0 items-center gap-1 border-b border-keyline px-3 font-[650]"
       >
         <button
           type="button"
           onClick={() => go("atrium")}
           aria-label="Clepsydra — Atrium (home)"
           aria-current={home ? "page" : undefined}
-          className="relative flex flex-shrink-0 cursor-pointer items-center gap-2.5"
+          className="flex shrink-0 cursor-pointer items-center gap-1.5 pl-1 text-[21px] font-black leading-none tracking-[-0.04em] text-ink lg:w-[calc(clamp(190px,15vw,224px)-12px)] max-lg:mr-6"
         >
-          <img
-            src={`${import.meta.env.BASE_URL}favicon.svg`}
-            alt=""
-            className="h-7 w-7 rounded-[7px]"
+          <span
+            aria-hidden
+            className="size-[23px] bg-current [mask:url(/favicon.svg)_center/contain_no-repeat]"
           />
-          <span className="font-serif text-[24px] leading-none text-ink">
-            Clepsydra
-          </span>
-          {home && <ActiveDot />}
+          Clepsydra
         </button>
 
         <nav
           aria-label="Primary navigation"
-          className="flex min-w-0 items-center gap-7"
+          className="flex h-full shrink-0 items-center gap-4 lg:gap-6 lg:pl-3"
         >
           {CORE_NAV.map((key) => {
             const active = descriptor.navRoot === key;
@@ -103,12 +89,13 @@ export function DesktopCodexFrame({
                 aria-current={active ? "page" : undefined}
                 onClick={() => go(key)}
                 className={cn(
-                  "relative shrink-0 cursor-pointer text-[14px]",
-                  active ? "font-medium text-ink" : "text-mute hover:text-ink",
+                  "relative flex h-full shrink-0 cursor-pointer items-center text-sm focus-visible:outline-2 focus-visible:-outline-offset-2",
+                  active
+                    ? "text-ink after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-ink"
+                    : "text-mute hover:text-ink",
                 )}
               >
                 {VIEW_REGISTRY[key].label}
-                {active && <ActiveDot />}
               </button>
             );
           })}
@@ -116,37 +103,44 @@ export function DesktopCodexFrame({
         </nav>
 
         <div className="flex-1" />
+        <button
+          type="button"
+          aria-label="Search"
+          className="mr-1 flex h-7 shrink-0 cursor-pointer items-center gap-2 border-b border-rule px-1 text-[13px] text-mute hover:border-ink hover:text-ink focus-visible:outline-2 sm:max-lg:w-auto lg:w-[156px]"
+          onClick={openSearch}
+        >
+          <Search aria-hidden size={15} />
+          <span className="max-lg:sr-only">Search</span>
+          <kbd className="ml-auto text-[12px] tabular-nums max-lg:hidden">
+            {formatChord(SHORTCUTS["palette.toggle"].chord)}
+          </kbd>
+        </button>
         <IconButton
           aria-label="Saved quires"
+          className="size-8 text-ink"
           onPress={() => openSavedQuires({ kind: "picker" })}
         >
           <Library aria-hidden />
         </IconButton>
 
-        <button
-          type="button"
-          onClick={() => openSettings()}
+        <ThemeToggle className="flex size-8 shrink-0 cursor-pointer items-center justify-center text-ink hover:bg-hover focus-visible:outline-2" />
+        <IconButton
+          className="size-8 text-ink"
+          onPress={() => openSettings()}
           aria-label="Settings"
-          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-mute hover:bg-sink hover:text-ink"
         >
-          <Settings aria-hidden className="h-[18px] w-[18px]" />
-        </button>
+          <Settings aria-hidden />
+        </IconButton>
       </header>
 
       {contentsOpen && (
         <div
           aria-hidden
-          className="pointer-events-none fixed inset-x-0 bottom-0 top-[72px] z-40 bg-scrim"
+          className="pointer-events-none fixed inset-x-0 bottom-0 top-[46px] z-40 bg-scrim"
         />
       )}
 
-      {descriptor.showsSheaf && (
-        <Sheaf
-          activeTabId={activeTabId}
-          activeTabVisible={view === "folio"}
-          className="order-1"
-        />
-      )}
+      {descriptor.showsSheaf && view !== "folio" && <FramePageRail />}
       {tabGridOpen && (
         <Suspense fallback={null}>
           <TabGrid onClose={() => setTabGridOpen(false)} />

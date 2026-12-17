@@ -1,5 +1,5 @@
 /**
- * KanbanView — 5-column drag-and-drop kanban for the TASKING board.
+ * KanbanView — resizable drag-and-drop lanes for the task board.
  *
  * - Cards bucketed by task.status, sorted by PRI_ORDER within each column.
  * - Decision 8 (sealed filter): SEALED column excludes tasks whose cycle
@@ -14,6 +14,7 @@
  */
 
 import { dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
+import { Plus } from "lucide-react";
 import {
   type ReactNode,
   useCallback,
@@ -33,13 +34,12 @@ import {
   useBoardStore,
 } from "#/store/board";
 import type { OpenTabTarget } from "#/store/workspace";
-import { Tick } from "../codex/Tick";
 import { indexByCode } from "./blockers";
 import {
   type ColLabelFn,
   isDone,
   PRI_ORDER,
-  statusLook,
+  StatePip,
 } from "./board-constants";
 import { QuickAddRow } from "./QuickAddRow";
 import { useStartWarning } from "./StartWarning";
@@ -154,7 +154,7 @@ function ColumnResizeHandle({
           setColumnWidth(status, current - 16);
         }
       }}
-      className="absolute right-0 top-0 z-[3] h-full w-[5px] cursor-col-resize rounded-full outline-none hover:bg-[color-mix(in_oklab,var(--accent)_35%,transparent)] focus-visible:bg-[color-mix(in_oklab,var(--accent)_35%,transparent)]"
+      className="absolute right-0 top-0 z-[3] h-full w-[5px] touch-none cursor-col-resize outline-none hover:bg-ink/30 focus-visible:bg-ink"
     />
   );
 }
@@ -205,7 +205,7 @@ function KanbanDropColumn({
   return (
     <div
       ref={ref}
-      className="relative flex min-h-0 min-w-0 flex-[1_0_282px] flex-col rounded-xl"
+      className="group/lane relative flex min-h-0 min-w-0 flex-[1_0_220px] flex-col border-l border-rule px-4 first:border-l-0 first:pl-0 last:pr-0 max-[1220px]:px-2.5"
       style={{
         ...(isDropTarget
           ? {
@@ -289,7 +289,7 @@ export function KanbanView({
   );
 
   return (
-    <div className="flex h-full min-h-0 gap-3 overflow-x-auto overflow-y-hidden px-3">
+    <div className="mx-5 flex h-full min-h-0 overflow-x-auto overflow-y-hidden [scrollbar-width:thin]">
       {startWarningDialog}
       {columns.map((col) => {
         const items = visible
@@ -301,9 +301,6 @@ export function KanbanView({
           );
 
         const displayLabel = colLabel(col.id);
-        const taskCount = `${items.length} ${
-          items.length === 1 ? "task" : "tasks"
-        }`;
 
         return (
           <KanbanDropColumn
@@ -313,26 +310,33 @@ export function KanbanView({
             onMoveTask={moveTask}
             taskStatusById={taskStatusById}
           >
-            {/* Column header — one fixed-height row; only the sub-label may truncate */}
             <div
-              className="sticky top-0 z-[2] flex h-11 shrink-0 items-center gap-2 bg-ground px-3"
+              className="sticky top-0 z-[2] flex h-[54px] shrink-0 items-center gap-2 border-b border-keyline bg-ground"
               data-testid={`kb-head-${col.id}`}
             >
-              <Tick variant={statusLook(col.id).faint ? "faint" : "live"} />
-              <span className="whitespace-nowrap font-serif text-[19px] italic text-ink">
+              <StatePip col={col.id} />
+              <h2
+                className="truncate text-[19px] font-[810] tracking-[-0.03em] text-ink max-[1220px]:text-[17px]"
+                title={col.sub}
+              >
                 {displayLabel}
-              </span>
-              {col.sub && (
-                <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[12.5px] text-mute">
-                  {col.sub}
+              </h2>
+              <span
+                className="shrink-0 whitespace-nowrap text-[13px] tabular-nums text-mute"
+                data-testid={`kb-cnt-${col.id}`}
+              >
+                {items.length}
+                <span className="sr-only">
+                  {items.length === 1 ? " task" : " tasks"}
                 </span>
-              )}
+              </span>
               <button
                 type="button"
                 className={cn(
-                  "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[15px] leading-none text-mute transition-colors hover:bg-sink hover:text-accent",
+                  "ml-auto grid size-7 shrink-0 cursor-pointer place-items-center text-ink-2 hover:bg-hover hover:text-ink",
                   FOCUS_RING_NATIVE,
                 )}
+                aria-label={`New task in ${displayLabel}`}
                 title={`New task in ${displayLabel}`}
                 onClick={() =>
                   openTaskModal(
@@ -343,24 +347,18 @@ export function KanbanView({
                 }
                 data-testid={`kb-add-${col.id}`}
               >
-                +
+                <Plus aria-hidden size={16} strokeWidth={1.6} />
               </button>
-              <span
-                className="ml-auto shrink-0 whitespace-nowrap text-[12.5px] tabular-nums text-mute"
-                data-testid={`kb-cnt-${col.id}`}
-              >
-                {taskCount}
-              </span>
             </div>
 
             {/* Column body */}
             <div
-              className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-1.5 pb-4 pt-1"
+              className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 [scrollbar-width:thin]"
               data-testid={`kb-body-${col.id}`}
             >
               {items.length === 0 ? (
                 <div
-                  className="rounded-[14px] bg-sink px-4 py-5 text-center text-[13px] text-mute"
+                  className="py-5 text-[13px] text-mute"
                   data-testid={`kb-empty-${col.id}`}
                 >
                   No tasks
@@ -380,6 +378,7 @@ export function KanbanView({
                 ))
               )}
               <QuickAddRow
+                className="[@media(hover:hover)]:placeholder:text-transparent group-hover/lane:placeholder:text-mute focus:placeholder:text-mute"
                 preset={
                   activeProject
                     ? { status: col.id, project: activeProject }

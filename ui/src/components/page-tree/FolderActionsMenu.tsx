@@ -22,7 +22,7 @@ import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 
 /** Rail eyebrow: tick + 18px italic serif, as in Section compact. */
 const EYEBROW =
-  "flex items-center gap-2.5 font-serif text-[18px] font-normal italic leading-none text-mute";
+  "flex items-center gap-2.5 font-[800] tracking-[-0.025em] text-[18px] leading-none text-mute";
 
 function mutationError(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -203,7 +203,7 @@ export function FolderActionsMenu({
       <button
         type="button"
         className={cn(
-          "cursor-pointer rounded text-left text-[13.5px] text-mute transition-colors hover:text-ink",
+          "cursor-pointer text-left text-[13.5px] text-mute transition-colors hover:text-ink",
           FOCUS_RING_NATIVE,
         )}
         onClick={() => setIsOpen(true)}

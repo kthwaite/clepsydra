@@ -58,6 +58,23 @@ async function select(user: UserEvent, label: string) {
 }
 
 describe("TabGrid", () => {
+  it("distinguishes matching titles by path for switching, selecting and closing", async () => {
+    useWorkspaceStore.getState().updateTabLabel("b", "Alpha");
+    const { user } = setup();
+    await select(user, "Alpha, b.md");
+    expect(
+      screen.getByRole("checkbox", { name: "Select Alpha, a.md" }),
+    ).not.toBeChecked();
+    expect(
+      screen.getByRole("button", { name: "Switch to Alpha, b.md" }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Close Alpha, b.md" }));
+    expect(
+      screen.getByRole("button", { name: "Switch to Alpha" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(screen.getByText("0 selected")).toBeVisible();
+  });
+
   it("includes collapsed members and selects without activating", async () => {
     const { user, onClose } = setup();
     expect(

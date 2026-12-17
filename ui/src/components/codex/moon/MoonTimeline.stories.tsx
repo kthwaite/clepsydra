@@ -15,7 +15,7 @@ function Scrubber({ now }: { now: Date }) {
   const [value, setValue] = useState(now);
   return (
     <div style={{ maxWidth: 480 }}>
-      <div className="mb-3 font-serif text-[22px] text-ink">
+      <div className="mb-3 text-[19px] font-extrabold text-ink">
         {formatMoonInstant(value)}
       </div>
       <MoonTimeline value={value} now={now} onChange={setValue} />

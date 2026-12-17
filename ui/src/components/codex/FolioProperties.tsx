@@ -17,7 +17,6 @@ import {
 import { EditableCell } from "#/components/bases/EditableCell";
 import { STATUS_GROUP_LABELS } from "#/components/bases/property-options";
 import { DEFAULT_RATING_MAX } from "#/components/bases/rating";
-import { Tick } from "#/components/codex/Tick";
 import { Button } from "#/components/ui/button";
 import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
@@ -178,7 +177,7 @@ function displayPropertyValue(property: PageBaseProperty) {
 }
 
 const ACTION_CLASS = cn(
-  "cursor-pointer rounded-full bg-sink px-3 py-1 text-[12.5px] text-ink-2 transition-colors hover:text-ink",
+  "cursor-pointer border border-keyline px-3 py-1 text-[13px] text-ink hover:bg-hover",
   FOCUS_RING_NATIVE,
 );
 
@@ -322,12 +321,11 @@ function PageFolioProperties({
   }
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="mt-6">
-      <div className="mb-3 flex items-center gap-2.5">
-        <Tick />
+    <section aria-labelledby={`${id}-heading`} className="@container">
+      <div className="mb-2 flex flex-wrap items-center gap-2 border-b border-keyline py-2">
         <h2
           id={`${id}-heading`}
-          className="font-serif text-[18px] italic leading-none text-mute"
+          className="text-[17px] font-[850] leading-[1.1] tracking-[-0.035em] text-ink"
         >
           Base properties
         </h2>
@@ -349,7 +347,7 @@ function PageFolioProperties({
       </div>
 
       {errorMessage ? (
-        <div className="mb-2 rounded-xl bg-[color-mix(in_oklab,var(--hot)_8%,transparent)] p-3">
+        <div className="mb-2 border border-keyline p-3">
           <p role="alert" className="m-0 text-[13px] text-hot">
             {errorMessage}
           </p>
@@ -417,7 +415,7 @@ function PageFolioProperties({
                   return (
                     <li
                       key={property.key}
-                      className="grid list-none gap-x-4 gap-y-0.5 py-0.5 sm:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)]"
+                      className="grid list-none gap-x-4 gap-y-0.5 border-b border-rule py-2 @md:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)]"
                     >
                       <div className="min-w-0">
                         <div className="flex min-w-0 items-baseline gap-2">

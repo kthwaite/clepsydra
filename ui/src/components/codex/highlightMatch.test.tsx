@@ -17,11 +17,10 @@ function marks(text: string, needles: string[]) {
 }
 
 describe("highlightMatch", () => {
-  it("wraps a case-insensitive match in an accent-tint mark", () => {
+  it("wraps a case-insensitive match in a mark without changing the text", () => {
     const r = marks("builds on ctesibius here", ["Ctesibius"]);
     expect(r.marks).toEqual(["ctesibius"]);
     expect(r.text).toBe("builds on ctesibius here");
-    expect(r.container.querySelector("mark")).toHaveClass("bg-accent-tint");
   });
 
   it("wraps every occurrence of every needle", () => {

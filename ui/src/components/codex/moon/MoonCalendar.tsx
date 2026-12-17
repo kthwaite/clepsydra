@@ -53,7 +53,7 @@ export function MoonCalendar({
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       <div className="flex items-center justify-between">
-        <h3 className="m-0 font-serif text-[22px] leading-tight text-ink">
+        <h3 className="m-0 text-[19px] font-extrabold tracking-[-0.025em] text-ink">
           {title}
         </h3>
         <div className="flex items-center gap-1">
@@ -95,12 +95,15 @@ export function MoonCalendar({
             <ToggleButton
               key={n}
               isSelected={isSelected}
+              aria-current={isToday ? "date" : undefined}
               onChange={() => onSelectDay(day.date)}
               aria-label={`${formatDayLong(day.date)}, ${dayPhaseName(day, phases.events)}`}
               className={cn(
-                "flex cursor-pointer flex-col items-center gap-1 rounded-[12px] py-1.5 text-[14px] tabular-nums transition-colors data-[hovered]:bg-sink",
-                isSelected && "bg-accent-tint data-[hovered]:bg-accent-tint",
-                isToday ? "font-medium text-accent" : "text-ink",
+                "flex cursor-pointer flex-col items-center gap-1 py-1.5 text-[14px] tabular-nums",
+                isSelected
+                  ? "bg-ink text-ground"
+                  : "text-ink data-[hovered]:bg-hover",
+                isToday && "font-extrabold underline underline-offset-2",
                 FOCUS_RING,
               )}
             >

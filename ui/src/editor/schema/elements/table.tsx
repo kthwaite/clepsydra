@@ -102,7 +102,7 @@ const TOUCH_CONTROL_TRACK_CLASS =
 const EDGE_REACH = 24;
 
 const TABLE_CLASS =
-  "w-full border-separate border-spacing-0 rounded-[14px] bg-raise text-[0.9em] leading-[1.5]";
+  "w-full border-separate border-spacing-0 bg-raise text-[0.9em] leading-[1.5]";
 
 /**
  * A table whose rows disagree on width (a pasted fragment, a hand-edited
@@ -592,7 +592,7 @@ function EditableTable({ attributes, children, element }: TableRendererProps) {
               aria-hidden
               contentEditable={false}
               data-table-drop-indicator
-              className="pointer-events-none absolute z-20 rounded-full bg-accent"
+              className="pointer-events-none absolute z-20 bg-accent"
               style={indicator}
             />
           ) : null}
@@ -681,7 +681,7 @@ function TableCellRenderer({
       {...attributes}
       scope="col"
       className={cn(
-        "relative bg-sink px-4 py-2.5 align-bottom text-[13px] font-normal text-mute first:rounded-tl-[14px] last:rounded-tr-[14px]",
+        "relative bg-sink px-4 py-2.5 align-bottom text-[13px] font-normal text-mute",
         readOnly ? null : TOUCH_CONTROL_TRACK_CLASS,
         element.align ? ALIGN_CLASS[element.align] : "text-left",
         engaged && "bg-accent-tint",

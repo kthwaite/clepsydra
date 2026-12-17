@@ -203,7 +203,7 @@ export function FeedManagement() {
           <ManifestState query={feedsQuery} />
 
           {feedsQuery.data && feedsQuery.data.groups.length === 0 ? (
-            <div className="rounded-xl bg-sink px-4 py-8 text-center">
+            <div className="bg-sink px-4 py-8 text-center">
               <p className="text-[15px] font-medium text-ink">
                 No subscriptions yet
               </p>
@@ -237,7 +237,7 @@ export function FeedManagement() {
                           slot="trigger"
                           aria-label={`${groupName} group, ${feedCount}`}
                           className={cn(
-                            "flex min-h-[30px] max-w-full items-center gap-2.5 rounded-full text-left text-ink",
+                            "flex min-h-[30px] max-w-full items-center gap-2.5 text-left text-ink",
                             FOCUS_RING,
                           )}
                         >
@@ -248,7 +248,7 @@ export function FeedManagement() {
                               isExpanded && "rotate-90",
                             )}
                           />
-                          <span className="min-w-0 truncate font-serif text-[20px] italic leading-none">
+                          <span className="min-w-0 truncate font-[800] tracking-[-0.025em] text-[20px] leading-none">
                             {groupName}
                           </span>
                           <span className="shrink-0 text-[13px] text-mute">
@@ -259,7 +259,7 @@ export function FeedManagement() {
                       <DisclosurePanel>
                         <ul
                           aria-label={`${groupName} feeds`}
-                          className="overflow-hidden rounded-[14px] bg-raise"
+                          className="overflow-hidden bg-raise"
                         >
                           {group.feeds.map((feed) => (
                             <FeedRow
@@ -302,7 +302,7 @@ export function FeedManagement() {
         {diagnostics.length ? (
           <section role="alert" className="flex flex-col gap-3">
             <AsideEyebrow tone="hot">Manifest diagnostics</AsideEyebrow>
-            <ul className="list-disc rounded-xl bg-hot/5 py-3.5 pr-4 pl-[34px] text-[13px] leading-[1.55] text-hot">
+            <ul className="list-disc bg-hot/5 py-3.5 pr-4 pl-[34px] text-[13px] leading-[1.55] text-hot">
               {diagnostics.map((diagnostic) => (
                 <li key={`${diagnostic.line}:${diagnostic.message}`}>
                   Line {diagnostic.line} · {diagnostic.message}
@@ -396,7 +396,7 @@ function AsideEyebrow({
   return (
     <h2 className="m-0 flex items-center gap-2.5 font-normal">
       <Tick className={tone === "hot" ? "bg-hot" : undefined} />
-      <span className="font-serif text-[19px] italic leading-none text-mute">
+      <span className="font-[800] tracking-[-0.025em] text-[19px] leading-none text-mute">
         {children}
       </span>
     </h2>
@@ -565,7 +565,7 @@ function FeedRow({
               slot="trigger"
               aria-label={summaryLabel}
               className={cn(
-                "flex w-full min-w-0 items-start gap-2 rounded-[10px] px-1.5 py-1 text-left",
+                "flex w-full min-w-0 items-start gap-2 px-1.5 py-1 text-left",
                 FOCUS_RING,
               )}
             >
@@ -630,7 +630,7 @@ function FeedRow({
           className={feed.last_error ? "pr-3 pb-3 pl-[52px]" : undefined}
         >
           {feed.last_error ? (
-            <p className="rounded-[10px] bg-hot/5 px-3 py-2 text-[13px] text-hot">
+            <p className="bg-hot/5 px-3 py-2 text-[13px] text-hot">
               {feed.last_error}
             </p>
           ) : null}
@@ -865,7 +865,7 @@ function DeleteFeedDialog({
 const DIALOG_BODY =
   "flex flex-col gap-[22px] px-6 pt-7 pb-6 md:px-8 md:pt-[30px] md:pb-7";
 const DIALOG_FOOTER = "flex flex-wrap justify-end gap-2 pt-1";
-const ALERT = "rounded-xl bg-hot/5 px-4 py-3 text-[13.5px] text-hot";
+const ALERT = "bg-hot/5 px-4 py-3 text-[13.5px] text-hot";
 
 function DialogHeader({
   eyebrow,
@@ -880,11 +880,11 @@ function DialogHeader({
     <header className="flex flex-col gap-2">
       <p className="m-0 flex items-center gap-2.5">
         <Tick className={tone === "hot" ? "bg-hot" : undefined} />
-        <span className="font-serif text-[19px] italic leading-none text-mute">
+        <span className="font-[800] tracking-[-0.025em] text-[19px] leading-none text-mute">
           {eyebrow}
         </span>
       </p>
-      <h2 className="m-0 font-serif text-[32px] font-normal leading-[1.1] text-ink">
+      <h2 className="m-0 font-black tracking-[-0.04em] text-[32px] leading-[1.1] text-ink">
         {title}
       </h2>
     </header>

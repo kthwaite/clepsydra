@@ -1,10 +1,6 @@
 /**
  * NewCycleModal — create a new cadence cycle.
  *
- * Design: the Stone & Lamp vocabulary of TaskingSealCycle (spec §5.5/§5.6):
- * tick + italic serif eyebrow, serif title, segmented Status radios,
- * primary commit button.
- *
  * Opened by openCycleModal({ kind: "new" }).
  * On success: closeCycleModal + setCycleSel(created.code) + setMode("cycle").
  *
@@ -14,7 +10,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { BoardCycle } from "#/api/board";
 import { useCreateCycle } from "#/api/board";
-import { Tick } from "#/components/codex/Tick";
 import { Button } from "#/components/ui/button";
 import { Radio, RadioGroup } from "#/components/ui/radio-group";
 import { isoAddDays } from "#/lib/time";
@@ -156,16 +151,9 @@ export function NewCycleModal({ cycles, now }: NewCycleModalProps) {
       }}
       constrainHeight
     >
-      {/* Header: tick eyebrow + serif title */}
       <div className="flex items-start gap-3 pt-[26px] pr-[22px] pl-8">
         <div className="flex flex-col gap-2">
-          <span className="flex items-center gap-2.5">
-            <Tick />
-            <span className="font-serif text-[19px] italic text-mute">
-              Cycle
-            </span>
-          </span>
-          <h2 className="m-0 font-serif text-[36px] font-normal leading-none tracking-[-0.01em] text-ink">
+          <h2 className="m-0 font-black tracking-[-0.04em] text-[36px] leading-none text-ink">
             New cycle
           </h2>
         </div>
@@ -239,13 +227,13 @@ export function NewCycleModal({ cycles, now }: NewCycleModalProps) {
             value={state}
             onChange={setState}
             segmented
-            optionsClassName="rounded-xl p-[3px]"
+            optionsClassName="p-[3px]"
           >
             {["PLANNED", "ACTIVE"].map((st) => (
               <Radio
                 key={st}
                 value={st}
-                className="h-[34px] min-w-[112px] justify-center rounded-[9px] text-[13.5px]"
+                className="h-[34px] min-w-[112px] justify-center text-[13.5px]"
                 data-testid={`new-cycle-state-${st}`}
               >
                 {cycleStateLabel(st)}
@@ -278,7 +266,7 @@ export function NewCycleModal({ cycles, now }: NewCycleModalProps) {
         </span>
         <Button
           variant="secondary"
-          className="h-10 rounded-full"
+          className="h-10"
           onPress={closeCycleModal}
           data-testid="new-cycle-cancel"
         >

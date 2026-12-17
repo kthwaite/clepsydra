@@ -30,7 +30,7 @@ function EvidenceText({ snippet }: { snippet: string }) {
           <mark
             // biome-ignore lint/suspicious/noArrayIndexKey: split parts are positional
             key={index}
-            className="rounded bg-accent-tint px-1 py-px text-ink"
+            className="bg-accent-tint px-1 py-px text-ink"
           >
             {part}
           </mark>
@@ -66,7 +66,7 @@ function Eyebrow({
   return (
     <h3 id={id} className="flex items-center gap-2.5">
       <Tick variant={faint ? "faint" : "live"} />
-      <span className="font-serif text-[19px] italic leading-none text-mute">
+      <span className="font-[800] tracking-[-0.025em] text-[19px] leading-none text-mute">
         {children}
       </span>
     </h3>
@@ -183,7 +183,7 @@ export function RepairIssueDetail({
               </>
             ) : null}
           </p>
-          <h2 className="break-words font-serif text-[32px] leading-[1.05] text-ink md:text-[38px]">
+          <h2 className="break-words font-black tracking-[-0.04em] text-[32px] leading-[1.05] text-ink md:text-[38px]">
             {issueLabel(issue)}
           </h2>
         </div>
@@ -208,11 +208,11 @@ export function RepairIssueDetail({
       >
         <Eyebrow id="repair-evidence-heading">Source evidence</Eyebrow>
         {issue.snippet ? (
-          <p className="ml-[17px] whitespace-pre-wrap break-words rounded-xl bg-sink px-[18px] py-3.5 text-[14.5px] leading-relaxed text-ink-2">
+          <p className="ml-[17px] whitespace-pre-wrap break-words bg-sink px-[18px] py-3.5 text-[14.5px] leading-relaxed text-ink-2">
             <EvidenceText snippet={issue.snippet} />
           </p>
         ) : (
-          <p className="ml-[17px] rounded-xl bg-sink px-[18px] py-3.5 text-[14px] text-mute">
+          <p className="ml-[17px] bg-sink px-[18px] py-3.5 text-[14px] text-mute">
             {issue.kind === "orphan_page"
               ? "This page has no incoming references. Open the source to decide whether it should be linked, moved, or removed."
               : issue.kind === "isolated_page"
@@ -234,7 +234,7 @@ export function RepairIssueDetail({
               ? issue.candidates.map((candidate) => (
                   <div
                     key={candidate.page_id}
-                    className="flex items-center gap-3.5 rounded-xl py-1.5 pr-2 pl-3.5"
+                    className="flex items-center gap-3.5 py-1.5 pr-2 pl-3.5"
                   >
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <p className="break-words text-[14.5px] font-medium text-ink">
@@ -282,7 +282,7 @@ export function RepairIssueDetail({
                       setFolder(value);
                       invalidatePreview();
                     }}
-                    className="flex h-8 items-center rounded-full bg-sink px-3 focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 focus-within:ring-offset-ground"
+                    className="flex h-8 items-center bg-sink px-3 focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 focus-within:ring-offset-ground"
                   >
                     <Label className="sr-only">New page folder</Label>
                     <Input
@@ -322,7 +322,7 @@ export function RepairIssueDetail({
                     }}
                     rows={3}
                     className={cn(
-                      "block w-full resize-y rounded-xl bg-sink px-4 py-2.5 text-[14px] text-ink",
+                      "block w-full resize-y bg-sink px-4 py-2.5 text-[14px] text-ink",
                       FOCUS_RING_NATIVE,
                     )}
                   />
@@ -358,13 +358,13 @@ export function RepairIssueDetail({
             </span>
           </div>
           <div className="ml-[17px] grid gap-2.5 lg:grid-cols-2">
-            <div className="flex min-w-0 flex-col gap-1.5 rounded-xl bg-sink px-4 py-3">
+            <div className="flex min-w-0 flex-col gap-1.5 bg-sink px-4 py-3">
               <span className="text-[12.5px] text-mute">Before</span>
               <pre className="overflow-x-auto whitespace-pre-wrap break-words text-[13px] leading-relaxed text-ink-2 line-through decoration-hot">
                 {preview.before}
               </pre>
             </div>
-            <div className="flex min-w-0 flex-col gap-1.5 rounded-xl bg-accent-tint px-4 py-3">
+            <div className="flex min-w-0 flex-col gap-1.5 bg-accent-tint px-4 py-3">
               <span className="text-[12.5px] text-accent">After</span>
               <pre className="overflow-x-auto whitespace-pre-wrap break-words text-[13px] leading-relaxed text-accent">
                 {preview.after}
@@ -404,10 +404,10 @@ export function RepairIssueDetail({
                   >
                     <code className="break-all text-ink-2">{edit.path}</code>
                     <div className="grid gap-1.5 lg:grid-cols-2">
-                      <pre className="whitespace-pre-wrap break-words rounded-xl bg-sink px-3 py-2 text-[12.5px] text-ink-2 line-through decoration-hot">
+                      <pre className="whitespace-pre-wrap break-words bg-sink px-3 py-2 text-[12.5px] text-ink-2 line-through decoration-hot">
                         {edit.old_text}
                       </pre>
-                      <pre className="whitespace-pre-wrap break-words rounded-xl bg-accent-tint px-3 py-2 text-[12.5px] text-accent">
+                      <pre className="whitespace-pre-wrap break-words bg-accent-tint px-3 py-2 text-[12.5px] text-accent">
                         {edit.new_text}
                       </pre>
                     </div>

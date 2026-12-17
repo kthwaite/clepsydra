@@ -1,8 +1,6 @@
-/** Width bounds for the Folio reading column. The default is the width the
- * column always had; the minimum keeps a line readable rather than a column of
- * two words, and the maximum stops a measure so long the eye loses the line. */
+/** Stored widths include 28px of padding on each side of the text. */
 export const READING_COLUMN_MIN = 560;
-export const READING_COLUMN_DEFAULT = 900;
+export const READING_COLUMN_DEFAULT = 700 + 2 * 28;
 export const READING_COLUMN_MAX = 1400;
 /** One arrow-key press. */
 export const READING_COLUMN_STEP = 32;

@@ -37,7 +37,7 @@ export function CheckboxGroup({
       )}
     >
       {label ? (
-        <Label className="text-[12.5px] text-mute">{label}</Label>
+        <Label className="text-[13px] font-[650] text-ink">{label}</Label>
       ) : null}
       <div
         className={cn(
@@ -54,7 +54,9 @@ export function CheckboxGroup({
           {description}
         </Description>
       ) : null}
-      <FieldError className="text-[12.5px] text-hot">{errorMessage}</FieldError>
+      <FieldError className="text-[13px] font-bold text-ink">
+        {errorMessage}
+      </FieldError>
     </RACCheckboxGroup>
   );
 }

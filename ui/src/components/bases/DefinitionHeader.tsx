@@ -37,13 +37,7 @@ export function DefinitionHeader({
   return (
     <header className="flex flex-wrap items-end gap-x-7 gap-y-4">
       <div className="flex min-w-0 flex-col gap-2">
-        <span className="flex items-center gap-2.5">
-          <Tick />
-          <span className="font-serif text-[19px] italic text-mute">
-            Base definition
-          </span>
-        </span>
-        <h1 className="truncate font-serif text-[56px] leading-none tracking-[-0.015em] text-ink">
+        <h1 className="truncate font-black tracking-[-0.04em] text-[46px] leading-none text-ink">
           {name}
         </h1>
       </div>
@@ -113,7 +107,7 @@ export function DefinitionSectionHeading({
     <>
       <h2 id={id} className="flex items-center gap-2.5">
         <Tick />
-        <span className="font-serif text-[22px] italic leading-none text-ink">
+        <span className="font-[800] tracking-[-0.025em] text-[22px] leading-none text-ink">
           {title}
         </span>
       </h2>

@@ -55,7 +55,10 @@ function UrlEditor({
           onChange={(event) => setDraft(event.target.value)}
           aria-invalid={invalid}
           aria-describedby={invalid ? errorId : undefined}
-          className={cn("w-full resize-none rounded-xl bg-sink px-3 py-2 text-ink", FOCUS_RING_NATIVE)}
+          className={cn(
+            "w-full resize-none bg-sink px-3 py-2 text-ink",
+            FOCUS_RING_NATIVE,
+          )}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;
             if (event.key === "Escape") {
@@ -94,7 +97,14 @@ export function BookmarkBlock({
   const host = useBaseRendering();
   const editable = !readOnly && !host?.readonly;
   const {
-    begin, cancel, commit, isActive, registerEntryFocus, restoreFocus, exit, disposeNode,
+    begin,
+    cancel,
+    commit,
+    isActive,
+    registerEntryFocus,
+    restoreFocus,
+    exit,
+    disposeNode,
   } = useBaseEmbedEditing();
   const path = ReactEditor.findPath(editor, element);
   const active = isActive(path);
@@ -122,13 +132,15 @@ export function BookmarkBlock({
     if (!editable && active) disposeNode(element);
   }, [editable, active, disposeNode, element]);
   return (
-    <div {...attributes} className="my-3 rounded-xl bg-raise p-3">
+    <div {...attributes} className="my-3 bg-raise p-3">
       <div contentEditable={false}>
         {editable && active ? (
           <UrlEditor
             url={element.url}
             save={(url) => {
-              HistoryEditor.withNewBatch(editor, () => commit({ ...element, url }));
+              HistoryEditor.withNewBatch(editor, () =>
+                commit({ ...element, url }),
+              );
               exit(path, "after");
             }}
             cancel={() => {

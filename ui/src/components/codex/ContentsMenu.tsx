@@ -59,8 +59,8 @@ export function ContentsMenu({
       <Button
         aria-current={active ? "page" : undefined}
         className={cn(
-          "relative flex cursor-pointer items-center gap-1 rounded-full text-[14px] outline-none data-[focus-visible]:ring-2 data-[focus-visible]:ring-accent data-[focus-visible]:ring-offset-4 data-[focus-visible]:ring-offset-ground",
-          active ? "font-medium text-ink" : "text-mute hover:text-ink",
+          "relative flex h-full cursor-pointer items-center gap-1 text-sm outline-none data-[focus-visible]:ring-2 data-[focus-visible]:ring-inset data-[focus-visible]:ring-ink",
+          active ? "text-ink" : "text-mute hover:text-ink",
         )}
       >
         Contents
@@ -68,7 +68,7 @@ export function ContentsMenu({
         {active && (
           <span
             aria-hidden
-            className="absolute -bottom-2.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent"
+            className="absolute inset-x-0 bottom-0 h-[3px] bg-ink"
           />
         )}
       </Button>
@@ -76,9 +76,12 @@ export function ContentsMenu({
         triggerRef={anchorRef}
         placement="bottom"
         offset={0}
-        className="z-50 w-[calc(100vw-48px)] rounded-[22px] bg-raise shadow-lg outline-none"
+        className="z-50 max-h-[calc(100dvh-46px)] w-screen overflow-y-auto border-b border-keyline bg-raise outline-none"
       >
-        <Dialog aria-label="Contents" className="p-8 outline-none">
+        <Dialog
+          aria-label="Contents"
+          className="mx-auto max-w-[1440px] px-6 py-5 outline-none"
+        >
           <Autocomplete filter={contains}>
             <div className="mb-6 flex items-center gap-6">
               <SearchField
@@ -88,7 +91,7 @@ export function ContentsMenu({
               >
                 <Input
                   placeholder="Filter screens"
-                  className="w-full rounded-full bg-sink px-4 py-2 text-[14px] text-ink outline-none placeholder:text-mute"
+                  className="w-full border-b border-rule py-2 text-[14px] text-ink outline-none placeholder:text-mute focus:border-ink"
                 />
               </SearchField>
               {recent.length > 0 && (
@@ -113,11 +116,11 @@ export function ContentsMenu({
             <ListBox
               aria-label="Screens"
               onAction={(key) => go(key as CodexView)}
-              className="grid grid-cols-5 gap-8 outline-none"
+              className="grid grid-cols-3 gap-5 outline-none xl:grid-cols-5"
             >
               {groups.map(({ group, views }) => (
                 <ListBoxSection key={group} id={group} aria-label={group}>
-                  <Header className="mb-3 font-serif text-[17px] italic text-mute">
+                  <Header className="mb-1 border-b border-keyline pb-2 text-[17px] font-[850] tracking-[-0.035em] text-ink">
                     {group}
                   </Header>
                   {views.map((v) => {
@@ -129,9 +132,8 @@ export function ContentsMenu({
                         textValue={d.label}
                         data-view={v}
                         className={cn(
-                          "mb-1 block cursor-pointer rounded-xl px-3 py-2 outline-none",
-                          "data-[focused]:bg-sink data-[hovered]:bg-sink",
-                          isCoreView(v) && "bg-accent-tint",
+                          "block cursor-pointer border-b border-rule px-1 py-2 outline-none",
+                          "data-[focused]:bg-sink data-[hovered]:bg-sink data-[focus-visible]:outline-2 data-[focus-visible]:-outline-offset-2",
                         )}
                       >
                         <span className="flex items-center gap-2">

@@ -57,7 +57,7 @@ export function Dialog({
     >
       <Modal
         className={cn(
-          "flex max-h-[calc(100dvh-2rem)] w-full flex-col rounded-2xl bg-raise text-ink shadow-xl",
+          "flex max-h-[calc(100dvh-2rem)] w-full flex-col border border-keyline bg-raise text-ink",
           sizeClasses[size],
           className,
         )}
@@ -72,11 +72,11 @@ export function Dialog({
         >
           {({ close }) => (
             <>
-              <div className="flex shrink-0 items-start justify-between gap-3 px-7 pt-6 pb-3">
-                <div>
+              <div className="flex max-h-[35dvh] shrink-0 items-start justify-between gap-3 overflow-y-auto border-b border-rule px-4 py-3 md:px-5">
+                <div className="min-w-0 wrap-anywhere">
                   <Heading
                     slot="title"
-                    className="font-serif text-[26px] italic leading-tight text-ink"
+                    className="text-[25px] leading-[1.2] font-[850] tracking-[-0.04em] text-ink"
                   >
                     {title}
                   </Heading>
@@ -91,6 +91,7 @@ export function Dialog({
                   )}
                 </div>
                 <IconButton
+                  className="shrink-0"
                   isDisabled={isCloseDisabled}
                   onPress={close}
                   aria-label="Close dialog"
@@ -98,11 +99,11 @@ export function Dialog({
                   <X />
                 </IconButton>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto px-7 py-3 text-[14px] text-ink-2">
+              <div className="min-h-0 flex-1 overflow-y-auto p-4 text-[14px] text-ink-2 md:p-5">
                 {children}
               </div>
               {footer && (
-                <div className="flex shrink-0 items-center justify-end gap-3 px-7 pt-3 pb-6">
+                <div className="flex max-h-[35dvh] shrink-0 flex-wrap items-center justify-end gap-2 overflow-y-auto border-t border-rule px-4 py-3 md:px-5">
                   {footer}
                 </div>
               )}

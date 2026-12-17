@@ -313,8 +313,6 @@ describe("BacklogView — tables", () => {
     const heading = screen.getByRole("heading", { name: /Cycle 01/ });
     expect(heading).toHaveTextContent("Cycle 01");
     expect(heading).toHaveTextContent("C-01 · 26 May – 8 Jun · 1 task");
-    expect(heading.querySelector("[data-tick]")).not.toBeNull();
-    expect(screen.getByText("Cycle 01")).toHaveClass("font-serif", "italic");
   });
 
   it("captions the backlog with its count", () => {
@@ -333,14 +331,15 @@ describe("BacklogView — tables", () => {
   it("gives each table its own header row", () => {
     wrap(view([T_P0_DUE], { activeCycle: ACTIVE }));
     const names = [
-      "Code",
       "Task",
-      "Project",
+      "Priority",
       "Status",
+      "Code",
+      "Project",
       "Assignee",
-      "Estimate",
-      "Due",
       "Checklist",
+      "Due",
+      "Estimate",
     ];
     expect(columnNames(cycleGrid())).toEqual(names);
     expect(columnNames(backlogGrid())).toEqual(names);
@@ -355,7 +354,7 @@ describe("BacklogView — tables", () => {
     wrap(view(many));
     const grid = backlogGrid();
     expect(grid).toHaveAttribute("aria-rowcount", "41");
-    expect(grid.parentElement?.style.maxHeight).toBe("440px");
+    expect(grid.parentElement?.style.maxHeight).toBe("434px");
     expect(rowIdsIn(grid).length).toBeLessThan(40);
   });
 
@@ -402,7 +401,7 @@ describe("BacklogView — row rendering", () => {
     );
   });
 
-  it("renders the Blocked pill in the task cell only when blocked", () => {
+  it("names blocked tasks in the task cell only when blocked", () => {
     wrap(view([T_P1_HOLD, T_P0_DUE]));
     expect(screen.getByTestId("bk-hold-tag-bk-p1-hold")).toHaveTextContent(
       "Blocked",
@@ -420,14 +419,28 @@ describe("BacklogView — row rendering", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("renders the due date as day and short month, ISO in its title", () => {
-    wrap(view([T_P0_DUE]));
-    expect(screen.getByText("1 Jul")).toHaveAttribute("title", "2026-07-01");
+  it("distinguishes overdue work from completed work with the same due date", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-07-02T12:00:00"));
+      useBoardStore.setState({ showCompleted: true });
+      wrap(
+        view([T_P0_DUE, { ...T_P2_DONE, due: T_P0_DUE.due, status: "SEALED" }]),
+      );
+      const due = within(rowOf(T_P0_DUE.id)).getByTitle("Due 2026-07-01");
+      expect(due).toHaveTextContent("Overdue · 1 Jul");
+      expect(due).toHaveAttribute("datetime", "2026-07-01");
+      expect(rowOf(T_P2_DONE.id)).not.toHaveTextContent("Overdue");
+      expect(rowOf(T_P2_DONE.id)).toHaveTextContent("1 Jul");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it("renders em-dashes for missing values", () => {
+  it("distinguishes undated work from missing optional values", () => {
     wrap(view([T_P0_NODUE]));
-    expect(within(rowOf("bk-p0-nodue")).getAllByText("—").length).toBe(3);
+    expect(rowOf(T_P0_NODUE.id)).toHaveTextContent("No date");
+    expect(within(rowOf(T_P0_NODUE.id)).getAllByText("—")).toHaveLength(2);
   });
 
   it("renders state pip + canonical status label in the Status cell", () => {
@@ -445,20 +458,22 @@ describe("BacklogView — row rendering", () => {
     setViewportWidth(1300);
     const { unmount } = wrap(view([T_P0_DUE]));
     expect(columnNames(backlogGrid())).toEqual([
-      "Code",
       "Task",
-      "Project",
+      "Priority",
       "Status",
-      "Due",
+      "Code",
+      "Project",
       "Checklist",
+      "Due",
     ]);
     unmount();
     setViewportWidth(1024);
     wrap(view([T_P0_DUE]));
     expect(columnNames(backlogGrid())).toEqual([
-      "Code",
       "Task",
+      "Priority",
       "Status",
+      "Code",
       "Due",
     ]);
   });
@@ -469,6 +484,11 @@ describe("BacklogView — checklist dots", () => {
     rowOf(id).querySelectorAll("[data-testid^='bk-dot-']");
   const doneDots = (id: string) =>
     rowOf(id).querySelectorAll("[data-testid^='bk-dot-'][data-done='true']");
+
+  it("keeps the full count for a checklist too long for the row", () => {
+    wrap(view([{ ...T_P2_CHECKS, checks: [19, 120] }]));
+    expect(rowOf(T_P2_CHECKS.id)).toHaveTextContent("19/120");
+  });
 
   it("renders one dot per item, done ones marked", () => {
     wrap(view([T_P2_CHECKS, T_P2_DONE, T_P0_DUE]));
@@ -499,13 +519,6 @@ describe("BacklogView — opening a task", () => {
     expect(useBoardStore.getState().editTaskId).toBe("bk-p0-due");
   });
 
-  it("tints the row being edited", () => {
-    useBoardStore.setState({ editTaskId: "bk-p1-hold" });
-    wrap(view([T_P0_DUE, T_P1_HOLD]));
-    expect(rowOf("bk-p1-hold").className).toContain("[&>td]:bg-accent-tint");
-    expect(rowOf("bk-p0-due").className).not.toContain("bg-accent-tint");
-  });
-
   it("marks the row being edited as current", () => {
     useBoardStore.setState({ editTaskId: "bk-p1-hold" });
     wrap(view([T_P0_DUE, T_P1_HOLD]));
@@ -515,6 +528,18 @@ describe("BacklogView — opening a task", () => {
 });
 
 describe("BacklogView — inline editing", () => {
+  it("reaches the adjacent status editor from priority without activating the row", async () => {
+    const user = userEvent.setup();
+    wrap(view([T_P0_DUE]));
+    const row = within(rowOf(T_P0_DUE.id));
+    row.getByRole("button", { name: "Change priority" }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(row.getByRole("button", { name: "Change status" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("dialog", { name: "Set status" })).toBeVisible();
+    expect(useBoardStore.getState().editTaskId).toBeNull();
+  });
+
   it("status trigger patches status without opening the edit panel", async () => {
     const stub = makePatchStub();
     wrap(view([T_P0_DUE]), stub);

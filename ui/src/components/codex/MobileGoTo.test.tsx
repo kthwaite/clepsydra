@@ -36,7 +36,7 @@ describe("MobileGoTo", () => {
     unread.n = 3;
   });
 
-  it("offers a chip per other screen plus Contents", () => {
+  it("offers a shortcut per other screen plus Contents", () => {
     render(<MobileGoTo onGo={() => {}} />);
     expect(screen.getByRole("heading", { name: "Go to" })).toBeVisible();
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([

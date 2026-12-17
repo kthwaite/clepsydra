@@ -129,7 +129,7 @@ export function MissingWikilinkPopover({
               ref={refs.setFloating}
               style={floatingStyles}
               contentEditable={false}
-              className="z-50 flex w-[272px] flex-col gap-1.5 rounded-2xl bg-raise p-4 text-[14px] text-ink shadow-lg"
+              className="z-50 flex w-[272px] flex-col gap-1.5 bg-raise p-4 text-[14px] text-ink border border-keyline"
               {...getFloatingProps({
                 "aria-labelledby": targetId,
                 "aria-describedby": descriptionId,
@@ -137,7 +137,7 @@ export function MissingWikilinkPopover({
             >
               <p className="flex items-center gap-2.5">
                 <Tick variant="faint" />
-                <span className="font-serif text-[18px] italic text-mute">
+                <span className="font-[800] tracking-[-0.025em] text-[18px] text-mute">
                   Missing page
                 </span>
               </p>
@@ -152,7 +152,7 @@ export function MissingWikilinkPopover({
                   type="button"
                   disabled={creating}
                   className={cn(
-                    "mt-2 ml-[17px] inline-flex h-8 cursor-pointer items-center self-start rounded-full bg-accent px-3.5 text-[13px] font-medium text-raise hover:bg-accent/90 disabled:cursor-not-allowed disabled:opacity-45",
+                    "mt-2 ml-[17px] inline-flex h-8 cursor-pointer items-center self-start bg-accent px-3.5 text-[13px] font-medium text-raise hover:bg-accent/90 disabled:cursor-not-allowed disabled:opacity-45",
                     FOCUS_RING_NATIVE,
                   )}
                   onClick={async () => {

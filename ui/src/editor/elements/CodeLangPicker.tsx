@@ -154,7 +154,7 @@ export function CodeLangPicker({
     <div
       ref={refs.setFloating}
       contentEditable={false}
-      className="fixed z-50 w-60 rounded-[16px] bg-raise p-1.5 text-ink shadow-lg"
+      className="fixed z-50 w-60 bg-raise p-1.5 text-ink border border-keyline"
       style={floatingStyles}
     >
       <input
@@ -172,7 +172,7 @@ export function CodeLangPicker({
         aria-controls={listboxId}
         aria-activedescendant={activeOptionId}
         className={cn(
-          "h-9 w-full rounded-full bg-sink px-3.5 text-[14px] text-ink placeholder:text-mute",
+          "h-9 w-full bg-sink px-3.5 text-[14px] text-ink placeholder:text-mute",
           FOCUS_RING_NATIVE,
         )}
       />
@@ -199,7 +199,7 @@ export function CodeLangPicker({
               }}
               onMouseEnter={() => setSelectedIndex(index)}
               className={cn(
-                "flex h-8 cursor-pointer items-center justify-between rounded-[9px] px-3 text-[14px]",
+                "flex h-8 cursor-pointer items-center justify-between px-3 text-[14px]",
                 isPlain && "mt-1",
                 isActive ? "bg-sink text-ink" : "text-ink-2",
               )}

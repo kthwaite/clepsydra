@@ -231,7 +231,7 @@ export function useFileDrop({
         >
           <span
             aria-hidden="true"
-            className="fixed w-0.5 rounded-full bg-accent"
+            className="fixed w-0.5 bg-accent"
             style={{
               left: indicator.left,
               top: indicator.top,
@@ -239,7 +239,7 @@ export function useFileDrop({
             }}
           />
           <span
-            className="fixed max-w-64 truncate rounded-xl bg-raise px-3 py-2 text-[13px] text-accent shadow-lg"
+            className="fixed max-w-64 truncate bg-raise px-3 py-2 text-[13px] text-accent border border-keyline"
             style={{
               left: Math.max(
                 8,
@@ -263,7 +263,7 @@ export function useFileDrop({
       {error && (
         <p
           role="alert"
-          className="mt-3 rounded-xl bg-raise px-3 py-2 text-[13px] text-hot"
+          className="mt-3 bg-raise px-3 py-2 text-[13px] text-hot"
         >
           {error}
         </p>

@@ -174,7 +174,7 @@ function MergeEditor({
         <div className="flex min-w-0 max-w-full flex-col gap-2.5">
           <div className="flex items-center gap-2.5">
             <Tick className="bg-hot" />
-            <p className="font-serif text-[19px] italic leading-none text-mute">
+            <p className="font-[800] tracking-[-0.025em] text-[19px] leading-none text-mute">
               Conflict copy
             </p>
             <Button
@@ -187,7 +187,7 @@ function MergeEditor({
             </Button>
           </div>
           <h1
-            className="m-0 truncate font-serif text-[40px] font-normal leading-none md:text-[56px]"
+            className="m-0 truncate font-black tracking-[-0.04em] text-[40px] leading-none md:text-[46px]"
             title={original.title}
           >
             {original.title}
@@ -222,7 +222,7 @@ function MergeEditor({
       <div className="grid min-h-0 flex-1 gap-7 overflow-y-auto px-4 pt-5 pb-5 md:px-10 xl:grid-cols-[minmax(0,1fr)_380px] xl:overflow-hidden">
         <section
           aria-label="Comparison"
-          className="min-h-0 min-w-0 rounded-2xl bg-raise pt-1 pb-3 text-[12.5px] leading-5 text-ink-2 xl:overflow-y-auto"
+          className="min-h-0 min-w-0 bg-raise pt-1 pb-3 text-[12.5px] leading-5 text-ink-2 xl:overflow-y-auto"
         >
           <div
             aria-hidden="true"
@@ -270,7 +270,7 @@ function MergeEditor({
             <Tick />
             <h2
               id="conflict-result-heading"
-              className="m-0 font-serif text-[21px] font-normal italic leading-none text-mute"
+              className="m-0 font-[800] tracking-[-0.025em] text-[21px] leading-none text-mute"
             >
               Result
             </h2>
@@ -278,7 +278,7 @@ function MergeEditor({
               {resultLines} {resultLines === 1 ? "line" : "lines"}
             </span>
           </div>
-          <pre className="m-0 ml-[17px] max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-sink px-[18px] py-4 text-[12px] leading-5 text-ink-2 xl:max-h-none xl:min-h-0 xl:flex-1">
+          <pre className="m-0 ml-[17px] max-h-[32rem] overflow-auto whitespace-pre-wrap break-words bg-sink px-[18px] py-4 text-[12px] leading-5 text-ink-2 xl:max-h-none xl:min-h-0 xl:flex-1">
             {merged}
           </pre>
           <p className="m-0 ml-[17px] text-[13px] leading-[1.55] text-mute">

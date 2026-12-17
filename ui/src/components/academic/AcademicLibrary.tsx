@@ -13,7 +13,6 @@ import {
 } from "#/components/academic/academicFacets";
 import { ImportDialog } from "#/components/academic/ImportDialog";
 import { WorkDetail } from "#/components/academic/WorkDetail";
-import { Tick } from "#/components/codex/Tick";
 import { FilterBar } from "#/components/filters/FilterBar";
 import { Button } from "#/components/ui/button";
 import { Dialog } from "#/components/ui/dialog";
@@ -242,13 +241,7 @@ export function AcademicLibrary({
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex flex-shrink-0 flex-wrap items-end gap-x-8 gap-y-4 px-4 pt-8 md:px-10 md:pt-11">
         <div className="flex flex-col gap-2.5">
-          <span className="flex items-center gap-2.5">
-            <Tick />
-            <span className="font-serif text-[19px] italic text-mute">
-              Research
-            </span>
-          </span>
-          <h1 className="font-serif text-[44px] leading-none tracking-[-0.015em] text-ink md:text-[56px]">
+          <h1 className="font-black tracking-[-0.04em] text-[44px] leading-none text-ink md:text-[46px]">
             Academic library
           </h1>
         </div>
@@ -314,7 +307,7 @@ export function AcademicLibrary({
                         aria-current={isSelected ? "true" : undefined}
                         onClick={() => setSelectedWorkId(work.id)}
                         className={cn(
-                          "flex w-full cursor-pointer flex-col gap-[3px] rounded-xl px-3 py-[11px] text-left transition-colors",
+                          "flex w-full cursor-pointer flex-col gap-[3px] px-3 py-[11px] text-left transition-colors",
                           isSelected ? "bg-accent-tint" : "hover:bg-sink",
                           FOCUS_RING_NATIVE,
                         )}
@@ -358,9 +351,9 @@ export function AcademicLibrary({
           {selectedWorkId ? (
             <WorkDetail workId={selectedWorkId} />
           ) : (
-            <div className="flex h-full min-h-[360px] items-center justify-center rounded-2xl bg-raise p-8 text-center">
+            <div className="flex h-full min-h-[360px] items-center justify-center bg-raise p-8 text-center">
               <div>
-                <p className="font-serif text-[26px] italic text-ink">
+                <p className="font-[800] tracking-[-0.025em] text-[26px] text-ink">
                   Select a work
                 </p>
                 <p className="mt-2 max-w-sm text-[13.5px] text-mute">

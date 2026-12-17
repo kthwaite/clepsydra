@@ -354,16 +354,19 @@ describe("CodexFrame destination integration", () => {
     );
   });
 
-  it("keeps Settings on the right and drops search and theme buttons", async () => {
+  it("opens search and settings and switches themes without leaving the page", async () => {
     const user = userEvent.setup();
     locationState.pathname = "/";
     renderFrame();
     await user.click(screen.getByRole("button", { name: "Settings" }));
     expect(openSettingsMock).toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: /⌘K/ })).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: /dark mode|paper mode/i }),
-    ).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    expect(openSearchMock).toHaveBeenCalledOnce();
+    await user.click(
+      screen.getByRole("button", { name: "Switch to dark mode" }),
+    );
+    expect(toggleThemeMock).toHaveBeenCalledOnce();
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 
   it("renders the simplified footer", () => {
@@ -374,12 +377,9 @@ describe("CodexFrame destination integration", () => {
     expect(footer).not.toHaveTextContent(/VESSEL|FILE|CORPUS|UTC/);
   });
 
-  it("marks the active tab as displayed only on Folio", () => {
+  it("leaves the Folio page rail to the resizable editor layout", () => {
     renderFrame("folio");
-    expect(screen.getByTestId("sheaf")).toHaveAttribute(
-      "data-active-tab-visible",
-      "true",
-    );
+    expect(screen.queryByTestId("sheaf")).toBeNull();
   });
 
   it("frees the active tab's preview on Gazetteer, where no folio is displayed", () => {
@@ -390,6 +390,22 @@ describe("CodexFrame destination integration", () => {
       "data-active-tab-visible",
       "false",
     );
+  });
+
+  it("can make room for the Gazetteer and reopen pages without losing keyboard focus", async () => {
+    const user = userEvent.setup();
+    locationState.pathname = "/gazetteer";
+    renderFrame();
+    await user.click(screen.getByRole("button", { name: "Hide left sidebar" }));
+    expect(screen.queryByTestId("sheaf")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Show left sidebar" }),
+    ).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByTestId("sheaf")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Hide left sidebar" }),
+    ).toHaveFocus();
   });
 
   it("does not re-render the shell when the UTC clock ticks", () => {

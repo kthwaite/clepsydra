@@ -194,7 +194,7 @@ export function MeetingMeta({
               return (
                 <li
                   key={attendee}
-                  className="inline-flex h-[30px] max-w-[min(16rem,100%)] min-w-0 items-center gap-0.5 rounded-full bg-sink pr-1 pl-3 text-[14px]"
+                  className="inline-flex h-[30px] max-w-[min(16rem,100%)] min-w-0 items-center gap-0.5 bg-sink pr-1 pl-3 text-[14px]"
                 >
                   {target ? (
                     <CLink

@@ -42,13 +42,16 @@ export function MeetingHistory({ path }: { path: string }) {
               <li key={meeting.id}>
                 <CLink
                   path={meeting.path}
-                  className="cl-link-plain flex flex-col gap-1.5 rounded"
+                  className="cl-link-plain flex flex-col gap-1.5"
                 >
-                  <span className="font-serif text-[21px] leading-[1.2] text-ink">
+                  <span className="font-[800] tracking-[-0.025em] text-[21px] leading-[1.2] text-ink">
                     {meeting.title || meeting.path}
                   </span>
                   {typeof occurredAt === "string" ? (
-                    <time dateTime={occurredAt} className="text-[13px] text-mute">
+                    <time
+                      dateTime={occurredAt}
+                      className="text-[13px] text-mute"
+                    >
                       {formatAbsoluteDate(
                         /^\d{4}-\d{2}-\d{2}$/.test(occurredAt)
                           ? `${occurredAt}T00:00:00`

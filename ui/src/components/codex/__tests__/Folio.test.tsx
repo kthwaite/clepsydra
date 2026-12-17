@@ -40,6 +40,11 @@ import { BOARD_FIXTURE } from "#/components/tasking/__tests__/fixtures";
 import { markdownToSlate } from "#/editor/convert";
 import type { CustomEditor } from "#/editor/types";
 import { useBoardStore } from "#/store/board";
+import {
+  FOLIO_LEFT_RAIL,
+  FOLIO_RIGHT_RAIL,
+  useFolioRails,
+} from "#/store/folioRails";
 
 // The recovery panel is the PRIMARY (declarative) invalid-tab path: usePage
 // opts out of throwOnError, so a 404 surfaces as editor.error and Folio's
@@ -337,7 +342,6 @@ vi.mock("#/lib/useProjects", () => ({
 }));
 
 import { TabContent } from "#/components/TabContent";
-import { useActivateTabWithFolioHistory } from "#/hooks/useFolioHistoryNavigation";
 import { todayJournalPath } from "#/lib/journal";
 import { queryClient } from "#/lib/queryClient";
 import { useFolioDock } from "#/store/folioDock";
@@ -369,6 +373,7 @@ vi.mock("#/components/calendar/FolioCalendarSection", () => ({
 }));
 
 beforeEach(() => {
+  useFolioRails.setState({ inspector: "Links" });
   useCollapsibleRailMock.mockImplementation(() => ({
     collapsed: false,
     width: 240,
@@ -661,23 +666,62 @@ describe("Folio invalid-tab recovery", () => {
     expect(screen.getByTestId("slate-editor")).toBeInTheDocument();
   });
 
-  it("opens the page with a meta line, not the Vessel FILE header", () => {
+  it("switches inspector tabs by keyboard without replacing the editor or losing scroll", async () => {
+    const user = userEvent.setup();
     usePageEditorMock.mockReturnValue(editableEditor());
     render(<Folio tabId="t1" path="notes/alpha.md" />);
-    const meta = screen.getByTestId("folio-meta");
-    expect(meta).toHaveTextContent(/^Note · edited /);
-    expect(meta).toHaveClass("text-[13px]", "text-mute");
-    expect(meta.className).not.toMatch(/uppercase|tracking-/);
-    expect(document.querySelector("hr.cl-rule-dash")).toBeNull();
-    expect(screen.queryByText(/END OF FILE/)).toBeNull();
+    const editor = activeSlateEditor();
+    folioScrollContainer().scrollTop = 220;
+    const links = screen.getByRole("tab", { name: "Links", selected: true });
+    links.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(
+      screen.getByRole("tab", { name: "Files", selected: true }),
+    ).toHaveFocus();
+    expect(
+      screen.getByRole("button", { name: "Manage attachments" }),
+    ).toBeVisible();
+    await user.keyboard("{ArrowRight}");
+    expect(
+      screen.getByRole("tab", { name: "Page", selected: true }),
+    ).toHaveFocus();
+    expect(screen.getByRole("tabpanel", { name: "Page" })).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Manage attachments" }),
+    ).toBeNull();
+    await user.keyboard("{End}{ArrowLeft}");
+    expect(links).toHaveFocus();
+    expect(activeSlateEditor()).toBe(editor);
+    expect(folioScrollContainer().scrollTop).toBe(220);
   });
 
-  it("sets the page title in the serif at display size", () => {
+  it("keeps the document mounted while reading and editing the same draft", async () => {
+    const user = userEvent.setup();
     usePageEditorMock.mockReturnValue(editableEditor());
     render(<Folio tabId="t1" path="notes/alpha.md" />);
-    const title = screen.getByRole("textbox", { name: "Page title" });
-    expect(title).toHaveClass("font-serif", "leading-[1.02]");
-    expect(title.className).not.toMatch(/font-bold/);
+    const editor = activeSlateEditor();
+    const mode = screen.getByRole("combobox", { name: "Page mode" });
+    await user.selectOptions(mode, "read");
+    expect(screen.queryByRole("textbox", { name: "Page title" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Alpha" })).toBeVisible();
+    await user.selectOptions(mode, "edit");
+    expect(screen.getByRole("textbox", { name: "Page title" })).toHaveValue(
+      "Alpha",
+    );
+    expect(activeSlateEditor()).toBe(editor);
+  });
+
+  it("jumps to the selected heading from the Page outline", () => {
+    const scrollTo = vi.fn();
+    useScrollSpyMock.mockReturnValue({ activeIndex: 0, scrollTo });
+    usePageEditorMock.mockReturnValue({
+      ...editableEditor(),
+      editorValue: markdownToSlate("## First\n\n## Next"),
+    });
+    render(<Folio tabId="t1" path="notes/alpha.md" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(scrollTo).toHaveBeenCalledWith(1);
   });
 
   // A docked panel (the base embed inspector) takes the right column's place
@@ -688,18 +732,58 @@ describe("Folio invalid-tab recovery", () => {
     try {
       render(<Folio tabId="t1" path="notes/alpha.md" />);
       expect(
-        screen.queryByRole("complementary", { name: "Page links" }),
+        screen.queryByRole("complementary", { name: "Page inspector" }),
       ).toBeNull();
-      const grid = screen.getByRole("complementary", {
-        name: "Page details",
-      }).parentElement;
+      const grid = document.querySelector(
+        "[data-folio-dock-slot]",
+      )?.parentElement;
       expect(grid?.style.gridTemplateColumns).toMatch(/ 400px$/);
     } finally {
       act(() => useFolioDock.getState().setRightDock(false));
     }
   });
 
-  it("frames the rails at 232 and 296 with no rules and round hide buttons", async () => {
+  it("temporarily exchanges rails on a narrow desktop without overwriting user choices", () => {
+    usePageEditorMock.mockReturnValue(editableEditor());
+    useWorkspaceStore.setState({
+      tabs: [
+        { id: "t1", type: "page", path: "notes/alpha.md", label: "Alpha" },
+      ],
+      activeTabId: "t1",
+    });
+    const preference = window.localStorage.getItem("clp.folio.r.collapsed");
+    const wide = window.innerWidth;
+    try {
+      vi.stubGlobal("innerWidth", 800);
+      render(<Folio tabId="t1" path="notes/alpha.md" />);
+      const editor = activeSlateEditor();
+      expect(
+        screen.getByRole("button", { name: "Show right sidebar" }),
+      ).toBeVisible();
+      act(() => useFolioRails.getState().toggle(FOLIO_RIGHT_RAIL));
+      expect(
+        screen.getByRole("button", { name: "Show left sidebar" }),
+      ).toBeVisible();
+      expect(screen.getByRole("tab", { name: "Links" })).toBeVisible();
+      vi.stubGlobal("innerWidth", 1440);
+      fireEvent(window, new Event("resize"));
+      expect(
+        screen.getByRole("button", { name: "Hide left sidebar" }),
+      ).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: "Hide right sidebar" }),
+      ).toBeVisible();
+      expect(window.localStorage.getItem("clp.folio.r.collapsed")).toBe(
+        preference,
+      );
+      expect(activeSlateEditor()).toBe(editor);
+    } finally {
+      vi.stubGlobal("innerWidth", wide);
+      act(() => useFolioRails.setState({ preferred: FOLIO_LEFT_RAIL }));
+    }
+  });
+
+  it("supports collapsing either sidebar independently", async () => {
     const user = userEvent.setup();
     const toggle = vi.fn();
     useCollapsibleRailMock.mockImplementation(() => ({
@@ -711,23 +795,7 @@ describe("Folio invalid-tab recovery", () => {
     usePageEditorMock.mockReturnValue(editableEditor());
     render(<Folio tabId="t1" path="notes/alpha.md" />);
 
-    expect(useCollapsibleRailMock).toHaveBeenCalledWith(
-      expect.objectContaining({ side: "left", defaultWidth: 232 }),
-    );
-    expect(useCollapsibleRailMock).toHaveBeenCalledWith(
-      expect.objectContaining({ side: "right", defaultWidth: 296 }),
-    );
-    // Gaps and padding scale down so a 1024px window keeps a usable column.
-    const grid = screen.getByRole("complementary", {
-      name: "Page details",
-    }).parentElement;
-    expect(grid).toHaveClass("gap-8", "xl:gap-16", "px-6", "xl:px-10");
-    for (const name of ["Page details", "Page links"]) {
-      const rail = screen.getByRole("complementary", { name });
-      expect(rail.className).not.toMatch(/border-(l|r)\b/);
-    }
     const hideLeft = screen.getByRole("button", { name: "Hide left sidebar" });
-    expect(hideLeft).toHaveClass("rounded-full");
     await user.click(hideLeft);
     await user.click(
       screen.getByRole("button", { name: "Hide right sidebar" }),
@@ -735,7 +803,7 @@ describe("Folio invalid-tab recovery", () => {
     expect(toggle).toHaveBeenCalledTimes(2);
   });
 
-  it("collapses each rail to a round sink button that shows it again", async () => {
+  it("offers both reopen actions with the rails collapsed", async () => {
     const user = userEvent.setup();
     const toggle = vi.fn();
     useCollapsibleRailMock.mockImplementation(() => ({
@@ -748,27 +816,22 @@ describe("Folio invalid-tab recovery", () => {
     render(<Folio tabId="t1" path="notes/alpha.md" />);
 
     const showLeft = screen.getByRole("button", { name: "Show left sidebar" });
-    expect(showLeft).toHaveClass("h-8", "w-8", "rounded-full", "bg-sink");
     expect(
       screen.getByRole("button", { name: "Show right sidebar" }),
-    ).toHaveClass("bg-sink");
+    ).toBeVisible();
     await user.click(showLeft);
     expect(toggle).toHaveBeenCalledOnce();
   });
 
-  it("orders the left rail: On this page, Properties, Attachments, Organization", () => {
+  it("groups outline, properties and organization in Page", () => {
     usePageEditorMock.mockReturnValue(editableEditor());
     render(<Folio tabId="t1" path="notes/alpha.md" />);
-    const rail = screen.getByRole("complementary", { name: "Page details" });
+    fireEvent.click(screen.getByRole("tab", { name: "Page" }));
+    const rail = screen.getByRole("tabpanel", { name: "Page" });
     const names = within(rail)
       .getAllByRole("heading", { level: 2 })
       .map((h) => h.textContent);
-    expect(names).toEqual([
-      "On this page",
-      "Properties",
-      "Attachments",
-      "Organization",
-    ]);
+    expect(names).toEqual(["On this page", "Properties", "Organization"]);
     for (const old of ["Document", "Chronology", "Vitals"]) {
       expect(within(rail).queryByText(old)).toBeNull();
     }
@@ -778,10 +841,10 @@ describe("Folio invalid-tab recovery", () => {
   it("gathers the page facts into one Properties list", () => {
     usePageEditorMock.mockReturnValue(editableEditor());
     render(<Folio tabId="t1" path="notes/alpha.md" />);
-    const rail = screen.getByRole("complementary", { name: "Page details" });
+    fireEvent.click(screen.getByRole("tab", { name: "Page" }));
+    const rail = screen.getByRole("tabpanel", { name: "Page" });
     const dl = rail.querySelector("dl");
     assert(dl, "Properties is a definition list");
-    expect(dl).toHaveClass("grid-cols-[64px_minmax(0,1fr)]");
     const terms = Array.from(dl.querySelectorAll("dt")).map(
       (dt) => dt.textContent,
     );
@@ -805,7 +868,7 @@ describe("Folio invalid-tab recovery", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders the calendar section at the top of the desktop right rail", () => {
+  it("renders the calendar section in the Page inspector", () => {
     calendarSectionMock.mockImplementation(() => (
       <div data-testid="rail-calendar" />
     ));
@@ -813,13 +876,12 @@ describe("Folio invalid-tab recovery", () => {
       usePageEditorMock.mockReturnValue(editableEditor());
       render(<Folio tabId="t1" path="notes/alpha.md" />);
 
-      const rail = screen.getByRole("complementary", { name: "Page links" });
-      const hide = within(rail).getByRole("button", {
-        name: "Hide right sidebar",
-      });
-      expect(hide.nextElementSibling).toBe(
-        within(rail).getByTestId("rail-calendar"),
-      );
+      fireEvent.click(screen.getByRole("tab", { name: "Page" }));
+      expect(
+        within(screen.getByRole("tabpanel", { name: "Page" })).getByTestId(
+          "rail-calendar",
+        ),
+      ).toBeVisible();
       expect(calendarSectionMock).toHaveBeenLastCalledWith(
         expect.objectContaining({
           path: "notes/alpha.md",
@@ -831,7 +893,7 @@ describe("Folio invalid-tab recovery", () => {
     }
   });
 
-  it("stacks Linked from, Links out and Similar with no tabs", () => {
+  it("stacks Linked from, Links out and Similar in the Links tab", () => {
     backlinksState.data = [
       {
         kind: "wiki",
@@ -846,7 +908,7 @@ describe("Folio invalid-tab recovery", () => {
     usePageEditorMock.mockReturnValue(editableEditor());
     render(<Folio tabId="t1" path="notes/alpha.md" />);
 
-    const rail = screen.getByRole("complementary", { name: "Page links" });
+    const rail = screen.getByRole("tabpanel", { name: "Links" });
     expect(
       within(rail)
         .getAllByRole("heading", { level: 2 })
@@ -857,10 +919,7 @@ describe("Folio invalid-tab recovery", () => {
     const title = within(rail).getByRole("link", {
       name: /Hero of Alexandria/,
     });
-    expect(title.querySelector("[data-link-title]")).toHaveClass(
-      "font-serif",
-      "text-[21px]",
-    );
+    expect(title).toBeVisible();
     const mark = rail.querySelector("mark");
     expect(mark).toHaveTextContent("alpha");
     expect(mark?.closest("[data-link-snippet]")).toHaveTextContent(
@@ -881,7 +940,7 @@ describe("Folio invalid-tab recovery", () => {
     ];
     usePageEditorMock.mockReturnValue(editableEditor());
     render(<Folio tabId="t1" path="notes/alpha.md" />);
-    const rail = screen.getByRole("complementary", { name: "Page links" });
+    const rail = screen.getByRole("tabpanel", { name: "Links" });
     expect(within(rail).getByText("No pages link here yet.")).toBeVisible();
   });
 
@@ -899,7 +958,7 @@ describe("Folio invalid-tab recovery", () => {
     ];
     usePageEditorMock.mockReturnValue(editableEditor());
     render(<Folio tabId="t1" path="notes/alpha.md" />);
-    const rail = screen.getByRole("complementary", { name: "Page links" });
+    const rail = screen.getByRole("tabpanel", { name: "Links" });
     expect(within(rail).getAllByRole("link", { name: /Hero/ })).toHaveLength(1);
     const section = within(rail)
       .getByRole("heading", { name: "Linked from" })
@@ -909,7 +968,7 @@ describe("Folio invalid-tab recovery", () => {
     );
   });
 
-  it("lists unlinked mentions under a faint tick, after Linked from", () => {
+  it("lists unlinked mentions after Linked from", () => {
     unlinkedState.data = [
       {
         source_id: "p-water",
@@ -923,7 +982,7 @@ describe("Folio invalid-tab recovery", () => {
     usePageEditorMock.mockReturnValue(editableEditor());
     render(<Folio tabId="t1" path="notes/alpha.md" />);
 
-    const rail = screen.getByRole("complementary", { name: "Page links" });
+    const rail = screen.getByRole("tabpanel", { name: "Links" });
     expect(
       within(rail)
         .getAllByRole("heading", { level: 2 })
@@ -933,17 +992,13 @@ describe("Folio invalid-tab recovery", () => {
       .getByRole("heading", { name: "Unlinked mentions" })
       .closest("section");
     assert(section, "Unlinked mentions section");
-    expect(section.querySelector("[data-tick]")).toHaveClass("bg-faint");
     expect(section.querySelector("[data-section-caption]")).toHaveTextContent(
       "1",
     );
     const entry = within(section).getByRole("link", {
       name: /Water and the city/,
     });
-    expect(entry.querySelector("[data-link-title]")).toHaveClass(
-      "font-serif",
-      "text-[21px]",
-    );
+    expect(entry).toBeVisible();
     expect(entry.querySelector("[data-link-snippet] mark")).toHaveTextContent(
       "alpha",
     );
@@ -961,7 +1016,7 @@ describe("Folio invalid-tab recovery", () => {
   it("says so when nothing links here, and hides Similar when empty", () => {
     usePageEditorMock.mockReturnValue(editableEditor());
     render(<Folio tabId="t1" path="notes/alpha.md" />);
-    const rail = screen.getByRole("complementary", { name: "Page links" });
+    const rail = screen.getByRole("tabpanel", { name: "Links" });
     expect(within(rail).getByText("No pages link here yet.")).toBeVisible();
     expect(within(rail).queryByRole("heading", { name: "Similar" })).toBeNull();
   });
@@ -1064,13 +1119,6 @@ describe("Folio invalid-tab recovery", () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByText(/END OF FILE/)).toBeNull();
   });
-
-  it("drops the Open files list from the rail (the Sheaf lists open pages)", () => {
-    usePageEditorMock.mockReturnValue(editableEditor());
-    render(<Folio tabId="t1" path="notes/alpha.md" />);
-    expect(screen.queryByText(/Open files/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Close tab" })).toBeNull();
-  });
 });
 
 describe("Folio outbound links", () => {
@@ -1105,7 +1153,7 @@ describe("Folio outbound links", () => {
 
     render(<Folio tabId="t1" path="notes/alpha.md" />);
 
-    const rail = screen.getByRole("complementary", { name: "Page links" });
+    const rail = screen.getByRole("tabpanel", { name: "Links" });
     const linksOut = within(rail)
       .getByRole("heading", { name: "Links out" })
       .closest("section");
@@ -1439,21 +1487,7 @@ describe("Folio raw Markdown mode", () => {
       ],
       activeTabId: "t1",
     });
-    // The Sheaf activates tabs through this hook; stand in for it.
-    function ActivateBeta() {
-      const activateTab = useActivateTabWithFolioHistory();
-      return (
-        <button type="button" onClick={() => activateTab("t2")}>
-          Beta
-        </button>
-      );
-    }
-    render(
-      <>
-        <TabContent />
-        <ActivateBeta />
-      </>,
-    );
+    render(<TabContent />);
 
     await user.click(screen.getByRole("button", { name: "Raw Markdown" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Raw Markdown" }), {
@@ -1543,6 +1577,7 @@ describe("Folio kind assignment", () => {
 
     render(<Folio tabId="t1" path="notes/alpha.md" />);
 
+    fireEvent.click(screen.getByRole("tab", { name: "Page" }));
     const kind = screen.getByRole("combobox", { name: "Kind" });
     expect(kind).toBeDisabled();
     expect(kind).toHaveValue("Journal");
@@ -1566,6 +1601,7 @@ describe("Folio kind assignment", () => {
 
     render(<Folio tabId="t1" path="quotes/example.md" />);
 
+    fireEvent.click(screen.getByRole("tab", { name: "Page" }));
     const kind = screen.getByRole("combobox", { name: "Kind" });
     expect(kind).toHaveValue("Quote");
     await user.click(kind);
@@ -1585,14 +1621,22 @@ describe("Folio project field", () => {
     mobileLayoutState.matches = false;
     usePageEditorMock.mockReturnValue(editableEditor());
     useWorkspaceStore.setState({
-      tabs: [{ id: "t1", type: "page", path: "notes/alpha.md", label: "Alpha" }],
+      tabs: [
+        { id: "t1", type: "page", path: "notes/alpha.md", label: "Alpha" },
+      ],
       activeTabId: "t1",
     });
     render(<Folio tabId="t1" path="notes/alpha.md" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Page" }));
     await user.type(screen.getByRole("combobox", { name: "Project" }), "river");
-    await user.click(await screen.findByRole("option", { name: /Create Project/ }));
+    await user.click(
+      await screen.findByRole("option", { name: /Create Project/ }),
+    );
     expect(projectPick.assign).toHaveBeenCalledWith(
-      { params: { path: { path: "notes/alpha.md" } }, body: { project: "River" } },
+      {
+        params: { path: { path: "notes/alpha.md" } },
+        body: { project: "River" },
+      },
       expect.anything(),
     );
   });
@@ -1611,6 +1655,7 @@ describe("Folio project field", () => {
 
     render(<Folio tabId="t1" path="notes/alpha.md" />);
 
+    fireEvent.click(screen.getByRole("tab", { name: "Page" }));
     await user.click(screen.getByRole("combobox", { name: "Project" }));
     expect(screen.getByRole("option", { name: "clepsydra" })).toBeVisible();
     expect(screen.getByRole("option", { name: "falls" })).toBeVisible();
@@ -1618,7 +1663,7 @@ describe("Folio project field", () => {
 });
 
 describe("Folio property placement", () => {
-  it("places projected properties between the desktop header and body", () => {
+  it("keeps projected properties editable in the Page tab only", () => {
     mobileLayoutState.matches = false;
     usePageEditorMock.mockReturnValue(editableEditor());
     useWorkspaceStore.setState({
@@ -1630,18 +1675,11 @@ describe("Folio property placement", () => {
 
     render(<Folio tabId="t1" path="notes/alpha.md" />);
 
-    const title = screen.getByRole("textbox", { name: "Page title" });
+    fireEvent.click(screen.getByRole("tab", { name: "Page" }));
     const properties = screen.getByTestId("folio-properties");
-    const body = screen.getByRole("textbox", { name: "Page body" });
-    expect(
-      title.compareDocumentPosition(properties) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).not.toBe(0);
-    expect(
-      properties.compareDocumentPosition(body) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).not.toBe(0);
-    expect(properties.closest("aside")).toBeNull();
+    expect(screen.getByRole("tabpanel", { name: "Page" })).toContainElement(
+      properties,
+    );
     expect(screen.getAllByTestId("folio-properties")).toHaveLength(1);
     expect(screen.getAllByRole("textbox", { name: "Page body" })).toHaveLength(
       1,
@@ -1668,14 +1706,13 @@ describe("Folio property placement", () => {
 
     render(<Folio tabId="t1" path="notes/alpha.md" />);
 
-    const properties = screen.getByRole("complementary", {
-      name: "Page details",
-    });
+    fireEvent.click(screen.getByRole("tab", { name: "Page" }));
+    const properties = screen.getByRole("tabpanel", { name: "Page" });
     expect(within(properties).getByText("Note")).toBeVisible();
     expect(within(properties).queryByText("NOTE")).toBeNull();
   });
 
-  it("places projected properties between the read-only header and body", () => {
+  it("keeps read-only projected properties in the Page tab", () => {
     mobileLayoutState.matches = false;
     usePageEditorMock.mockReturnValue({
       ...editableEditor(),
@@ -1691,25 +1728,19 @@ describe("Folio property placement", () => {
 
     render(<Folio tabId="t1" path="notes/alpha.md" />);
 
+    fireEvent.click(screen.getByRole("tab", { name: "Page" }));
     const header = screen.getByRole("region", { name: "Page metadata" });
     const properties = screen.getByTestId("folio-properties");
     const body = screen.getByRole("textbox", { name: "Page body" });
     expect(
       within(header).getByRole("heading", { name: "Alpha", level: 1 }),
     ).toBeVisible();
-    expect(
-      within(header).getByRole("button", { name: "Raw Markdown" }),
-    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Raw Markdown" })).toBeVisible();
     expect(properties).toBeVisible();
     expect(body).toBeVisible();
-    expect(
-      header.compareDocumentPosition(properties) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).not.toBe(0);
-    expect(
-      properties.compareDocumentPosition(body) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).not.toBe(0);
+    expect(screen.getByRole("tabpanel", { name: "Page" })).toContainElement(
+      properties,
+    );
     expect(
       screen.getAllByRole("region", { name: "Page metadata" }),
     ).toHaveLength(1);
@@ -1737,7 +1768,7 @@ describe("Folio property placement", () => {
     });
 
     render(<Folio tabId="t1" path="notes/alpha.md" />);
-
+    fireEvent.click(screen.getByRole("tab", { name: "Page" }));
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Property projection unavailable",
     );
@@ -1765,6 +1796,7 @@ describe("Folio attachment protection plumbing", () => {
     });
     const protectedView = render(<Folio tabId="t1" path="notes/alpha.md" />);
 
+    fireEvent.click(screen.getByRole("tab", { name: "Files" }));
     await user.click(
       screen.getByRole("button", { name: "Manage attachments" }),
     );
@@ -1782,6 +1814,7 @@ describe("Folio attachment protection plumbing", () => {
 
     usePageEditorMock.mockReturnValue(editableEditor());
     render(<Folio tabId="t1" path="notes/alpha.md" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Files" }));
     await user.click(
       screen.getByRole("button", { name: "Manage attachments" }),
     );
@@ -1808,6 +1841,7 @@ describe("Folio attachment protection plumbing", () => {
     });
 
     render(<Folio tabId="t1" path="notes/alpha.md" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Files" }));
     await user.click(
       screen.getByRole("button", { name: "Manage attachments" }),
     );
@@ -1876,7 +1910,8 @@ describe("Folio page archival wiring", () => {
       usePageEditorMock.mockReturnValue(editor);
 
       render(<Folio tabId="tab-alpha" path="notes/alpha.md" />);
-
+      if ("readonly" in editorOverrides)
+        fireEvent.click(screen.getByRole("tab", { name: "Page" }));
       expect(
         await screen.findByRole("button", { name: "Archive page" }),
       ).toBeVisible();
@@ -1916,7 +1951,13 @@ describe("Folio page archival wiring", () => {
     });
 
     render(<TabContent />);
-    await user.click(screen.getByRole("button", { name: "Page actions" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Page" }));
+    await user.click(
+      within(screen.getByRole("tabpanel", { name: "Page" })).getByRole(
+        "button",
+        { name: "Page actions" },
+      ),
+    );
     await user.click(
       await screen.findByRole("button", { name: "Archive page" }),
     );
@@ -2709,6 +2750,8 @@ describe("Task Folio metadata", () => {
         <Folio tabId={tabId} path={task.path} />
       </QueryClientProvider>,
     );
+    if (!options.locked)
+      fireEvent.click(screen.getByRole("tab", { name: "Page" }));
     return { ...view, requests, task, client, editor, tabId };
   }
 

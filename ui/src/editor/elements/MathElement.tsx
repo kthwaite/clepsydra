@@ -97,7 +97,7 @@ function MathSourceEditor({
 
   const label = display ? "Edit display math" : "Edit inline math";
   const className = cn(
-    "rounded-[10px] bg-sink px-2.5 py-1 text-[0.9em] text-ink outline-none focus:ring-2",
+    "bg-sink px-2.5 py-1 text-[0.9em] text-ink outline-none focus:ring-2",
     valid ? "focus:ring-accent" : "ring-2 ring-hot",
     display
       ? "min-h-20 w-full resize-y leading-[1.65]"
@@ -157,7 +157,7 @@ function ActivatableMath({
       data-testid={testId}
       role="button"
       tabIndex={0}
-      className={cn("cursor-pointer rounded-[6px]", FOCUS_RING_NATIVE)}
+      className={cn("cursor-pointer", FOCUS_RING_NATIVE)}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onActivate}
       onKeyDown={(event) => {

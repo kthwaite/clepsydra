@@ -1,9 +1,10 @@
-import clsx from "clsx";
+import { composeRenderProps } from "react-aria-components/composeRenderProps";
 import {
   Popover as AriaPopover,
   type PopoverProps as AriaPopoverProps,
   OverlayArrow,
 } from "react-aria-components/Popover";
+import { cn } from "#/lib/cn";
 
 export interface PopoverProps extends Omit<AriaPopoverProps, "children"> {
   children: React.ReactNode;
@@ -18,7 +19,13 @@ export function Popover({
   return (
     <AriaPopover
       {...props}
-      className={clsx("react-aria-Popover", props.className)}
+      className={composeRenderProps(props.className, (className) =>
+        cn(
+          "react-aria-Popover max-w-[calc(100vw-16px)] border border-keyline bg-raise text-ink",
+          hideArrow && "overflow-auto",
+          className,
+        ),
+      )}
     >
       {({ trigger }) => (
         <>
@@ -28,6 +35,7 @@ export function Popover({
               <OverlayArrow>
                 <svg
                   aria-hidden="true"
+                  className="fill-raise stroke-keyline"
                   focusable="false"
                   width={12}
                   height={12}

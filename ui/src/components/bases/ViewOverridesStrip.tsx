@@ -33,7 +33,7 @@ function Chip({ text, onRemove }: { text: string; onRemove(): void }) {
       size="sm"
       aria-label={`Remove ${text}`}
       onPress={onRemove}
-      className="h-7 gap-1.5 rounded-full bg-accent-tint px-3 text-[12.5px] text-accent"
+      className="h-7 gap-1.5 bg-accent-tint px-3 text-[12.5px] text-accent"
     >
       {text} <span aria-hidden="true">×</span>
     </Button>
@@ -114,7 +114,7 @@ export function ViewOverridesStrip(props: ViewOverridesStripProps) {
       {message ? (
         <p
           role="alert"
-          className="flex items-center gap-2 rounded-xl bg-sink px-4 py-2.5 text-[13px] text-warn"
+          className="flex items-center gap-2 bg-sink px-4 py-2.5 text-[13px] text-warn"
         >
           <span>{message}</span>
           {save.phase === "conflict" ? (

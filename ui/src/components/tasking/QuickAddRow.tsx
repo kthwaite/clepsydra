@@ -55,7 +55,7 @@ export function QuickAddRow({ preset, testId, className }: QuickAddRowProps) {
       type="text"
       data-testid={testId}
       className={cn(
-        "h-9 w-full rounded-[14px] bg-transparent px-[18px] text-[13.5px] text-ink placeholder:text-mute hover:bg-sink focus:bg-sink",
+        "h-9 w-full shrink-0 bg-transparent text-[13.5px] text-ink placeholder:text-mute hover:bg-hover focus:bg-hover focus-visible:-outline-offset-2",
         FOCUS_RING_NATIVE,
         className,
       )}

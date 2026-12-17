@@ -1,4 +1,4 @@
-// Mermaid diagram rendering, themed with the Stone & Lamp tokens.
+// Mermaid diagram rendering, themed with the workspace tokens.
 //
 // mermaid is ~1 MB minified — several times the editor chunk — so it stays out
 // of the static import graph and loads the first time a diagram is actually
@@ -15,21 +15,20 @@ export function loadMermaid(): Promise<Mermaid> {
 }
 
 /**
- * Tokens the diagram palette is built from, with charcoal fallbacks for
+ * Tokens the diagram palette is built from, with dark fallbacks for
  * environments where the stylesheet is absent (jsdom, Storybook docs frames).
  */
 const TOKEN_FALLBACKS: Record<string, string> = {
-  "--ground": "#151412",
-  "--raise": "#262420",
-  "--sink": "#1f1d1a",
-  "--ink": "#eee8db",
-  "--ink-2": "#cbc5b8",
-  "--mute": "#9a948a",
-  "--accent": "#809cff",
-  "--rule": "#34312c",
-  "--hot": "#e08a6a",
-  "--font-sans":
-    '"Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif',
+  "--ground": "#101010",
+  "--raise": "#191919",
+  "--sink": "#242424",
+  "--ink": "#f3f3f3",
+  "--ink-2": "#dadada",
+  "--mute": "#adadad",
+  "--accent": "#f3f3f3",
+  "--rule": "#383838",
+  "--hot": "#f3f3f3",
+  "--font-sans": '"Satoshi", sans-serif',
 };
 
 const TOKENS = Object.keys(TOKEN_FALLBACKS);
@@ -57,7 +56,7 @@ function readTokens(): Record<string, string> {
 /**
  * Maps the palette onto mermaid's `base` theme. Only the primaries are set:
  * mermaid derives the rest (arrowheads, sequence actors, note fills) from
- * them, so bone and charcoal follow automatically.
+ * them, so light and dark follow automatically.
  */
 export function diagramThemeVariables(): Record<string, string | boolean> {
   const t = readTokens();

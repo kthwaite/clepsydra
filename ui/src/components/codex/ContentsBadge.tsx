@@ -9,7 +9,7 @@ function Badge({ children, warn }: { children: ReactNode; warn?: boolean }) {
   return (
     <span
       className={cn(
-        "rounded-full px-1.5 text-[11.5px] tabular-nums",
+        "px-1.5 text-[11.5px] tabular-nums",
         warn ? "bg-warn/12 text-warn" : "bg-accent-tint text-accent",
       )}
     >

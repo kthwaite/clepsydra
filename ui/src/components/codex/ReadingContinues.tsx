@@ -1,5 +1,4 @@
 import { useBaseView, usePropertyCommit } from "#/api/bases";
-import { Tick } from "#/components/codex/Tick";
 import { Button } from "#/components/ui/button";
 import { useOpenTab } from "#/hooks/useOpenTab";
 import { cn } from "#/lib/cn";
@@ -33,18 +32,12 @@ export function ReadingContinues({
 }) {
   if (rows.length === 0) return null;
   return (
-    <section
-      aria-label="Reading continues"
-      className="col-span-12 flex flex-col gap-[22px]"
-    >
-      <div className="flex items-center gap-3">
-        <Tick />
-        <h2 className="font-serif text-[22px] italic leading-none text-ink">
-          Reading continues
-        </h2>
+    <section aria-label="Reading continues" className="col-span-full">
+      <div className="atrium-heading">
+        <h2>Reading continues</h2>
         <span className="text-[13px] text-mute">{rows.length} in flight</span>
       </div>
-      <div className="flex max-w-[900px] flex-col gap-5 pl-[19px]">
+      <div className="divide-y divide-rule">
         {rows.map((row) => {
           const pages = row.pages ?? 0;
           const progress = row.progress ?? 0;
@@ -57,17 +50,17 @@ export function ReadingContinues({
           return (
             <div
               key={row.id}
-              className="grid grid-cols-[minmax(0,1fr)_minmax(0,220px)_auto] items-center gap-6"
+              className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 py-2 sm:grid-cols-[minmax(0,1fr)_220px_auto] sm:gap-6"
             >
               <button
                 type="button"
                 onClick={() => onOpen(row)}
                 className={cn(
-                  "flex min-w-0 cursor-pointer flex-col gap-0.5 rounded-sm text-left",
+                  "flex min-w-0 cursor-pointer flex-col gap-0.5 text-left hover:underline",
                   FOCUS_RING_NATIVE,
                 )}
               >
-                <span className="truncate font-serif text-[23px] leading-[1.15] text-ink">
+                <span className="truncate text-[15.5px] font-bold text-ink">
                   {row.title ?? row.path}
                 </span>
                 {row.author && (
@@ -79,10 +72,10 @@ export function ReadingContinues({
               <div className="flex items-center gap-3">
                 <span
                   data-progress-track
-                  className="relative block h-1 flex-1 overflow-hidden rounded-full bg-sink"
+                  className="relative hidden h-1 flex-1 overflow-hidden bg-rule sm:block"
                 >
                   <span
-                    className="absolute inset-y-0 left-0 rounded-full bg-accent"
+                    className="absolute inset-y-0 left-0 bg-ink"
                     style={{ width: `${pct}%` }}
                   />
                 </span>

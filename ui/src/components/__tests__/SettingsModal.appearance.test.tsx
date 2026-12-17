@@ -26,6 +26,7 @@ vi.mock("#/api/location", () => ({
 vi.mock("#/components/ThemeProvider", () => ({
   useTheme: () => ({
     resolvedTheme: "dark",
+    mode: "dark",
     setMode: mocks.setMode,
     density: "default",
     setDensity: mocks.setDensity,
@@ -55,24 +56,21 @@ describe("SettingsModal appearance", () => {
     expect(screen.getByRole("radiogroup", { name: "Density" })).toBeVisible();
     expect(screen.queryByRole("radiogroup", { name: "Accent" })).toBeNull();
 
-    expect(screen.getByRole("radio", { name: "Night" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
     expect(screen.getByRole("radio", { name: /Default/i })).toBeChecked();
 
-    await user.click(screen.getByRole("radio", { name: "Bone" }));
+    await user.click(screen.getByRole("radio", { name: "Light" }));
     expect(mocks.setMode).toHaveBeenCalledWith("light");
 
     await user.click(screen.getByRole("radio", { name: /Compact/i }));
     expect(mocks.setDensity).toHaveBeenCalledWith("compact");
   });
 
-  it("labels the modes Bone and Night, with the theme shortcut hint", () => {
+  it("can follow the system and shows the platform theme shortcut", async () => {
+    const user = userEvent.setup();
     render(<SettingsModal />);
-    expect(screen.queryByRole("radio", { name: "Dark" })).toBeNull();
-    expect(screen.queryByRole("radio", { name: "Paper" })).toBeNull();
-    expect(
-      screen.getByText(/Bone for daylight, night for the lamp\./),
-    ).toBeVisible();
-    // The platform's own chord text: Ctrl+Shift+\ off a Mac.
+    await user.click(screen.getByRole("radio", { name: "System" }));
+    expect(mocks.setMode).toHaveBeenCalledWith("system");
     const kbd = screen.getByText(
       formatChord(SHORTCUTS["app.themeToggle"].chord),
     );

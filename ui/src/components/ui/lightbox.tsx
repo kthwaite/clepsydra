@@ -21,7 +21,8 @@ import {
 } from "react-aria-components";
 import { TooltipIconButton } from "#/components/ui/icon-button";
 
-const CONTROL_CLASS = "h-9 w-9 bg-raise shadow-md data-[hovered]:text-accent";
+const CONTROL_CLASS =
+  "h-9 w-9 border border-keyline bg-raise data-[hovered]:bg-hover";
 
 export interface LightboxProps {
   isOpen: boolean;
@@ -161,7 +162,7 @@ export function Lightbox({
                 </div>
               </div>
               {caption ? (
-                <div className="pointer-events-none absolute top-4 right-48 left-4 z-10 text-[13.5px] text-ink">
+                <div className="pointer-events-none absolute top-4 right-48 left-4 z-10 w-fit max-w-[calc(100%-13rem)] bg-ground px-1.5 text-[13.5px] text-ink max-md:top-16 max-md:right-4 max-md:max-w-[calc(100%-2rem)]">
                   <p className="truncate">{caption}</p>
                   {navigation ? (
                     <p aria-live="polite" className="text-mute">
@@ -233,7 +234,7 @@ export function Lightbox({
                 </div>
                 <p
                   aria-live="polite"
-                  className="pointer-events-none text-[12.5px] text-mute"
+                  className="pointer-events-none bg-ground px-1 text-[12.5px] text-mute"
                 >
                   {`${Math.round(transform.k * 100)}%`}
                 </p>

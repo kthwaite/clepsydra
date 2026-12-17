@@ -16,7 +16,7 @@ import {
   TYPE_ORDER,
   taskStatusLabel,
 } from "../board-constants";
-import { DispositionRow, PRI_ON_STYLE, PriorityRow, TypeRow } from "../fields";
+import { DispositionRow, PriorityRow, TypeRow } from "../fields";
 
 describe("Task Board display vocabulary", () => {
   it("uses neutral priority descriptions without changing priority ids", () => {
@@ -126,17 +126,10 @@ describe("priority tones stay legible", () => {
       text: "var(--mute)",
     });
   });
-
-  it("puts ground text on the Critical, High and Medium fills; ink only on Low", () => {
-    expect(PRI_ON_STYLE.P0.color).toBe("var(--ground)");
-    expect(PRI_ON_STYLE.P1.color).toBe("var(--ground)");
-    expect(PRI_ON_STYLE.P2.color).toBe("var(--ground)");
-    expect(PRI_ON_STYLE.P3.color).toBe("var(--ink)");
-  });
 });
 
 describe("healthColor", () => {
-  it("maps health to Stone & Lamp tokens, cobalt for green", () => {
+  it("maps health to semantic color roles", () => {
     expect(healthColor("GREEN")).toBe("var(--accent)");
     expect(healthColor("AMBER")).toBe("var(--warn)");
     expect(healthColor("RED")).toBe("var(--hot)");

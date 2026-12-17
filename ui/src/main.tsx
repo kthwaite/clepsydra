@@ -19,7 +19,8 @@ const router = createRouter({
   defaultPreload: "intent",
   defaultStaleTime: 5000,
   scrollRestoration: true,
-  defaultViewTransition: true,
+  // CodexFrame owns the route entrance, including reduced motion. A second
+  // document-wide crossfade would superimpose the previous screen on it.
 });
 
 declare module "@tanstack/react-router" {

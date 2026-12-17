@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { cn } from "#/lib/cn";
+import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 
 interface BottomSheetProps {
   isOpen: boolean;
@@ -28,25 +29,26 @@ export function BottomSheet({
     >
       <Modal
         className={cn(
-          "flex max-h-[85dvh] w-full flex-col rounded-t-3xl bg-raise pb-[max(34px,env(safe-area-inset-bottom))] text-ink shadow-[0_-20px_60px_rgb(14_26_58/0.18)]",
+          "flex max-h-[85dvh] w-full flex-col border-t border-keyline bg-raise pb-[max(34px,env(safe-area-inset-bottom))] text-ink",
           className,
         )}
       >
         <Dialog
           aria-label={ariaLabel}
-          className="flex min-h-0 flex-1 flex-col px-5 pt-2.5 outline-none"
+          className="flex min-h-0 flex-1 flex-col px-4 outline-none"
         >
           {({ close }) => (
             <>
-              {/* Scrim and Escape are out of reach for VoiceOver and Switch
-              Control; this button is their exit. */}
-              <button type="button" onClick={close} className="sr-only">
+              <button
+                type="button"
+                onClick={close}
+                className={cn(
+                  "my-1 min-h-11 shrink-0 self-end px-2 text-[14px] font-bold hover:bg-hover",
+                  FOCUS_RING_NATIVE,
+                )}
+              >
                 Close
               </button>
-              <span
-                aria-hidden
-                className="mx-auto mb-4 h-[5px] w-10 shrink-0 rounded-full bg-faint/60"
-              />
               <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
             </>
           )}

@@ -38,11 +38,11 @@ export function ValidationSummary({
   return (
     <aside
       aria-labelledby="validation-summary-heading"
-      className="flex flex-col gap-[18px] self-start rounded-2xl bg-raise px-[22px] pt-5 pb-[22px]"
+      className="flex flex-col gap-[18px] self-start bg-raise px-[22px] pt-5 pb-[22px]"
     >
       <h2 id="validation-summary-heading" className="flex items-center gap-2.5">
         <Tick className="bg-hot" />
-        <span className="font-serif text-[20px] italic text-ink">
+        <span className="font-[800] tracking-[-0.025em] text-[20px] text-ink">
           Validation
         </span>
         <span className="text-[12.5px] text-mute tabular-nums">

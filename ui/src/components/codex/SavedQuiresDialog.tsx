@@ -35,7 +35,7 @@ export function SavedQuiresDialog() {
 function RequestError({ error }: { error: unknown }) {
   if (!error) return null;
   return (
-    <p role="alert" className="text-sm text-hot">
+    <p role="alert" className="text-sm font-bold text-ink">
       {formatApiError(
         error,
         "The saved quire request failed. Please try again.",
@@ -119,7 +119,7 @@ function SaveSnapshot({
         {!quire ? (
           <p role="alert">This quire is no longer open.</p>
         ) : updating ? (
-          <p className="text-sm text-ink">
+          <p className="text-sm text-ink [overflow-wrap:anywhere]">
             Replace the saved snapshot with the current name, colour and{" "}
             {members.length} open pages in “{quire.name}”? Previously saved
             pages that are closed or unavailable will be removed from the
@@ -216,7 +216,7 @@ function SavedQuirePicker({ onClose }: { onClose: () => void }) {
         <RequestError error={list.error} />
         {action ? (
           <form
-            className="flex flex-col gap-4 rounded-xl bg-sink p-4"
+            className="flex flex-col gap-4 border-t border-keyline pt-4"
             onSubmit={(event) => {
               event.preventDefault();
               if (busy || isApiConflict(error)) return;
@@ -247,7 +247,7 @@ function SavedQuirePicker({ onClose }: { onClose: () => void }) {
               }
             }}
           >
-            <h3 className="font-serif text-xl">
+            <h3 className="text-[17px] font-[850] tracking-[-0.035em] [overflow-wrap:anywhere]">
               {action.kind === "rename" ? "Rename" : "Delete"} “
               {action.saved.name}”
             </h3>
@@ -293,9 +293,11 @@ function SavedQuirePicker({ onClose }: { onClose: () => void }) {
         ) : fresh ? (
           <section
             aria-label={`Reopen ${fresh.name}`}
-            className="flex flex-col gap-3 rounded-xl bg-sink p-4"
+            className="flex flex-col gap-3 border-t border-keyline pt-4 [overflow-wrap:anywhere]"
           >
-            <h3 className="font-serif text-xl">Reopen “{fresh.name}”</h3>
+            <h3 className="text-[17px] font-[850] tracking-[-0.035em]">
+              Reopen “{fresh.name}”
+            </h3>
             {missing.length > 0 && (
               <>
                 <p className="text-sm text-ink">
@@ -336,13 +338,13 @@ function SavedQuirePicker({ onClose }: { onClose: () => void }) {
                 a snapshot.
               </p>
             )}
-            <ul className="flex flex-col gap-3 p-0">
+            <ul className="divide-y divide-rule border-y border-rule p-0 empty:hidden">
               {list.data?.map((saved) => (
                 <li
                   key={saved.id}
-                  className="flex flex-wrap items-center gap-2 rounded-xl bg-sink p-3"
+                  className="flex flex-wrap items-center gap-2 py-2"
                 >
-                  <span className="w-full break-words text-sm sm:w-auto sm:min-w-0 sm:flex-1">
+                  <span className="w-full text-sm font-bold [overflow-wrap:anywhere] sm:w-auto sm:min-w-0 sm:flex-1">
                     {saved.name}
                   </span>
                   <Button

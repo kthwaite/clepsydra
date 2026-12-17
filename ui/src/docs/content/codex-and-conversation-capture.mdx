@@ -5,7 +5,7 @@ export const meta = {
 }
 
 Codex is Clepsydra’s web workspace. It keeps open Folios in a persistent tab
-strip, groups related page tabs into quires, and presents `AI_CONVERSATION`
+list, groups related page tabs into quires, and presents `AI_CONVERSATION`
 Folios as readable, portable Markdown transcripts.
 
 ## Prerequisites
@@ -42,7 +42,7 @@ the workspace, but it is not part of the page-tab SHEAF.
 The reading column carries a splitter at its right edge. Drag it, or focus it
 and use the arrow keys — `Home` and `End` jump to the narrowest and widest
 settings, and a double-click restores the default. The column runs from 560 to
-1400 pixels, defaulting to 900; the splitter reports its current width to
+1400 pixels, defaulting to 756 (700 for text and 28 on each side); the splitter reports its current width to
 assistive technology as you change it.
 
 The width is a per-device preference, remembered across sessions, and it always
@@ -52,15 +52,12 @@ keep their own responsive width and show no splitter.
 
 ### Work with tabs, quires, and previews
 
-On desktop, the **Sheaf** is the horizontal page-tab strip:
+On desktop, the **Sheaf** lists open pages vertically on the left:
 
-- each quire sits on its own thin rule in the quire's colour, labelled with a
-  dot and its name; ungrouped tabs sit on a neutral rule where they fall in
-  the order, and the last segment ends in **+** (new page);
-- each tab carries its page's kind icon — a compass for PROJECT, a calendar
-  for JOURNAL, and so on — in the tab's text colour, cobalt on the active tab,
-  which is also underlined. See **Kind markers** in Getting Started for the
-  full set;
+- expand a quire to see its pages. Ungrouped tabs keep their place in the
+  list. Use **New page** to create a page or **All tabs** to see the grid;
+- the active page reverses the foreground and background. Pages with the
+  same title also show their paths;
 - choose a tab to activate it; use its close control (always shown on the
   active tab, on hover or focus for the others), or right-click for
   **Close**, **Close others**, and **Close all**. The last asks for

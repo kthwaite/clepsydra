@@ -75,7 +75,7 @@ export default function McpAgentChart({
   return (
     <figure
       aria-label="Daily by agent"
-      className="@container m-0 min-w-0 space-y-3 rounded-xl bg-raise p-4"
+      className="@container m-0 min-w-0 space-y-3 bg-raise p-4"
     >
       <figcaption className="text-[15px] font-medium text-ink">
         Daily by agent

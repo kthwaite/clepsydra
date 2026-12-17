@@ -202,10 +202,7 @@ describe("Select", () => {
 
     const trigger = screen.getByRole("button", { name: /Status/ });
     expect(trigger.closest(".group")).toHaveAttribute("data-invalid", "true");
-    expect(trigger).toHaveClass(
-      "group-data-[invalid]:ring-hot",
-      "data-[pressed]:bg-sink/60",
-    );
+    expect(trigger).toHaveAccessibleDescription("Required");
 
     await user.pointer({ target: trigger, keys: "[MouseLeft>]" });
     expect(trigger).toHaveAttribute("data-pressed", "true");
@@ -251,11 +248,6 @@ describe("Select", () => {
       "overflow-auto",
       "outline-none",
     );
-    expect(document.querySelector(".react-aria-Popover")).toHaveClass(
-      "rounded-xl",
-      "bg-raise",
-      "shadow-lg",
-    );
   });
 
   it("composes ListBox and item render-prop classes with option states", () => {
@@ -288,13 +280,11 @@ describe("Select", () => {
       "max-h-64",
       "overflow-auto",
     );
-    expect(screen.getByRole("option", { name: "One" })).toHaveClass(
-      "caller-selected",
-      "bg-accent-tint",
-    );
-    expect(screen.getByRole("option", { name: "Two" })).toHaveClass(
-      "caller-disabled",
-      "opacity-45",
-    );
+    const selected = screen.getByRole("option", { name: "One" });
+    expect(selected).toHaveClass("caller-selected");
+    expect(selected).toHaveAttribute("aria-selected", "true");
+    const disabled = screen.getByRole("option", { name: "Two" });
+    expect(disabled).toHaveClass("caller-disabled");
+    expect(disabled).toHaveAttribute("aria-disabled", "true");
   });
 });

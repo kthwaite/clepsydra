@@ -98,9 +98,11 @@ describe("MobileFolioLayout", () => {
 
   it("draws reading progress above the bottom bar", () => {
     renderLayout();
-    const fill = screen.getByTestId("reading-progress")
-      .firstElementChild as HTMLElement;
-    expect(fill.style.width).toBe("38%");
+    const progress = screen.getByRole("progressbar", {
+      name: "Reading progress",
+    });
+    expect(progress).toHaveAttribute("aria-valuenow", "38");
+    expect(progress.firstElementChild).toHaveStyle({ width: "38%" });
   });
 
   it("sizes text fields without stretching checkbox and radio controls", async () => {
@@ -122,9 +124,9 @@ describe("MobileFolioLayout", () => {
     expect(layout).not.toHaveClass("[&_input]:min-h-11");
 
     await userEvent.click(screen.getByRole("button", { name: "Page details" }));
-    const modal = screen
-      .getByRole("dialog", { name: "Page details" })
-      .closest(".rounded-t-3xl");
+    const modal = screen.getByRole("dialog", {
+      name: "Page details",
+    }).parentElement;
     expect(modal).toHaveClass(
       "[&_input:not([type=checkbox]):not([type=radio])]:min-h-11",
       "[&_select]:min-h-11",

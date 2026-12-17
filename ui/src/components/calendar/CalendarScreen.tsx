@@ -100,7 +100,7 @@ function WeeksHeader({
 }) {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <h3 className="m-0 mr-auto truncate font-serif text-[24px] italic leading-none text-ink">
+      <h3 className="m-0 mr-auto truncate font-[800] tracking-[-0.025em] text-[24px] leading-none text-ink">
         {weeksTitle(rows)}
       </h3>
       {controls}

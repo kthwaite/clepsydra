@@ -17,6 +17,12 @@ and a Vite frontend with HMR at <http://127.0.0.1:5174>. Each invocation
 creates a fresh, representative disposable vault. Press Ctrl-C to stop both
 services and remove all temporary data.
 
+The UI and browser extension use Satoshi under the [ITF Free Font License](https://www.fontshare.com/licenses/itf-ffl).
+The first dev or production build fetches two checksum-pinned variable webfonts
+from Fontshare. Subsequent builds use those local files, as do installed apps.
+Run `bun run fonts` in each package before building offline. Keep the downloaded
+fonts out of source control and check the licence before distributing a build.
+
 ### CI verification
 
 The [CI workflow](.github/workflows/ci.yml) checks frontend types, lint, tests,

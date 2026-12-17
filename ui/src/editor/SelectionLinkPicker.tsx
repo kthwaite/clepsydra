@@ -153,7 +153,7 @@ export function SelectionLinkPicker({
             if (!creating) options[active]?.choose();
           }
         }}
-        className="h-9 w-full rounded-full bg-sink px-4 text-[14px] text-ink outline-none placeholder:text-mute focus:ring-2 focus:ring-accent"
+        className="h-9 w-full bg-sink px-4 text-[14px] text-ink outline-none placeholder:text-mute focus:ring-2 focus:ring-accent"
       />
       {options.length > 0 ? (
         <div
@@ -176,8 +176,9 @@ export function SelectionLinkPicker({
                 if (!creating) option.choose();
               }}
               className={cn(
-                "cursor-pointer rounded-[10px] px-3 py-1.5 text-[14px] text-ink hover:bg-sink",
-                active === i && "bg-accent-tint hover:bg-accent-tint",
+                "cursor-pointer px-3 py-1.5 text-[14px] text-ink hover:bg-sink",
+                active === i &&
+                  "bg-ink text-ground hover:bg-ink [&_div]:text-ground",
               )}
             >
               <div>{option.label}</div>

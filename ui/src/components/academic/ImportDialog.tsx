@@ -202,7 +202,7 @@ export function ImportDialog({
               disabled={isPending}
               spellCheck={false}
               className={cn(
-                "mt-1.5 w-full resize-y rounded-xl bg-sink px-4 py-3 text-[12.5px] leading-[1.55] text-ink placeholder:text-mute disabled:opacity-45",
+                "mt-1.5 w-full resize-y bg-sink px-4 py-3 text-[12.5px] leading-[1.55] text-ink placeholder:text-mute disabled:opacity-45",
                 FOCUS_RING_NATIVE,
               )}
               placeholder="@article{citekey, ...}"
@@ -287,7 +287,9 @@ export function ImportDialog({
             aria-label="Import results"
             className="flex flex-col gap-2.5 pt-2"
           >
-            <h3 className="font-serif text-[20px] italic text-ink">Results</h3>
+            <h3 className="font-[800] tracking-[-0.025em] text-[20px] text-ink">
+              Results
+            </h3>
             {results.length === 0 ? (
               <p className="text-[13.5px] text-mute">No items to import.</p>
             ) : (
@@ -295,7 +297,7 @@ export function ImportDialog({
                 {results.map((result, index) => (
                   <li
                     key={`${result.cite_key}-${result.page_path ?? index}`}
-                    className="rounded-xl bg-sink px-4 py-3 text-[13.5px]"
+                    className="bg-sink px-4 py-3 text-[13.5px]"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <span className="min-w-0 break-all text-ink">
@@ -341,7 +343,7 @@ export function ImportDialog({
                       <button
                         type="button"
                         className={cn(
-                          "mt-1 cursor-pointer break-all rounded-sm text-left text-[12.5px] text-accent hover:underline",
+                          "mt-1 cursor-pointer break-all text-left text-[12.5px] text-accent hover:underline",
                           FOCUS_RING_NATIVE,
                         )}
                         onClick={() =>

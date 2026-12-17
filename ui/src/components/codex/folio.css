@@ -1,0 +1,55 @@
+/* The tags remain ordinary accessible TagInput fields. Keep remove buttons
+   in the tab order, revealing them on focus as well as pointer hover. */
+.folio-tags {
+  gap: 0 12px;
+  min-height: 20px;
+  line-height: 20px;
+}
+.folio-tags [role="row"] {
+  position: relative;
+  height: auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  gap: 0;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.folio-tags [role="gridcell"]::before {
+  content: "#";
+}
+.folio-tags input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+@media (min-width: 768px) and (hover: hover) {
+  .folio-tags [role="row"] button {
+    position: absolute;
+    z-index: 1;
+    left: 100%;
+    top: 2px;
+    opacity: 0;
+    background: var(--ground);
+  }
+  .folio-tags [role="row"]:is(:hover, :focus-within) button {
+    opacity: 1;
+  }
+  .folio-tags:has([role="row"]):not(:focus-within) input:placeholder-shown,
+  .folio-tags:has([role="row"]):not(:focus-within) input:not([placeholder]) {
+    background: linear-gradient(currentColor,currentColor) 5px center / 1px 11px no-repeat,
+                linear-gradient(currentColor,currentColor) left center / 11px 1px no-repeat;
+  }
+}
+
+.codex-prose [data-folio-heading-root] > p:first-child {
+  font-size: 19px;
+  font-weight: 550;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.codex-prose [data-folio-heading-root] > p + p { margin-top: 10px; }
+.codex-prose [data-folio-heading-root] > :is(h1,h2,h3,h4,h5,h6) + p { margin-top: 0; }
+.codex-prose [data-folio-heading-root] > :first-child { margin-top: 0; }

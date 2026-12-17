@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 describe("theme defaults", () => {
-  it("defaults to light (bone) when nothing is stored", () => {
+  it("defaults to light when nothing is stored", () => {
     vi.stubGlobal("localStorage", fakeStorage());
     expect(readStoredTheme()).toBe("light");
   });
@@ -59,19 +59,19 @@ describe("theme defaults", () => {
 });
 
 describe("applyThemeClass", () => {
-  it("adds .paper and bone theme-color for light", () => {
+  it("adds .paper and light theme-color for light", () => {
     applyThemeClass("light");
     expect(document.documentElement.classList.contains("paper")).toBe(true);
     expect(meta()?.content).toBe(THEME_COLOR.light);
-    expect(THEME_COLOR.light).toBe("#F4EFE4");
+    expect(THEME_COLOR.light).toBe("#ffffff");
   });
 
-  it("removes .paper and sets charcoal theme-color for dark", () => {
+  it("removes .paper and sets dark theme-color for dark", () => {
     applyThemeClass("light");
     applyThemeClass("dark");
     expect(document.documentElement.classList.contains("paper")).toBe(false);
     expect(meta()?.content).toBe(THEME_COLOR.dark);
-    expect(THEME_COLOR.dark).toBe("#151412");
+    expect(THEME_COLOR.dark).toBe("#101010");
   });
 
   it("updates an existing meta tag rather than adding a second", () => {
@@ -83,7 +83,7 @@ describe("applyThemeClass", () => {
     expect(document.querySelectorAll('meta[name="theme-color"]')).toHaveLength(
       1,
     );
-    expect(tag.content).toBe("#151412");
+    expect(tag.content).toBe("#101010");
   });
 });
 

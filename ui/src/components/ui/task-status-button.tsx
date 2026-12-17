@@ -1,10 +1,9 @@
-import { Check, Circle, Loader2, X } from "lucide-react";
+import { Check, CircleDot, X } from "lucide-react";
 import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 
-const STATUS_ICONS: Record<string, typeof Circle> = {
-  todo: Circle,
-  doing: Loader2,
+const STATUS_ICONS: Record<string, typeof CircleDot> = {
+  doing: CircleDot,
   done: Check,
   cancelled: X,
 };
@@ -39,7 +38,7 @@ export function TaskStatusButton({
   className,
   accessibleLabel,
 }: TaskStatusButtonProps) {
-  const Icon = STATUS_ICONS[status] ?? Circle;
+  const Icon = STATUS_ICONS[status];
   const next = nextStatus(status);
 
   return (
@@ -49,12 +48,13 @@ export function TaskStatusButton({
       disabled={isDisabled}
       aria-label={accessibleLabel ?? `Mark Todo ${next}`}
       className={cn(
-        "mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] bg-sink text-mute shadow-[inset_0_0_0_1.5px_var(--faint)] hover:text-ink disabled:opacity-45",
+        "relative mt-0.5 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center border border-keyline text-ink after:absolute after:-inset-1.5 hover:border-ink disabled:cursor-not-allowed disabled:opacity-45",
+        status === "done" && "border-ink bg-ink text-ground",
         FOCUS_RING_NATIVE,
         className,
       )}
     >
-      <Icon className="h-3 w-3" />
+      {Icon && <Icon aria-hidden className="size-3" />}
     </button>
   );
 }

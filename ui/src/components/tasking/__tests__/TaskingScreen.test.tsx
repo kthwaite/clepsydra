@@ -373,7 +373,12 @@ describe("TaskingScreen smoke", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Task board" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Scope")).toBeInTheDocument();
+    expect(
+      screen.getByRole("complementary", { name: "Board scope" }),
+    ).toBeInTheDocument();
+    for (const name of ["Ready", "In Progress", "Review", "Done"]) {
+      expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+    }
   });
 
   it("renders neutral mode labels after load", async () => {
@@ -422,10 +427,19 @@ describe("TaskingScreen smoke", () => {
     expect(screen.queryByText(/COMING SOON/)).not.toBeInTheDocument();
   });
 
-  it("cycle mode's strip lists the board's cycles", async () => {
+  it("keeps the cycle picker available when the rail collapses", async () => {
     useBoardStore.setState({ mode: "cycle" });
     stubBoardFetch();
     renderScreen();
+    const rail = await screen.findByRole("complementary", {
+      name: "Board scope",
+    });
+    expect(
+      within(rail).getByRole("button", { name: /C-01/, pressed: true }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(rail).getByRole("button", { name: "Collapse scope rail" }),
+    );
     const strip = await screen.findByRole("tablist", { name: "Cycles" });
     expect(
       within(strip).getByRole("tab", { name: /C-01/ }),
@@ -1071,7 +1085,6 @@ describe("Type filter facet", () => {
     expect(typeOf({ ...task, task_type: null })).toEqual(["UNTYPED"]);
     expect(typeOf({ ...task })).toEqual(["UNTYPED"]);
   });
-
 });
 
 describe("Blocked filter flag", () => {

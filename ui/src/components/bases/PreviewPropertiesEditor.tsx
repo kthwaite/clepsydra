@@ -68,7 +68,7 @@ interface PreviewPropertiesEditorProps {
 }
 
 const controlClass = cn(
-  "block h-10 w-full min-w-0 rounded-full bg-sink px-4 text-[14px] text-ink placeholder:text-mute aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-hot",
+  "block h-10 w-full min-w-0 bg-sink px-4 text-[14px] text-ink placeholder:text-mute aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-hot",
   FOCUS_RING_NATIVE,
 );
 const selectClass = cn(controlClass, "appearance-none truncate pr-10");
@@ -182,7 +182,7 @@ export function PreviewPropertiesEditor({
     <section aria-labelledby="preview-properties-heading" className="min-w-0">
       <h2 id="preview-properties-heading" className="flex items-center gap-2.5">
         <Tick />
-        <span className="font-serif text-[22px] italic leading-none text-ink">
+        <span className="font-[800] tracking-[-0.025em] text-[22px] leading-none text-ink">
           Preview properties
         </span>
       </h2>
@@ -375,7 +375,7 @@ export function PreviewPropertiesEditor({
       >
         {announcement}
       </p>
-      <div className="mt-5 ml-[17px] grid items-end gap-3 rounded-[14px] bg-sink px-[18px] pt-4 pb-[18px] sm:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="mt-5 ml-[17px] grid items-end gap-3 bg-sink px-[18px] pt-4 pb-[18px] sm:grid-cols-[minmax(0,1fr)_auto]">
         <label className={labelClass}>
           Preview property to add
           <SelectShell>
@@ -476,7 +476,7 @@ function PreviewRow({
         rowRef.current = element;
         onRowRef(element);
       }}
-      className="grid shrink-0 gap-3 rounded-xl bg-raise px-3 py-3 sm:grid-cols-[auto_minmax(8rem,0.7fr)_minmax(10rem,1fr)_auto] sm:items-end"
+      className="grid shrink-0 gap-3 bg-raise px-3 py-3 sm:grid-cols-[auto_minmax(8rem,0.7fr)_minmax(10rem,1fr)_auto] sm:items-end"
     >
       <ReorderHandle
         label={label}

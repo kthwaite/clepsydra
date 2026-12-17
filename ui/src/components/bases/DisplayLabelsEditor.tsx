@@ -25,7 +25,7 @@ interface DisplayLabelsEditorProps {
 }
 
 const controlClass = cn(
-  "block h-10 w-full min-w-0 rounded-full bg-sink px-4 text-[14px] text-ink aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-hot",
+  "block h-10 w-full min-w-0 bg-sink px-4 text-[14px] text-ink aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-hot",
   FOCUS_RING_NATIVE,
 );
 const labelClass = "block min-w-0 text-[12.5px] text-mute";
@@ -116,7 +116,7 @@ export function DisplayLabelsEditor({
     >
       <h4
         id={`${diagnosticRoot}-heading`}
-        className="flex items-center gap-2.5 font-serif text-[19px] italic leading-none text-ink"
+        className="flex items-center gap-2.5 font-[800] tracking-[-0.025em] text-[19px] leading-none text-ink"
       >
         <Tick variant="faint" />
         Display labels

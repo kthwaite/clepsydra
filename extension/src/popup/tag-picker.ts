@@ -110,6 +110,10 @@ export function createTagPicker(options: TagPickerOptions): TagPicker {
 	};
 
 	const closeList = (): void => {
+		// A pending result must not reopen a committed or disabled combobox.
+		clearTimeout(debounceTimer);
+		debounceTimer = undefined;
+		fetchGeneration += 1;
 		suggestions = [];
 		optionElements = [];
 		activeIndex = -1;
@@ -126,6 +130,7 @@ export function createTagPicker(options: TagPickerOptions): TagPicker {
 		});
 		if (index >= 0 && index < suggestions.length) {
 			input.setAttribute("aria-activedescendant", `tag-suggestion-${index}`);
+			optionElements[index].scrollIntoView?.({ block: "nearest" });
 		} else {
 			input.removeAttribute("aria-activedescendant");
 		}
@@ -173,7 +178,7 @@ export function createTagPicker(options: TagPickerOptions): TagPicker {
 	};
 
 	const runFetch = (query: string): void => {
-		const generation = ++fetchGeneration;
+		const generation = fetchGeneration;
 		fetchSuggestions(query)
 			.then((items) => {
 				if (generation !== fetchGeneration) return;
@@ -186,14 +191,8 @@ export function createTagPicker(options: TagPickerOptions): TagPicker {
 	};
 
 	const scheduleFetch = (query: string): void => {
-		if (debounceTimer !== undefined) {
-			clearTimeout(debounceTimer);
-			debounceTimer = undefined;
-		}
-		if (query.trim() === "") {
-			closeList();
-			return;
-		}
+		closeList();
+		if (query.trim() === "") return;
 		debounceTimer = setTimeout(() => {
 			debounceTimer = undefined;
 			runFetch(query);
@@ -292,12 +291,7 @@ export function createTagPicker(options: TagPickerOptions): TagPicker {
 			if (value) closeList();
 		},
 		destroy(): void {
-			if (debounceTimer !== undefined) clearTimeout(debounceTimer);
-			debounceTimer = undefined;
-			// Invalidate any in-flight fetch so a late resolution can't mutate
-			// torn-down DOM — same generation-counter guard runFetch's
-			// callbacks already check.
-			fetchGeneration += 1;
+			closeList();
 			input.removeEventListener("input", onInput);
 			input.removeEventListener("keydown", onKeyDown);
 		},

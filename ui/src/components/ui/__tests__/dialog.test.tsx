@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Dialog } from "#/components/ui/dialog";
+import { Select, SelectItem } from "#/components/ui/select";
 
 describe("Dialog", () => {
   it("renders title when open", () => {
@@ -97,18 +98,24 @@ describe("Dialog", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("uses an italic serif title on a rounded raise panel with no rules", () => {
+  it("Escape dismisses the nested list first and restores trigger focus", async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
     render(
-      <Dialog isOpen onOpenChange={() => {}} title="Create note">
-        <p>Body</p>
+      <Dialog isOpen onOpenChange={onOpenChange} title="Create note">
+        <Select label="Project">
+          <SelectItem id="field">Field work</SelectItem>
+        </Select>
       </Dialog>,
     );
-    expect(screen.getByRole("heading", { name: "Create note" })).toHaveClass(
-      "font-serif",
-      "italic",
-    );
-    const panel = screen.getByRole("dialog").parentElement as HTMLElement;
-    expect(panel).toHaveClass("rounded-2xl", "bg-raise");
-    expect(panel.className).not.toMatch(/border/);
+    const trigger = screen.getByRole("button", { name: /Project/ });
+    await user.click(trigger);
+    expect(screen.getByRole("option", { name: "Field work" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

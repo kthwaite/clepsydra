@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { useMemo } from "react";
-import { Tick } from "#/components/codex/Tick";
 import { DocsArticle } from "#/components/docs/DocsArticle";
 import { DocsLayout } from "#/components/docs/DocsLayout";
 import { buttonStyles } from "#/components/ui/button";
@@ -19,13 +18,7 @@ export function DocsScreen({ slug }: { slug: string }) {
         <DocsArticle page={page} />
       ) : (
         <article className="mx-auto w-full max-w-[744px] px-6 pb-16 pt-10 sm:px-8 lg:pt-14">
-          <div className="flex items-center gap-2.5">
-            <Tick />
-            <p className="font-serif text-[18px] italic leading-none text-mute">
-              Guide unavailable
-            </p>
-          </div>
-          <h1 className="mt-4 font-serif text-[40px] font-normal leading-none tracking-[-0.015em] text-ink sm:text-[56px]">
+          <h1 className="mt-4 font-black tracking-[-0.04em] text-[40px] leading-none text-ink sm:text-[46px]">
             Documentation not found
           </h1>
           <p className="mt-[18px] max-w-2xl text-[17px] leading-[1.55] text-ink-2">

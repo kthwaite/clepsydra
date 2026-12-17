@@ -1,11 +1,21 @@
-// Pure positioning + gating logic for the Sheaf tab hover preview. No React,
-// no I/O — testable in isolation.
+import type { TabDescriptor } from "#/store/workspace";
+
+/** Disambiguate matching titles without exposing internal tab IDs. */
+export function duplicateTabLabels(tabs: readonly TabDescriptor[]) {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const { label } of tabs) {
+    if (seen.has(label)) repeated.add(label);
+    else seen.add(label);
+  }
+  return repeated;
+}
 
 const MARGIN = 8;
 
 /**
- * Horizontal position for a preview card of width `width`, anchored at a tab's
- * left edge but clamped so it never overflows the viewport. Mirrors the clamp
+ * Horizontal position for a preview card of width `width`, clamped so it
+ * never overflows the viewport. Mirrors the clamp
  * used by the floating link-preview window (store/preview.ts).
  */
 export function clampPreviewLeft(
@@ -13,7 +23,7 @@ export function clampPreviewLeft(
   viewportWidth: number,
   width: number,
 ): number {
-  return Math.min(Math.max(MARGIN, rectLeft), viewportWidth - width - MARGIN);
+  return Math.max(MARGIN, Math.min(rectLeft, viewportWidth - width - MARGIN));
 }
 
 /**

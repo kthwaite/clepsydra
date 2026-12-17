@@ -1,8 +1,4 @@
-// Stone & Lamp theme + operator-preference state.
-//
-// Charcoal (dark) is the base palette on :root; bone (light) is `.paper` on
-// <html>. Bone is the default for new installs; a stored preference wins.
-// Density is a data-attribute on <html> consumed by main.css.
+// Light mode uses the persisted .paper selector. Density is independent.
 
 export type ThemeMode = "light" | "dark" | "system";
 
@@ -14,7 +10,6 @@ export const THEME_STORAGE_KEY = "clepsydra.theme";
 export const ACCENT_STORAGE_KEY = "clepsydra.accent";
 export const DENSITY_STORAGE_KEY = "clepsydra.density";
 
-// Bone is the resting default (Stone & Lamp spec §9 Q1).
 const DEFAULT_THEME: ThemeMode = "light";
 const DEFAULT_DENSITY: Density = "default";
 
@@ -65,11 +60,10 @@ export const storeDensity = (d: Density) => store(DENSITY_STORAGE_KEY, d);
 
 /** Browser-chrome colour per resolved theme — the `ground` token. Keep in
  *  sync with public/theme-bootstrap.js (a test enforces it). */
-export const THEME_COLOR = { light: "#F4EFE4", dark: "#151412" } as const;
+export const THEME_COLOR = { light: "#ffffff", dark: "#101010" } as const;
 
 export function applyThemeClass(resolved: Exclude<ThemeMode, "system">) {
   const root = document.documentElement;
-  // Charcoal is the base palette → light adds `.paper`.
   root.classList.toggle("paper", resolved === "light");
   root.style.colorScheme = resolved;
   let meta = document.querySelector<HTMLMetaElement>(
@@ -83,8 +77,7 @@ export function applyThemeClass(resolved: Exclude<ThemeMode, "system">) {
   meta.content = THEME_COLOR[resolved];
 }
 
-/** Accent presets were retired in Stone & Lamp (cobalt is fixed). Clears
- *  what an older build may have left behind so it can't recolour anything. */
+/** Remove accent overrides from older installs. */
 export function clearLegacyAccent() {
   if (typeof document !== "undefined") {
     document.documentElement.removeAttribute("data-accent");

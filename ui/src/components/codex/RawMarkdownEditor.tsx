@@ -1,5 +1,4 @@
 import { useId } from "react";
-import { Tick } from "#/components/codex/Tick";
 import { Button } from "#/components/ui/button";
 import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
@@ -25,15 +24,12 @@ export function RawMarkdownEditor({
   return (
     <section aria-label="Raw Markdown editor" className="mt-5">
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="flex items-center gap-2.5">
-          <Tick />
-          <label
-            htmlFor={textareaId}
-            className="font-serif text-[20px] leading-none text-ink italic"
-          >
-            Raw Markdown
-          </label>
-        </span>
+        <label
+          htmlFor={textareaId}
+          className="text-[20px] font-[800] leading-tight tracking-[-0.025em] text-ink"
+        >
+          Raw Markdown
+        </label>
         <p className="m-0 text-[13px] text-mute">
           Edits stay local until Apply.
         </p>
@@ -43,7 +39,7 @@ export function RawMarkdownEditor({
         data-code-editor=""
         aria-describedby={diagnostic ? diagnosticId : undefined}
         className={cn(
-          "min-h-[18rem] w-full shrink-0 resize-y rounded-xl bg-sink p-4 text-[13.5px] leading-6 text-ink sm:min-h-[24rem]",
+          "min-h-[18rem] w-full shrink-0 resize-y bg-sink p-4 text-[13.5px] leading-6 text-ink sm:min-h-[24rem]",
           FOCUS_RING_NATIVE,
         )}
         value={value}

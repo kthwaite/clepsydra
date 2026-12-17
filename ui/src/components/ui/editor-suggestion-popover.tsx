@@ -21,6 +21,10 @@ export interface EditorSuggestionPopoverProps<T> {
   isLoading?: boolean;
 }
 
+function revealOption(element: HTMLDivElement | null) {
+  element?.scrollIntoView?.({ block: "nearest" });
+}
+
 export function EditorSuggestionPopover<T>({
   items,
   query,
@@ -71,6 +75,7 @@ export function EditorSuggestionPopover<T>({
           break;
         case "Escape":
           e.preventDefault();
+          e.stopPropagation();
           onClose();
           break;
       }
@@ -104,7 +109,7 @@ export function EditorSuggestionPopover<T>({
     return (
       <div
         ref={refs.setFloating}
-        className="fixed z-50 rounded-xl bg-raise px-3 py-2 text-[13px] text-mute shadow-lg"
+        className="fixed z-50 max-w-[calc(100vw-16px)] border border-keyline bg-raise px-3 py-2 text-[13px] text-mute wrap-anywhere"
         style={positionedStyles}
       >
         Searching...
@@ -117,7 +122,7 @@ export function EditorSuggestionPopover<T>({
     return (
       <div
         ref={refs.setFloating}
-        className="fixed z-50 rounded-xl bg-raise px-3 py-2 text-[13px] text-mute shadow-lg"
+        className="fixed z-50 max-w-[calc(100vw-16px)] border border-keyline bg-raise px-3 py-2 text-[13px] text-mute wrap-anywhere"
         style={positionedStyles}
       >
         {emptyMessage}
@@ -129,7 +134,7 @@ export function EditorSuggestionPopover<T>({
     <div
       ref={refs.setFloating}
       role="listbox"
-      className="fixed z-50 max-h-64 overflow-y-auto rounded-xl bg-raise p-1.5 shadow-lg"
+      className="fixed z-50 max-h-64 max-w-[calc(100vw-16px)] overflow-y-auto border border-keyline bg-raise p-1"
       style={positionedStyles}
     >
       {items.map((item, index) => {
@@ -138,12 +143,15 @@ export function EditorSuggestionPopover<T>({
         return (
           <div
             key={itemKey}
+            ref={isActive && isPositioned ? revealOption : undefined}
             role="option"
             aria-selected={isActive}
             tabIndex={-1}
             className={cn(
-              "cursor-pointer rounded-lg px-3 py-1.5 text-[13.5px] text-ink",
-              isActive ? "bg-accent-tint" : "hover:bg-sink",
+              "cursor-pointer px-2.5 py-1.5 text-[13.5px] text-ink wrap-anywhere",
+              isActive
+                ? "bg-ink text-ground [&_*]:text-inherit"
+                : "hover:bg-hover",
             )}
             onMouseDown={(e) => {
               e.preventDefault();

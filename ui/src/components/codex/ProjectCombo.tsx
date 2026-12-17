@@ -107,7 +107,9 @@ export function ProjectCombo({
     const needle = trimmed.toLowerCase();
     return options.find((slug) => slug.toLowerCase() === needle);
   };
-  const unmatched = Boolean(onCreate && draft && draft !== selected && !findListed(draft));
+  const unmatched = Boolean(
+    onCreate && draft && draft !== selected && !findListed(draft),
+  );
   const invalid = unmatched ? invalidProjectSlug(draft) : null;
   const canCreate = unmatched && !invalid && !creating;
 
@@ -209,7 +211,11 @@ export function ProjectCombo({
               void create();
               return;
             }
-            if (typeof key === "string" && key !== selectedRef.current && !request.current) {
+            if (
+              typeof key === "string" &&
+              key !== selectedRef.current &&
+              !request.current
+            ) {
               pick(key);
             }
           }}
@@ -247,7 +253,7 @@ export function ProjectCombo({
               "text-ink",
             )}
           />
-          <Popover className="w-(--trigger-width) rounded-xl bg-raise p-1 shadow-lg outline-none">
+          <Popover className="w-(--trigger-width) bg-raise p-1 border border-keyline outline-none">
             <ListBox className="max-h-[280px] overflow-auto outline-none">
               {options.map((p) => (
                 <ListBoxItem
@@ -290,7 +296,7 @@ export function ProjectCombo({
                 inputRef.current?.focus();
               }}
               className={cn(
-                "absolute right-0.5 top-0.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[15px] text-mute transition-colors",
+                "absolute right-0.5 top-0.5 flex h-7 w-7 cursor-pointer items-center justify-center text-[15px] text-mute transition-colors",
                 "data-[hovered]:bg-sink data-[hovered]:text-hot",
                 FOCUS_RING,
               )}
@@ -309,7 +315,7 @@ export function ProjectCombo({
           (creating || hint || invalid) && "mt-1",
         )}
       >
-        {creating ? "Creating project…" : hint ?? invalid}
+        {creating ? "Creating project…" : (hint ?? invalid)}
       </div>
     </div>
   );

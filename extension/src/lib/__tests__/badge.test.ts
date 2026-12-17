@@ -24,7 +24,7 @@ describe("badgeFor", () => {
 			expect(badge.text.length, phase).toBeGreaterThan(0);
 			// Chrome truncates long badge text; keep it to a glyph or two.
 			expect(badge.text.length, phase).toBeLessThanOrEqual(3);
-			expect(badge.color, phase).toMatch(/^#[0-9a-f]{6}$/);
+			expect(badge.color, phase).toMatch(/^#([0-9a-f]{2})\1\1$/);
 			expect(badge.title, phase).toContain("Clepsydra");
 		}
 	});
@@ -49,9 +49,9 @@ describe("badgeFor", () => {
 		expect(badgeFor("conflict").clearAfterMs).toBeNull();
 	});
 
-	it("uses distinct colours for success and failure", () => {
-		expect(badgeFor("done").color).not.toBe(badgeFor("error").color);
-		expect(badgeFor("conflict").color).not.toBe(badgeFor("error").color);
+	it("distinguishes all phases even without colour or a tooltip", () => {
+		const marks = ALL_PHASES.map((phase) => badgeFor(phase).text);
+		expect(new Set(marks).size).toBe(ALL_PHASES.length);
 	});
 });
 

@@ -75,7 +75,7 @@ export function RepairIssueList({
               onPress={() => onSelect(issue.fingerprint)}
               onKeyDown={(event) => handleKeyDown(event, index)}
               className={cn(
-                "h-auto w-full justify-start rounded-xl px-3.5 py-2.5 text-left font-normal",
+                "h-auto w-full justify-start px-3.5 py-2.5 text-left font-normal",
                 isSelected
                   ? "bg-accent-tint text-ink data-[hovered]:bg-accent-tint"
                   : "text-ink data-[hovered]:text-ink",

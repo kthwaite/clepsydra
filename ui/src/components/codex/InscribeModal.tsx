@@ -132,7 +132,6 @@ export function InscribeModal() {
     <CodexModalShell
       ariaLabel="Intake"
       maxWidthClassName="max-w-[560px]"
-      panelClassName="rounded-[18px]"
       onDismiss={dismiss}
     >
       <form
@@ -150,7 +149,7 @@ export function InscribeModal() {
       >
         <div className="flex items-start gap-4">
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <h2 className="font-serif text-[34px] font-normal leading-[1.05] text-ink">
+            <h2 className="font-black tracking-[-0.04em] text-[34px] leading-[1.05] text-ink">
               Inscribe <span className="italic">a new folio</span>
             </h2>
             <span className="text-[13px] text-mute">
@@ -192,7 +191,7 @@ export function InscribeModal() {
             autoFocus
             placeholder="New folio title"
             className={cn(
-              "h-[54px] w-full shrink-0 rounded-xl bg-sink px-4 font-serif text-[26px] text-ink placeholder:text-mute",
+              "h-[54px] w-full shrink-0 bg-sink px-4 font-[800] tracking-[-0.025em] text-[26px] text-ink placeholder:text-mute",
               FOCUS_RING_NATIVE,
             )}
           />
@@ -216,7 +215,7 @@ export function InscribeModal() {
           valuePrefix="#"
           maxSuggestions={8}
         />
-        <div className="flex flex-col gap-[3px] rounded-xl bg-ground px-4 py-3">
+        <div className="flex flex-col gap-[3px] bg-ground px-4 py-3">
           <span className="text-[12.5px] text-mute">Destination</span>
           <span className="break-all text-[13.5px] text-ink-2">
             {destination}
@@ -231,7 +230,11 @@ export function InscribeModal() {
           <Button type="button" variant="secondary" onPress={dismiss}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" isDisabled={create.isPending || creatingProject}>
+          <Button
+            type="submit"
+            variant="primary"
+            isDisabled={create.isPending || creatingProject}
+          >
             {create.isPending ? "Inscribing…" : "Inscribe"}
           </Button>
         </div>

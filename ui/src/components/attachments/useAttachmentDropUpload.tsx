@@ -142,19 +142,13 @@ export function useAttachmentDropUpload({
     feedback: (
       <>
         {progress ? (
-          <p
-            role="status"
-            className="rounded-[12px] bg-raise px-3 py-2 text-[13px] text-mute"
-          >
+          <p role="status" className="bg-raise px-3 py-2 text-[13px] text-mute">
             {pendingAction ? "Awaiting approval for" : "Uploading"}{" "}
             {progress.name} ({progress.position} of {progress.total})
           </p>
         ) : null}
         {errors.length ? (
-          <div
-            role="alert"
-            className="rounded-[12px] bg-raise px-3 py-2 text-[13px] text-hot"
-          >
+          <div role="alert" className="bg-raise px-3 py-2 text-[13px] text-hot">
             <ul className="m-0 list-none space-y-1 break-all p-0">
               {errors.map((error) => (
                 <li key={error.position}>{error.message}</li>

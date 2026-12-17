@@ -20,7 +20,15 @@ export function TabList<T extends object>({
   className,
   ...props
 }: RACTabListProps<T>) {
-  return <RACTabList {...props} className={cn("flex gap-5", className)} />;
+  return (
+    <RACTabList
+      {...props}
+      className={cn(
+        "flex flex-wrap gap-x-5 border-b border-keyline",
+        className,
+      )}
+    />
+  );
 }
 
 export function Tab({ className, ...props }: RACTabProps) {
@@ -29,9 +37,9 @@ export function Tab({ className, ...props }: RACTabProps) {
       {...props}
       className={composeRenderProps(className, (prev) =>
         cn(
-          "cursor-default rounded-sm pb-1.5 text-[14px] transition-colors",
-          "text-mute data-[hovered]:text-ink",
-          "data-[selected]:font-medium data-[selected]:text-ink data-[selected]:underline data-[selected]:decoration-accent data-[selected]:decoration-[1.5px] data-[selected]:underline-offset-[7px]",
+          "-mb-px flex min-h-[38px] cursor-pointer items-center gap-1.5 border-b-3 border-transparent pt-[3px] text-[14px] font-[650] max-md:min-h-11",
+          "text-mute data-[hovered]:text-ink data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45",
+          "data-[selected]:border-ink data-[selected]:font-extrabold data-[selected]:text-ink",
           FOCUS_RING,
           prev,
         ),
@@ -41,5 +49,5 @@ export function Tab({ className, ...props }: RACTabProps) {
 }
 
 export function TabPanel({ className, ...props }: RACTabPanelProps) {
-  return <RACTabPanel {...props} className={cn("outline-none", className)} />;
+  return <RACTabPanel {...props} className={cn(FOCUS_RING, className)} />;
 }

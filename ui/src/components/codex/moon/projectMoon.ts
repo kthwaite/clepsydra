@@ -19,6 +19,8 @@ export interface RenderMoonDiscInput {
   orientation: MoonOrientation;
   /** Ambient light on the night side, 0..1. */
   earthshine?: number;
+  /** A fresh, transparent size×size RGBA buffer, e.g. canvas ImageData. */
+  target?: Uint8ClampedArray;
 }
 
 const DEG = 180 / Math.PI;
@@ -119,8 +121,9 @@ export function renderMoonDisc({
   texture,
   orientation,
   earthshine = DEFAULT_EARTHSHINE,
+  target,
 }: RenderMoonDiscInput): Uint8ClampedArray {
-  const out = new Uint8ClampedArray(size * size * 4);
+  const out = target ?? new Uint8ClampedArray(size * size * 4);
   const radius = size / 2;
   const rgb: [number, number, number] = [0, 0, 0];
   for (let y = 0; y < size; y++) {

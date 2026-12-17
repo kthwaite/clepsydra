@@ -35,7 +35,6 @@ function DiffLine({ line, number }: { line: string; number: number }) {
         {number}
       </span>
       <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
-        {/* Line bodies are code: the only monospace on the page. */}
         <code>{terminated ? line.slice(0, -1) : line}</code>
         {terminated ? null : (
           <span className="ml-2 select-none text-[12px] italic text-mute">
@@ -107,7 +106,7 @@ export function SameRun({
         type="button"
         onClick={() => setExpanded(true)}
         className={cn(
-          "mx-4 my-1 block h-7 w-[calc(100%-2rem)] rounded-full bg-ground px-3 font-sans text-[13px] text-mute transition-colors hover:text-ink",
+          "mx-4 my-1 block h-7 w-[calc(100%-2rem)] bg-ground px-3 font-sans text-[13px] text-mute transition-colors hover:text-ink",
           FOCUS_RING,
         )}
       >
@@ -133,7 +132,7 @@ function HunkSide({
     <figure
       aria-label={label}
       className={cn(
-        "m-0 min-w-0 rounded-[10px] py-1 text-ink transition-opacity",
+        "m-0 min-w-0 py-1 text-ink transition-opacity",
         kept ? "bg-accent-tint" : "opacity-45",
       )}
     >
@@ -179,7 +178,7 @@ export function ChangeHunk({
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 pr-4 pb-1.5 pl-5 font-sans">
         <span className="flex items-center gap-2.5">
           <Tick />
-          <span className="font-serif text-[19px] italic leading-none text-ink">
+          <span className="font-[800] tracking-[-0.025em] text-[19px] leading-none text-ink">
             Change {number}
           </span>
         </span>

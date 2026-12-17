@@ -179,7 +179,7 @@ export function SpreadsheetSource({
           rows={6}
           placeholder="Paste CSV content here"
           className={cn(
-            "w-full resize-y rounded-xl bg-sink p-3 text-sm text-ink disabled:opacity-60",
+            "w-full resize-y bg-sink p-3 text-sm text-ink disabled:opacity-60",
             FOCUS_RING,
           )}
         />

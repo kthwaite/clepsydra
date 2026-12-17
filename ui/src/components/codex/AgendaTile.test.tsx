@@ -84,7 +84,7 @@ function rowFor(content: string): HTMLElement {
 }
 
 function agendaTile(): HTMLElement {
-  const tile = screen.getByText("Outstanding agenda").closest("section");
+  const tile = screen.getByText("Agenda").closest("section");
   if (!tile) throw new Error("Expected the agenda heading inside a tile");
   return tile;
 }
@@ -131,12 +131,18 @@ describe("AgendaTile", () => {
     render(<AgendaTile />);
 
     const later = rowFor("Later due, low priority");
-    expect(within(later).getByText("2026-08-20")).toBeInTheDocument();
+    expect(within(later).getByText("20 Aug")).toHaveAttribute(
+      "datetime",
+      "2026-08-20",
+    );
     expect(within(later).getByText("Low")).toBeInTheDocument();
     expect(within(later).getByText("Source Folio 1")).toBeInTheDocument();
 
     const overdue = rowFor("Overdue high priority");
-    expect(within(overdue).getByText("2026-08-13")).toBeInTheDocument();
+    expect(within(overdue).getByText("13 Aug")).toHaveAttribute(
+      "datetime",
+      "2026-08-13",
+    );
     expect(within(overdue).getByText("Overdue")).toBeInTheDocument();
     expect(within(overdue).getByText("High")).toBeInTheDocument();
     expect(within(overdue).getByText("Alpha Folio")).toBeInTheDocument();
@@ -156,7 +162,7 @@ describe("AgendaTile", () => {
 
     await user.click(
       within(rowFor("Overdue high priority")).getByRole("button", {
-        name: /mark Todo done/i,
+        name: "Mark Todo done: Overdue high priority (Alpha Folio)",
       }),
     );
 
@@ -229,7 +235,7 @@ describe("AgendaTile", () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     render(<AgendaTile />);
 
-    expect(screen.getByText("Outstanding agenda")).toBeInTheDocument();
+    expect(screen.getByText("Agenda")).toBeInTheDocument();
     await user.click(
       screen.getByRole("button", { name: /open (the full )?agenda/i }),
     );
@@ -274,15 +280,24 @@ describe("AgendaTile", () => {
     expect(within(tile).queryByRole("list")).not.toBeInTheDocument();
   });
 
-  it("renders Stone & Lamp rows: 15.5px text, cobalt action, no rules", () => {
-    render(<AgendaTile />);
-    const row = rowFor("Later due, low priority");
-    expect(within(row).getByText("Later due, low priority")).toHaveClass(
-      "text-[15.5px]",
+  it("groups adjacent dates once, and links to the Task board independently", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    agendaMocks.useTasks.mockReturnValue(
+      successfulState(
+        [
+          task("Draft", 1, { properties: { due: "2026-08-14" } }),
+          task("Proof", 2, { properties: { due: "2026-08-14" } }),
+          task("Publish", 3, { properties: { due: "2026-08-15" } }),
+        ],
+        3,
+      ),
     );
-    expect(
-      screen.getByRole("button", { name: "Open the full agenda" }),
-    ).toHaveClass("text-accent");
-    expect(agendaTile().querySelector(".divide-y")).toBeNull();
+    render(<AgendaTile />);
+    expect(screen.getByText("Today")).toBeVisible();
+    expect(screen.getByText("Tomorrow")).toBeVisible();
+    expect(screen.getByText("14 Aug")).toBeVisible();
+    expect(screen.getByText("15 Aug")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Task board" }));
+    expect(agendaMocks.navigate).toHaveBeenCalledWith({ to: "/tasking" });
   });
 });

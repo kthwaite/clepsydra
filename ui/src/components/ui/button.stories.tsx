@@ -43,6 +43,10 @@ export const Disabled: Story = {
   args: { variant: "primary", isDisabled: true, children: "Disabled" },
 };
 
+export const Pending: Story = {
+  args: { variant: "primary", isPending: true, children: "Saving" },
+};
+
 export const WithIcon: Story = {
   args: {
     variant: "ghost",

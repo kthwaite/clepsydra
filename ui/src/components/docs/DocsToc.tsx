@@ -51,7 +51,7 @@ export function DocsToc({
     >
       <div className="flex shrink-0 items-center gap-2.5">
         <Tick />
-        <h2 className="font-serif text-[18px] font-normal italic leading-none text-mute">
+        <h2 className="font-[800] tracking-[-0.025em] text-[18px] leading-none text-mute">
           On this page
         </h2>
       </div>
@@ -71,7 +71,7 @@ export function DocsToc({
                 }}
                 style={{ paddingLeft: (entry.depth - 2) * 14 + 12 }}
                 className={cn(
-                  "block w-full cursor-pointer truncate rounded-[10px] py-1.5 pr-2.5 text-left text-[13px] leading-5 transition-colors",
+                  "block w-full cursor-pointer truncate py-1.5 pr-2.5 text-left text-[13px] leading-5 transition-colors",
                   FOCUS_RING_NATIVE,
                   active
                     ? "bg-accent-tint text-ink"

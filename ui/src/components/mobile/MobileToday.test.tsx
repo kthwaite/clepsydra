@@ -159,7 +159,7 @@ describe("MobileToday", () => {
     m.reading = [];
   });
 
-  it("greets with the date and an accented last word", () => {
+  it("greets with the local date and week progress", () => {
     render(<MobileToday />);
     expect(screen.getByText("Friday 25 September")).toBeVisible();
     expect(screen.getByText("Week 39")).toBeVisible();
@@ -171,12 +171,12 @@ describe("MobileToday", () => {
     expect(weekBar).toHaveAttribute("aria-valuenow", "62");
     expect(weekBar.firstElementChild).toHaveStyle({ width: "62%" });
     expect(screen.getByText("62%")).toBeVisible();
-    const h1 = screen.getByRole("heading", { level: 1 });
-    expect(h1).toHaveTextContent("Good morning.");
-    expect(within(h1).getByText("morning.").tagName).toBe("EM");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Good morning" }),
+    ).toBeVisible();
   });
 
-  it("opens a new note from the capture pill", async () => {
+  it("opens a new note from the capture action", async () => {
     render(<MobileToday />);
     await userEvent.click(
       screen.getByRole("button", { name: "Capture a thought…" }),
@@ -199,8 +199,7 @@ describe("MobileToday", () => {
 
   it("lists overdue and today's items and checks a todo off", async () => {
     render(<MobileToday />);
-    const overdue = screen.getByText("Overdue · 22 Sep");
-    expect(overdue).toHaveClass("text-hot");
+    expect(screen.getByText("Overdue · 22 Sep")).toBeVisible();
     await userEvent.click(
       screen.getByRole("checkbox", { name: "Rebuild extension icons" }),
     );

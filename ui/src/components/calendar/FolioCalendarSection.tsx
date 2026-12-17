@@ -246,7 +246,7 @@ export function FolioCalendarSection({
           if (!open) setActiveDay(null);
         }}
         placement="left top"
-        className="w-[320px] max-w-[calc(100vw-32px)] overflow-auto rounded-[16px] bg-raise p-4 shadow-lg outline-none"
+        className="w-[320px] max-w-[calc(100vw-32px)] overflow-auto bg-raise p-4 border border-keyline outline-none"
       >
         {activeDay && (
           <Dialog aria-label={longDate(activeDay)} className="outline-none">

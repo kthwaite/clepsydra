@@ -34,7 +34,8 @@ vi.mock("#/editor/SaveIndicator", () => ({
     </button>
   ),
 }));
-vi.mock("#/editor/PageEditorHeader", () => ({
+vi.mock("#/editor/PageEditorHeader", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("#/editor/PageEditorHeader")>()),
   PageEditorHeader: () => null,
 }));
 vi.mock("#/editor/SlateEditor", () => ({

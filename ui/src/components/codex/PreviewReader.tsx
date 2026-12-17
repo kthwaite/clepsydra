@@ -70,7 +70,7 @@ export function PreviewReader({
         <div
           ref={noticeRef}
           data-preview-notice
-          className="sticky top-0 z-10 mb-3 rounded-xl bg-sink p-3 text-sm text-ink-2"
+          className="sticky top-0 z-10 mb-3 bg-sink p-3 text-sm text-ink-2"
         >
           <p>
             {showFull
@@ -81,7 +81,7 @@ export function PreviewReader({
           </p>
           <button
             type="button"
-            className={cn("mt-2 rounded-full text-accent", FOCUS_RING_NATIVE)}
+            className={cn("mt-2 text-accent", FOCUS_RING_NATIVE)}
             onClick={() => {
               if (showFull) {
                 pendingNavigation.current = "passage";

@@ -4,6 +4,7 @@ import { useStats } from "#/api/index";
 import { FooterControlsHost } from "#/components/codex/FooterControls";
 import { useReadingProgress } from "#/components/codex/ReadingProgressContext";
 import type { CodexView } from "#/components/codex/useCodexView";
+import { VIEW_REGISTRY } from "#/components/codex/viewRegistry";
 import { SyncIndicator } from "#/components/SyncIndicator";
 import { useSaveStatus } from "#/hooks/useSaveStatus";
 import { formatRelativeTime } from "#/lib/time";
@@ -62,16 +63,17 @@ function Context({ view }: { view: CodexView }) {
   return <span className="min-w-0 truncate">{all.join(" · ")}</span>;
 }
 
-/** The simplified shell footer (spec decision 12): sync and save state on
- *  the left, the current screen's context on the right. */
 export function ShellFooter({ view }: { view: CodexView }) {
   return (
-    <footer className="order-3 flex h-[34px] flex-shrink-0 items-center gap-5 bg-sink px-10 text-[12.5px] text-mute">
-      <SyncIndicator />
-      <SaveState />
+    <footer className="order-3 col-span-full flex h-[30px] shrink-0 items-center gap-4 border-t border-keyline bg-ground px-4 text-[12px] font-semibold text-mute tabular-nums">
+      <span className="shrink-0 font-bold text-ink">
+        {VIEW_REGISTRY[view].label}
+      </span>
+      <FooterControlsHost />
       <span className="flex-1" />
       <Context view={view} />
-      <FooterControlsHost />
+      <SaveState />
+      <SyncIndicator />
     </footer>
   );
 }

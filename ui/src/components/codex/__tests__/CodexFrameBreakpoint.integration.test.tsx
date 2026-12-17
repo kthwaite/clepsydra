@@ -335,8 +335,6 @@ describe("CodexFrame real breakpoint transitions", () => {
       const primary = screen.getByRole("navigation", {
         name: "Primary navigation",
       });
-      // Stone & Lamp header (phase 2a): the core three plus Contents, which
-      // reaches every other screen; ⌘K and the theme live in shortcuts.
       for (const name of ["Folio", "Tasking", "Gazetteer", "Contents"]) {
         expect(within(primary).getByRole("button", { name })).toBeVisible();
       }
@@ -368,6 +366,36 @@ describe("CodexFrame real breakpoint transitions", () => {
       screen.queryByRole("navigation", { name: "Primary navigation" }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Global actions" })).toBeVisible();
+  });
+
+  it("reserves the keyboard inset without treating panning or pinch zoom as a keyboard", () => {
+    const viewport = Object.assign(new EventTarget(), {
+      height: window.innerHeight,
+      offsetTop: 0,
+      scale: 1,
+    });
+    const original = window.visualViewport;
+    vi.stubGlobal("visualViewport", viewport);
+    try {
+      matchMediaController.setWidth(390);
+      render(
+        <CodexFrame forceView="atrium">
+          <div>Phone content</div>
+        </CodexFrame>,
+      );
+      const nav = screen.getByRole("navigation", { name: "Mobile roots" });
+      viewport.height -= 240;
+      viewport.dispatchEvent(new Event("resize"));
+      expect(nav.style.marginBottom).toBe("240px");
+      viewport.offsetTop = 32;
+      viewport.dispatchEvent(new Event("scroll"));
+      expect(nav.style.marginBottom).toBe("208px");
+      viewport.scale = 2;
+      viewport.dispatchEvent(new Event("resize"));
+      expect(nav.style.marginBottom).toBe("");
+    } finally {
+      vi.stubGlobal("visualViewport", original);
+    }
   });
 
   it("keeps every global action reachable in the compact phone header", () => {

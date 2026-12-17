@@ -10,7 +10,7 @@ export interface BadgeProps {
 }
 
 const sizeClasses: Record<BadgeSize, string> = {
-  sm: "px-1.5 text-[11.5px]",
+  sm: "px-1.5 text-[12px]",
   md: "px-2 py-0.5 text-[12px]",
 };
 
@@ -18,7 +18,7 @@ export function Badge({ children, size = "md", className }: BadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full bg-sink text-ink-2 tabular-nums",
+        "inline-flex items-center font-[650] text-ink-2 tabular-nums",
         sizeClasses[size],
         className,
       )}

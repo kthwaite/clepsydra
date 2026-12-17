@@ -43,7 +43,7 @@ export function ExternalPreviewCard({ url }: { url: string }) {
           key={data?.captured_at}
           src={image}
           alt={`Screenshot of ${domain}`}
-          className="h-auto w-full rounded-xl bg-sink"
+          className="h-auto w-full bg-sink"
           referrerPolicy="no-referrer"
           onError={() => setFailedImage(imageVersion)}
         />

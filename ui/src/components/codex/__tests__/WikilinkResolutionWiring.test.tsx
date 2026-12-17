@@ -36,7 +36,8 @@ vi.mock("#/editor/usePageEditor", () => ({
 vi.mock("#/editor/SaveIndicator", () => ({
   SaveIndicator: () => null,
 }));
-vi.mock("#/editor/PageEditorHeader", () => ({
+vi.mock("#/editor/PageEditorHeader", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("#/editor/PageEditorHeader")>()),
   PageEditorHeader: () => null,
 }));
 vi.mock("#/editor/SlateEditor", () => ({

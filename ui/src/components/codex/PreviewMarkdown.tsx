@@ -72,12 +72,12 @@ const components: Components = {
     </p>
   ),
   h1: ({ children }) => (
-    <h1 className="mt-3 mb-1 font-serif text-[19px] font-normal leading-tight text-ink first:mt-0">
+    <h1 className="mt-3 mb-1 font-black tracking-[-0.04em] text-[19px] leading-tight text-ink first:mt-0">
       {children}
     </h1>
   ),
   h2: ({ children }) => (
-    <h2 className="mt-3 mb-1 font-serif text-[17px] font-normal leading-tight text-ink first:mt-0">
+    <h2 className="mt-3 mb-1 font-[800] tracking-[-0.025em] text-[17px] leading-tight text-ink first:mt-0">
       {children}
     </h2>
   ),
@@ -109,7 +109,7 @@ const components: Components = {
   em: ({ children }) => <em className="italic">{children}</em>,
   del: ({ children }) => <del className="opacity-60">{children}</del>,
   code: ({ children }) => (
-    <code className="rounded-[4px] bg-sink px-1 py-px text-[12.5px] text-ink">
+    <code className="bg-sink px-1 py-px text-[12.5px] text-ink">
       {children}
     </code>
   ),
@@ -119,7 +119,7 @@ const components: Components = {
     </pre>
   ),
   blockquote: ({ children }) => (
-    <blockquote className="my-1.5 font-serif text-[16px] italic leading-[1.4] text-ink">
+    <blockquote className="my-1.5 font-medium text-[16px] italic leading-[1.4] text-ink">
       {children}
     </blockquote>
   ),

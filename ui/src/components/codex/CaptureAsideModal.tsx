@@ -39,7 +39,6 @@ export function CaptureAsideModal() {
     <CodexModalShell
       ariaLabel="Capture aside"
       maxWidthClassName="max-w-[480px]"
-      panelClassName="rounded-[18px]"
       onDismiss={dismiss}
     >
       <form
@@ -47,7 +46,7 @@ export function CaptureAsideModal() {
         className="flex flex-col gap-[22px] px-6 py-7 md:px-9 md:py-8"
       >
         <div className="flex flex-col gap-1.5">
-          <h2 className="font-serif text-[34px] font-normal leading-[1.05] text-ink">
+          <h2 className="font-black tracking-[-0.04em] text-[34px] leading-[1.05] text-ink">
             Aside
           </h2>
           <span className="text-[13px] text-mute">Today's journal</span>
@@ -60,7 +59,7 @@ export function CaptureAsideModal() {
           autoFocus
           placeholder="Capture an aside…"
           className={cn(
-            "h-11 w-full shrink-0 rounded-[10px] bg-sink px-3.5 text-[15px] text-ink placeholder:text-mute",
+            "h-11 w-full shrink-0 bg-sink px-3.5 text-[15px] text-ink placeholder:text-mute",
             FOCUS_RING_NATIVE,
           )}
         />

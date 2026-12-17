@@ -1282,7 +1282,7 @@ describe("FeedManagement", () => {
   });
 });
 
-describe("FeedManagement — Stone & Lamp", () => {
+describe("FeedManagement — workspace", () => {
   it("counts sources in sentence case beside the Subscriptions heading", () => {
     renderManagement();
 
@@ -1295,20 +1295,6 @@ describe("FeedManagement — Stone & Lamp", () => {
     managementMocks.feedsQuery.data = disclosureFeedList;
     renderManagement();
     expect(screen.getByText("2 sources")).toBeVisible();
-  });
-
-  it("uses a primary Subscribe and a quiet Refresh feeds button", () => {
-    renderManagement();
-
-    expect(screen.getByRole("button", { name: /^subscribe$/i })).toHaveClass(
-      "bg-accent",
-    );
-    expect(screen.getByRole("button", { name: /refresh feeds/i })).toHaveClass(
-      "bg-sink",
-    );
-    expect(screen.getByRole("button", { name: /export opml/i })).toHaveClass(
-      "bg-sink",
-    );
   });
 
   it("reads fetch times as sentence meta without the Vessel separator", () => {
@@ -1324,7 +1310,6 @@ describe("FeedManagement — Stone & Lamp", () => {
     renderManagement();
 
     expect(screen.getByText("Manifest diagnostics")).toBeVisible();
-    // Hot text keeps AA on bone ground only over a 5% hot tint.
     expect(document.querySelector("ul.list-disc")).toHaveClass("bg-hot/5");
     expect(
       screen.getByText(
@@ -1347,9 +1332,9 @@ describe("FeedManagement — Stone & Lamp", () => {
     });
     expect(
       within(dialog).getByRole("button", { name: /confirm unsubscribe/i }),
-    ).toHaveClass("bg-hot");
+    ).toBeEnabled();
     expect(
       within(dialog).getByRole("heading", { name: /unsubscribe one example/i }),
-    ).toHaveClass("font-serif");
+    ).toBeVisible();
   });
 });

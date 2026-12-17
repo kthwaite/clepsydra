@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, X } from "lucide-react";
-import { type CSSProperties, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { KindIcon } from "#/components/KindIcon";
 import { Button } from "#/components/ui/button";
 import { IconButton } from "#/components/ui/icon-button";
@@ -10,12 +10,7 @@ import { useFolioReorder } from "#/hooks/useFolioReorder";
 import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 import { resolveKindFromPath } from "#/lib/kind";
-import {
-  type Quire,
-  quireColorVar,
-  sheafRuns,
-  sheafSegments,
-} from "#/store/quires";
+import { type Quire, sheafRuns, sheafSegments } from "#/store/quires";
 import { useUiStore } from "#/store/ui";
 import { type TabDescriptor, useWorkspaceStore } from "#/store/workspace";
 
@@ -53,18 +48,23 @@ export function OpenPagesSheet({ isOpen, onOpenChange }: OpenPagesSheetProps) {
     lastTabId: pageTabs.at(-1)?.id,
     hintId,
   };
-  const close = () => onOpenChange(false);
+  const changeOpen = (open: boolean) => {
+    if (!open) setConfirming(false);
+    onOpenChange(open);
+  };
+  const close = () => changeOpen(false);
 
   return (
     <BottomSheet
       isOpen={isOpen}
-      onOpenChange={onOpenChange}
+      onOpenChange={changeOpen}
       aria-label="Open pages"
+      className="[&_button]:min-h-11"
     >
-      <div ref={root} className="flex flex-col gap-[18px]">
+      <div ref={root} className="flex min-w-0 flex-col gap-3">
         <ReorderAnnouncement role="status" announcement={announcement} />
-        <div className="flex items-baseline gap-2.5">
-          <h2 className="flex-1 font-serif text-[30px] leading-none">
+        <div className="sticky top-0 z-10 flex min-h-11 flex-wrap items-center gap-2 border-b border-keyline bg-raise">
+          <h2 className="flex-1 text-[25px] font-[850] leading-tight tracking-[-0.04em]">
             Open pages
           </h2>
           {pageTabs.length > 0 && !confirming && (
@@ -79,7 +79,7 @@ export function OpenPagesSheet({ isOpen, onOpenChange }: OpenPagesSheetProps) {
         </div>
         <Button
           variant="secondary"
-          className="min-h-11 self-start"
+          className="min-h-11 self-start px-3"
           onPress={() => {
             close();
             openSavedQuires({ kind: "picker" });
@@ -88,18 +88,22 @@ export function OpenPagesSheet({ isOpen, onOpenChange }: OpenPagesSheetProps) {
           Saved quires…
         </Button>
         {pageTabs.length > 1 && (
-          <p id={hintId} className="text-sm text-mute">
+          <p id={hintId} className="text-[13px] leading-snug text-mute">
             Move pages with the up and down buttons. Crossing a quire boundary
             joins the destination quire.
           </p>
         )}
         {confirming && (
-          <div className="flex flex-col gap-3 rounded-xl bg-sink p-4">
+          <div className="flex flex-col gap-2 border-y border-keyline py-3">
             <p className="text-[15px] text-ink">
               Close every tab and dissolve all quires?
             </p>
-            <div className="flex gap-2">
-              <Button variant="secondary" onPress={() => setConfirming(false)}>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                autoFocus
+                variant="secondary"
+                onPress={() => setConfirming(false)}
+              >
                 Keep them
               </Button>
               <Button
@@ -133,7 +137,6 @@ export function OpenPagesSheet({ isOpen, onOpenChange }: OpenPagesSheetProps) {
             <PageGroup
               key={run.quire.id}
               name={run.quire.name}
-              color={quireColorVar(run.quire.color)}
               quire={run.quire}
               tabs={run.members}
               onPicked={close}
@@ -156,52 +159,29 @@ export function OpenPagesSheet({ isOpen, onOpenChange }: OpenPagesSheetProps) {
 
 function PageGroup({
   name,
-  color,
   quire,
   tabs,
   onPicked,
   movement,
 }: {
   name: string;
-  /** Quire hue; absent for loose pages. */
-  color?: string;
   quire?: Quire;
   tabs: TabDescriptor[];
   onPicked: () => void;
   movement: PageMovement;
 }) {
   const openSavedQuires = useUiStore((s) => s.openSavedQuires);
-  const rule = color
-    ? "shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--q)_45%,transparent)]"
-    : "shadow-[inset_0_-1px_0_var(--rule)]";
   return (
     // biome-ignore lint/a11y/useSemanticElements: a list of page rows, not form controls; a fieldset would add form semantics, so an ARIA group names the quire.
-    <div
-      aria-label={name}
-      role="group"
-      className="flex flex-col gap-0.5"
-      style={color ? ({ "--q": color } as CSSProperties) : undefined}
-    >
-      <div
-        className={cn(
-          "mb-1.5 flex items-center gap-2 pb-1.5 font-serif text-[18px] italic",
-          color ? "text-[var(--q)]" : "text-mute",
-          rule,
-        )}
-      >
-        {color && (
-          <span
-            aria-hidden
-            className="h-1.5 w-1.5 rounded-full bg-[var(--q)]"
-          />
-        )}
-        {name}
-      </div>
-      {quire && (
-        <div className="mb-2 flex flex-wrap gap-2">
+    <div aria-label={name} role="group" className="flex min-w-0 flex-col">
+      <div className="flex min-h-9 flex-wrap items-center gap-x-2 border-b border-keyline">
+        <h3 className="min-w-0 flex-auto text-[17px] font-[850] tracking-[-0.035em] wrap-anywhere">
+          {name}
+        </h3>
+        {quire && (
           <Button
             variant="ghost"
-            className="min-h-11"
+            className="px-1"
             aria-label={`Save quire ${name}`}
             onPress={() => {
               onPicked();
@@ -210,21 +190,21 @@ function PageGroup({
           >
             Save quire…
           </Button>
-          {quire.savedId && (
-            <Button
-              variant="ghost"
-              className="min-h-11"
-              aria-label={`Update saved quire ${name}`}
-              onPress={() => {
-                onPicked();
-                openSavedQuires({ kind: "update", quireId: quire.id });
-              }}
-            >
-              Update saved quire
-            </Button>
-          )}
-        </div>
-      )}
+        )}
+        {quire?.savedId && (
+          <Button
+            variant="ghost"
+            className="px-1"
+            aria-label={`Update saved quire ${name}`}
+            onPress={() => {
+              onPicked();
+              openSavedQuires({ kind: "update", quireId: quire.id });
+            }}
+          >
+            Update saved quire
+          </Button>
+        )}
+      </div>
       {tabs.map((tab) => (
         <PageRow
           key={tab.id}
@@ -252,16 +232,12 @@ function PageRow({
   return (
     <div
       className={cn(
-        "flex min-h-[52px] items-center gap-1 rounded-xl pr-1.5 pl-3",
-        active && "bg-accent-tint",
+        "flex min-h-11 items-center border-b border-rule last:border-0",
+        active
+          ? "bg-ink text-ground [&_button]:text-ground [&_button]:outline-ground [&_button]:-outline-offset-2 [&_button:hover]:bg-ground/15"
+          : "text-ink hover:bg-hover",
       )}
     >
-      <KindIcon
-        kind={resolveKindFromPath(tab.path ?? "")}
-        tone="mono"
-        size={16}
-        className={active ? "text-accent" : "text-mute"}
-      />
       <button
         type="button"
         data-folio-id={tab.id}
@@ -280,11 +256,18 @@ function PageRow({
           onPicked();
         }}
         className={cn(
-          "min-h-11 min-w-0 flex-1 truncate rounded-md text-left text-[15.5px] text-ink",
-          active && "font-medium",
+          "flex min-h-11 min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-[15px] leading-snug wrap-anywhere",
+          active ? "font-bold" : "font-medium",
           FOCUS_RING_NATIVE,
+          "focus-visible:-outline-offset-2",
         )}
       >
+        <KindIcon
+          kind={resolveKindFromPath(tab.path ?? "")}
+          tone="mono"
+          size={16}
+          className="shrink-0"
+        />
         {tab.label}
       </button>
       <IconButton
@@ -316,7 +299,7 @@ function PageRow({
       <IconButton
         aria-label={`Close ${tab.label}`}
         onPress={() => closeTab(tab.id)}
-        className="h-11 w-11 text-faint"
+        className="h-11 w-11 shrink-0 text-mute"
       >
         <X />
       </IconButton>

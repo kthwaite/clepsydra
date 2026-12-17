@@ -32,7 +32,9 @@ vi.mock("three", async (importOriginal) => {
     }
   }
   class FakeLoader {
-    load() {}
+    async loadAsync() {
+      throw new Error("Texture unavailable");
+    }
   }
   return { ...three, WebGLRenderer: FakeRenderer, TextureLoader: FakeLoader };
 });
@@ -70,5 +72,16 @@ describe("MoonGlobe under StrictMode", () => {
     expect(live?.isConnected).toBe(true);
     // Only the live canvas stays in the document.
     expect(document.querySelectorAll("canvas")).toHaveLength(1);
+  });
+
+  it("restores the projected face if a globe map cannot be loaded", async () => {
+    render(
+      <MoonGlobe
+        date={new Date("2026-12-17T09:42:00Z")}
+        fallback={<p>flat moon</p>}
+      />,
+    );
+    expect(await screen.findByText("flat moon")).toBeVisible();
+    expect(document.querySelector("canvas")).toBeNull();
   });
 });

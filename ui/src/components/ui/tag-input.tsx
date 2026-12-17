@@ -17,7 +17,7 @@ import {
 import { Button, Tag, TagGroup, TagList } from "react-aria-components";
 import { formatApiError } from "#/api/error";
 import { cn } from "#/lib/cn";
-import { FOCUS_RING } from "#/lib/focusRing";
+import { FOCUS_RING, FOCUS_RING_NATIVE } from "#/lib/focusRing";
 
 export type TagInputVariant = "default" | "codex";
 
@@ -220,16 +220,7 @@ export function TagInput({
         setDismissed(true);
       }
     },
-    [
-      open,
-      selected,
-      matches,
-      query,
-      inputValue,
-      values,
-      addValue,
-      onChange,
-    ],
+    [open, selected, matches, query, inputValue, values, addValue, onChange],
   );
 
   return (
@@ -237,9 +228,9 @@ export function TagInput({
       ref={floatingSuggestions ? floating.refs.setReference : undefined}
       aria-label={label}
       className={cn(
-        "relative m-0 flex min-w-0 flex-wrap items-center gap-1.5 border-0 p-0",
+        "relative m-0 flex min-w-0 flex-wrap items-center gap-1.5 p-0 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-ink has-[input:focus-visible]:outline-offset-2",
         variant === "codex" &&
-          "mt-1 rounded-[14px] bg-sink px-2 py-1.5 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-accent",
+          "mt-1 min-h-[38px] border border-keyline bg-ground px-2 py-1",
         className,
       )}
       onMouseDown={(event) => {
@@ -266,8 +257,9 @@ export function TagInput({
                 id={item.id}
                 textValue={item.name}
                 className={cn(
-                  "flex h-7 items-center gap-1 rounded-full px-2.5 text-[13px] text-ink-2",
-                  variant === "codex" ? "bg-raise" : "bg-sink",
+                  "flex min-h-7 max-w-full items-center gap-1 px-1.5 text-[13px] font-[600] text-ink-2 wrap-anywhere",
+                  variant === "codex" ? "border border-rule" : "bg-hover",
+                  FOCUS_RING,
                 )}
               >
                 {`${valuePrefix}${item.name}`}
@@ -292,8 +284,9 @@ export function TagInput({
                 id={item.id}
                 textValue={item.name}
                 className={cn(
-                  "flex h-7 items-center gap-1 rounded-full px-2.5 text-[13px] text-ink-2",
-                  variant === "codex" ? "bg-raise" : "bg-sink",
+                  "flex min-h-7 max-w-full items-center gap-1 px-1.5 text-[13px] font-[600] text-ink-2 wrap-anywhere",
+                  variant === "codex" ? "border border-rule" : "bg-hover",
+                  FOCUS_RING,
                 )}
               >
                 {({ allowsRemoving }) => (
@@ -303,7 +296,7 @@ export function TagInput({
                       <Button
                         slot="remove"
                         className={cn(
-                          "rounded-full p-0.5 text-mute hover:text-ink",
+                          "grid size-6 shrink-0 cursor-pointer place-items-center text-mute hover:text-ink",
                           FOCUS_RING,
                         )}
                       >
@@ -344,7 +337,7 @@ export function TagInput({
             : undefined
         }
         className={cn(
-          "min-w-[80px] flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-mute",
+          "min-w-[80px] flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-mute max-md:min-h-10 max-md:text-[16px]",
           variant === "codex" && "min-w-[8ch] p-[2px]",
         )}
       />
@@ -354,7 +347,7 @@ export function TagInput({
         </span>
       ) : null}
       {query && suggestionsError ? (
-        <span className="flex items-center gap-2 text-[12.5px] text-hot">
+        <span className="flex items-center gap-2 text-[13px] font-bold text-ink">
           <span role="alert">
             {formatApiError(suggestionsError, "Tag suggestions unavailable")}
           </span>
@@ -368,7 +361,7 @@ export function TagInput({
                 onRetrySuggestions();
                 inputRef.current?.focus();
               }}
-              className="underline"
+              className={cn("underline", FOCUS_RING_NATIVE)}
             >
               Retry
             </button>
@@ -391,9 +384,9 @@ export function TagInput({
               : undefined
           }
           className={cn(
-            "z-20 m-0 max-h-[200px] list-none overflow-auto rounded-xl bg-raise p-1.5 shadow-lg",
+            "z-20 m-0 max-h-[200px] list-none overflow-auto border border-keyline bg-raise p-1",
             floatingSuggestions
-              ? "z-50 min-w-48 max-w-80"
+              ? "z-50 min-w-48 max-w-[min(20rem,calc(100vw-16px))]"
               : "absolute left-0 right-0 top-full mt-1",
           )}
         >
@@ -409,8 +402,8 @@ export function TagInput({
                 addValue(suggestion);
               }}
               className={cn(
-                "cursor-pointer rounded-lg px-3 py-1.5 text-[13.5px] text-ink",
-                index === selected && "bg-accent-tint font-medium",
+                "cursor-pointer px-2.5 py-1.5 text-[13.5px] text-ink wrap-anywhere max-md:min-h-11",
+                index === selected ? "bg-ink text-ground" : "hover:bg-hover",
               )}
             >
               {`${valuePrefix}${suggestion}`}

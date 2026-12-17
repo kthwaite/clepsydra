@@ -1,10 +1,6 @@
 /**
  * SealCycleModal — confirm closing (sealing) a cycle.
  *
- * Design source: Stone & Lamp mockup TaskingSealCycle (spec §5.5/§5.6):
- * tick + italic serif eyebrow, serif title and figures, a segmented
- * radio group for the incomplete-task move, primary commit button.
- *
  * Opened by openCycleModal({ kind: "seal", cycleId }).
  * On success: closeCycleModal (caller stays on current view).
  *
@@ -27,7 +23,7 @@ import { sealStats } from "./board-stats";
 
 // ── shared pieces ─────────────────────────────────────────────────────────────
 
-/** One summary figure: mute label under a serif tabular numeral. */
+/** One summary figure: mute label under a tabular numeral. */
 function SealStat({
   label,
   value,
@@ -43,7 +39,7 @@ function SealStat({
     <div className="flex flex-col-reverse gap-1.5">
       <dt className="text-[12.5px] text-mute">{label}</dt>
       <dd
-        className={`m-0 font-serif text-[36px] leading-none tabular-nums ${tone}`}
+        className={`m-0 font-black tracking-[-0.04em] text-[36px] leading-none tabular-nums ${tone}`}
         data-testid={testId}
       >
         {value}
@@ -128,16 +124,9 @@ export function SealCycleModal({ cycle, cycles, tasks }: SealCycleModalProps) {
       modalTestId="seal-cycle-modal"
       onClose={closeCycleModal}
     >
-      {/* Header: tick eyebrow + serif title */}
       <div className="flex items-start gap-3 pt-[26px] pr-[22px] pl-8">
         <div className="flex flex-col gap-2">
-          <span className="flex items-center gap-2.5">
-            <Tick />
-            <span className="font-serif text-[19px] italic text-mute">
-              Cycle
-            </span>
-          </span>
-          <h2 className="m-0 font-serif text-[36px] font-normal leading-none tracking-[-0.01em] text-ink">
+          <h2 className="m-0 font-black tracking-[-0.04em] text-[36px] leading-none text-ink">
             Close cycle
           </h2>
         </div>
@@ -180,9 +169,9 @@ export function SealCycleModal({ cycle, cycles, tasks }: SealCycleModalProps) {
         </dl>
 
         {/* Progress bar */}
-        <span className="block h-1.5 overflow-hidden rounded-full bg-sink">
+        <span className="block h-1.5 overflow-hidden bg-sink">
           <i
-            className="block h-full rounded-full bg-accent transition-[width] duration-[240ms]"
+            className="block h-full bg-accent transition-[width] duration-[240ms]"
             style={{ width: `${pct}%` }}
             data-testid="seal-cycle-progress-bar"
           />
@@ -204,14 +193,14 @@ export function SealCycleModal({ cycle, cycles, tasks }: SealCycleModalProps) {
               value={carry}
               onChange={setCarry}
               segmented
-              optionsClassName="w-full rounded-xl p-[3px]"
+              optionsClassName="w-full p-[3px]"
               data-testid="seal-cycle-carry-opts"
             >
               {carryOpts.map((o) => (
                 <Radio
                   key={o.v}
                   value={o.v}
-                  className="h-[34px] flex-1 justify-center rounded-[9px] text-[13.5px]"
+                  className="h-[34px] flex-1 justify-center text-[13.5px]"
                   data-testid={`seal-cycle-carry-${o.v}`}
                 >
                   {o.label}
@@ -221,7 +210,7 @@ export function SealCycleModal({ cycle, cycles, tasks }: SealCycleModalProps) {
           </div>
         ) : (
           <p
-            className="m-0 flex items-center gap-2.5 rounded-xl bg-sink px-4 py-3 text-[13.5px] leading-snug text-ink-2"
+            className="m-0 flex items-center gap-2.5 bg-sink px-4 py-3 text-[13.5px] leading-snug text-ink-2"
             data-testid="seal-cycle-clean-callout"
           >
             <Tick />
@@ -237,7 +226,7 @@ export function SealCycleModal({ cycle, cycles, tasks }: SealCycleModalProps) {
         </span>
         <Button
           variant="secondary"
-          className="h-10 rounded-full"
+          className="h-10"
           onPress={closeCycleModal}
           data-testid="seal-cycle-cancel"
         >

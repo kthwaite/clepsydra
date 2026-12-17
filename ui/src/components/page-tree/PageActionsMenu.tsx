@@ -20,7 +20,7 @@ import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 
 /** A Folio rail action: 13.5px Geist, mute until hovered. */
 const RAIL_ACTION = cn(
-  "cursor-pointer rounded text-left text-[13.5px] transition-colors",
+  "cursor-pointer text-left text-[13.5px] transition-colors",
   FOCUS_RING_NATIVE,
 );
 

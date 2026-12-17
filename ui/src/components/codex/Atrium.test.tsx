@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,6 +22,7 @@ const atriumMocks = vi.hoisted(() => ({
   featureFlags: { academic: true, feeds: true },
   feedHook: vi.fn(),
   readingContinues: false,
+  now: new Date(2026, 7, 9, 12),
   contentItems: [] as Array<Record<string, unknown>>,
   workspaceState: {
     openHistory: [] as Array<{ path: string; openedAt: number }>,
@@ -128,7 +129,7 @@ vi.mock("#/api/dictionary", () => ({
 }));
 
 vi.mock("#/hooks/useClock", () => ({
-  useClock: () => new Date(2026, 7, 9, 12),
+  useClock: () => atriumMocks.now,
 }));
 
 vi.mock("#/hooks/useOpenTab", () => ({
@@ -236,6 +237,8 @@ function expectBefore(first: HTMLElement, second: HTMLElement) {
 beforeEach(() => {
   vi.clearAllMocks();
   atriumMocks.contentItems = [];
+  atriumMocks.workspaceState.openHistory = [];
+  atriumMocks.now = new Date(2026, 7, 9, 12);
   atriumMocks.bcl = undefined;
   atriumMocks.readingContinues = false;
   atriumMocks.featureFlags = { academic: true, feeds: true };
@@ -243,7 +246,7 @@ beforeEach(() => {
 });
 
 describe("Atrium composition", () => {
-  it("uses the approved single-column DOM order and desktop spans", () => {
+  it("keeps the three dashboard pairs together before optional sections", () => {
     atriumMocks.bcl = {
       birth_date: "1980-01-01",
       bcl_date: "2050-01-01",
@@ -269,36 +272,19 @@ describe("Atrium composition", () => {
       name: "Reading Continues",
     });
 
-    expectBefore(daystart, recents);
+    const daylight = screen.getByRole("figure", { name: "Daylight" });
+    expectBefore(daystart, daylight);
+    expectBefore(daylight, recents);
     expectBefore(recents, agenda);
-    expectBefore(agenda, feed);
+    expectBefore(agenda, activity);
+    expectBefore(activity, sky);
+    expectBefore(sky, feed);
     expectBefore(feed, wotd);
     expectBefore(wotd, bcl);
-    expectBefore(bcl, sky);
-    expectBefore(sky, activity);
-    expectBefore(activity, reading);
-
-    expect(daystart).toHaveClass("col-span-12");
-    expect(recents).toHaveClass("col-span-12", "lg:col-span-7");
-    expect(agenda).toHaveClass("col-span-12", "lg:col-span-5");
-    expect(feed).toHaveClass("col-span-12");
-    expect(wotd).toHaveClass("col-span-12");
-    expect(bcl).toHaveClass("col-span-12", "lg:col-span-7");
-    expect(sky).toHaveClass("col-span-12", "lg:col-span-5");
-    expect(activity).toHaveClass("col-span-12");
-    expect(activity).not.toHaveClass("lg:col-span-8");
-    expect(reading).toHaveClass("col-span-12");
-
-    expect(recents.parentElement).toBe(agenda.parentElement);
-    expect(bcl.parentElement).toBe(sky.parentElement);
-    expect(bcl.parentElement).toHaveClass(
-      "col-span-12",
-      "grid",
-      "grid-cols-12",
-    );
+    expectBefore(bcl, reading);
   });
 
-  it("places Word of the Day after Feeds and before Sky using the local date key", async () => {
+  it("uses the local date for Word of the Day after Feeds", async () => {
     const user = userEvent.setup();
     render(<Atrium />);
 
@@ -307,9 +293,7 @@ describe("Atrium composition", () => {
     const wotd = closestSection(
       screen.getByRole("heading", { name: "Word of the Day" }),
     );
-    const sky = screen.getByRole("region", { name: "Sky" });
     expectBefore(feed, wotd);
-    expectBefore(wotd, sky);
 
     await user.click(within(wotd).getByRole("button", { name: "Halcyon" }));
     expect(atriumMocks.openDictionary).toHaveBeenCalledWith({
@@ -328,20 +312,18 @@ describe("Atrium composition", () => {
     expect(atriumMocks.feedHook).not.toHaveBeenCalled();
   });
 
-  it("expands Sky across the row when BCL is not configured", () => {
-    render(<Atrium />);
-
-    const feed = screen.getByRole("region", { name: "Feed river panel" });
-    const sky = screen.getByRole("region", { name: "Sky" });
-    const activity = closestSection(
-      screen.getByRole("heading", { name: "Activity" }),
-    );
-
+  it("updates the clock, date, greeting and dictionary across midnight without a location or BCL", () => {
+    atriumMocks.now = new Date(2026, 11, 31, 23, 59);
+    const { rerender } = render(<Atrium />);
     expect(screen.queryByText("Brimley-Cocoon Line")).not.toBeInTheDocument();
-    expect(sky).toHaveClass("col-span-12", "lg:col-span-12");
-    expect(sky).not.toHaveClass("lg:col-span-5");
-    expectBefore(feed, sky);
-    expectBefore(sky, activity);
+    expect(screen.getByText("23:59")).toBeVisible();
+    expect(screen.getByText("Good night")).toBeVisible();
+    atriumMocks.now = new Date(2027, 0, 1, 0, 0);
+    rerender(<Atrium />);
+    expect(screen.getByText("00:00")).toBeVisible();
+    expect(screen.getByText("Still awake?!")).toBeVisible();
+    expect(screen.getByText("Friday 1 January 2027")).toBeVisible();
+    expect(atriumMocks.wotdDateCalls.at(-1)).toBe("2027-01-01");
   });
 
   it("keeps Reading Continues conditional", () => {
@@ -378,6 +360,17 @@ describe("Atrium composition", () => {
     expect(screen.queryByRole("dialog", { name: "Moon" })).toBeNull();
   });
 
+  it("returns keyboard focus to the Moon after Escape", async () => {
+    const user = userEvent.setup();
+    render(<Atrium />);
+    const trigger = screen.getByRole("button", { name: "Moon details" });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("dialog", { name: "Moon" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
   it("offers Stats from Activity", async () => {
     const user = userEvent.setup();
     render(<Atrium />);
@@ -387,17 +380,14 @@ describe("Atrium composition", () => {
     expect(atriumMocks.navigate).toHaveBeenCalledWith({ to: "/stats" });
   });
 
-  it("lets the Activity caption and Stats action wrap in the shared card header", () => {
+  it("does not count earlier or future captures in the Activity period", () => {
+    atriumMocks.contentItems = [
+      { path: "old.md", updated_at: "2025-01-01T10:00:00Z" },
+      { path: "current.md", updated_at: "2026-08-01T10:00:00Z" },
+      { path: "future.md", updated_at: "2027-01-01T10:00:00Z" },
+    ];
     render(<Atrium />);
-
-    const stats = screen.getByRole("button", { name: /Stats/i });
-    const actionCluster = stats.parentElement;
-    const header = actionCluster?.parentElement;
-    expect(header).toHaveClass("min-w-0", "flex-wrap");
-    expect(actionCluster).toHaveClass("min-w-0", "flex-wrap");
-    expect(
-      screen.getByText("Rolling 26 weeks · captures per day · UTC"),
-    ).toHaveClass("whitespace-normal");
+    expect(screen.getByText("1 capture in 26 weeks")).toBeVisible();
   });
 
   it("keeps daystart compact and action-oriented without Julian time", async () => {
@@ -416,7 +406,7 @@ describe("Atrium composition", () => {
     expect(weekBar.firstElementChild).toHaveStyle({ width: "92%" });
     expect(within(daystart).getByText("92%")).toHaveClass("tabular-nums");
     expect(daystart).toHaveTextContent("Day 221 of 365");
-    expect(daystart).toHaveTextContent("12:00 local");
+    expect(screen.getByText("12:00")).toBeVisible();
     expect(daystart).not.toHaveTextContent(/\bJD\s/);
 
     const journal = within(daystart).getByRole("button", {
@@ -455,58 +445,70 @@ describe("Atrium composition", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("greets in serif without the Vessel grid texture", () => {
-    render(<Atrium />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveClass("font-serif");
-    expect(document.querySelector(".cl-grid-texture")).toBeNull();
-  });
-
-  it("shows Recent as an eyebrowed list with text tabs and serif numbering", () => {
+  it("opens the selected page in all three Recent orders, skipping stale history", async () => {
+    const user = userEvent.setup();
     atriumMocks.contentItems = [
       {
-        path: "notes/ctesibius.md",
-        title: "Ctesibius",
-        kind: "NOTE",
-        created_at: "2026-08-01T10:00:00Z",
-        updated_at: "2026-08-09T10:00:00Z",
+        path: "a.md",
+        title: "First",
+        created_at: "2026-08-01",
+        updated_at: "2026-08-09",
+      },
+      {
+        path: "b.md",
+        title: "Second",
+        created_at: "2026-08-08",
+        updated_at: "2026-08-08",
+      },
+      {
+        path: "c.md",
+        title: "Third",
+        created_at: "2026-08-03",
+        updated_at: "2026-08-03",
       },
     ];
+    atriumMocks.workspaceState.openHistory = [
+      { path: "gone.md", openedAt: 200 },
+      { path: "c.md", openedAt: 100 },
+    ];
     render(<Atrium />);
-    const heading = screen.getByRole("heading", { name: "Recent" });
-    expect(heading).toHaveClass("font-serif", "italic");
-    const edited = screen.getByRole("button", { name: /Edited/ });
-    expect(edited).toHaveClass("underline", "decoration-accent");
-    const count = screen.getByText(/^\d+ of [\d,]+$/);
-    const recents = count.closest("section") as HTMLElement;
-    const row = within(recents).getByRole("button", { name: /Ctesibius/ });
-    expect(row.querySelector(".font-serif")).toHaveTextContent("01");
-    expect(row).toHaveTextContent("notes");
+    const recent = within(
+      closestSection(screen.getByRole("heading", { name: "Recent" })),
+    );
+    for (const [order, first, path] of [
+      ["Edited", "First", "a.md"],
+      ["Created", "Second", "b.md"],
+      ["Opened", "Third", "c.md"],
+    ]) {
+      const tab = recent.getByRole("button", { name: order });
+      await user.click(tab);
+      expect(tab).toHaveAttribute("aria-pressed", "true");
+      const rows = recent.getAllByRole("button", {
+        name: /First|Second|Third/,
+      });
+      expect(rows[0]).toHaveTextContent(first);
+      await user.click(rows[0]);
+      expect(atriumMocks.openTab).toHaveBeenLastCalledWith("page", path, first);
+    }
+    expect(recent.getByText("1 of 3")).toBeVisible();
   });
 
-  it("sets the Brimley-Cocoon Line figure in cobalt serif numerals", () => {
+  it("distinguishes empty history from an empty vault", async () => {
+    const user = userEvent.setup();
+    render(<Atrium />);
+    expect(screen.getByText("No pages yet.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Opened" }));
+    expect(screen.getByText("Nothing opened yet this session.")).toBeVisible();
+  });
+
+  it("shows the configured Brimley-Cocoon Line countdown", () => {
     atriumMocks.bcl = {
       birth_date: "1980-01-01",
       bcl_date: "2050-01-01",
       remaining_seconds: 86_400 * 10,
     };
     render(<Atrium />);
-    const figure = screen.getByTestId("bcl-figure");
-    expect(figure).toHaveClass("font-serif", "text-accent", "tabular-nums");
-  });
-
-  it("scales the column gap with the viewport so narrow screens never overflow", () => {
-    render(<Atrium />);
-    const page = screen
-      .getByRole("heading", { level: 1 })
-      .closest("div.grid-cols-12") as HTMLElement;
-    expect(page.className).not.toMatch(/(^|\s)gap-x-24\b/);
-    expect(page).toHaveClass("gap-x-6", "2xl:gap-x-24");
-  });
-
-  it("keeps UTC in the Activity caption, since days are bucketed in UTC", () => {
-    render(<Atrium />);
-    expect(
-      screen.getByText("Rolling 26 weeks · captures per day · UTC"),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("bcl-figure")).toHaveTextContent("10d · 0h");
+    expect(screen.getByText(/natal 1980-01-01/)).toBeVisible();
   });
 });

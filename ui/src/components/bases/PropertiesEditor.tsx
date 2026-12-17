@@ -255,7 +255,7 @@ export function PropertiesEditor({
     <section aria-labelledby="properties-editor-heading" className="min-w-0">
       <h2 id="properties-editor-heading" className="flex items-center gap-2.5">
         <Tick />
-        <span className="font-serif text-[22px] italic leading-none text-ink">
+        <span className="font-[800] tracking-[-0.025em] text-[22px] leading-none text-ink">
           Properties
         </span>
       </h2>
@@ -264,7 +264,7 @@ export function PropertiesEditor({
         rewriting page data.
       </p>
 
-      <div className="mt-[22px] ml-[17px] flex flex-col gap-3 rounded-[14px] bg-sink px-[18px] pt-4 pb-[18px]">
+      <div className="mt-[22px] ml-[17px] flex flex-col gap-3 bg-sink px-[18px] pt-4 pb-[18px]">
         <h3 className="text-[13.5px] font-medium text-ink">Add declaration</h3>
         <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_12.5rem_auto]">
           <label className="flex min-w-0 flex-col gap-1.5 text-[12.5px] text-mute">
@@ -291,7 +291,7 @@ export function PropertiesEditor({
                   );
               }}
               className={cn(
-                "block h-10 w-full rounded-full bg-raise px-4 text-[14px] text-ink aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-hot",
+                "block h-10 w-full bg-raise px-4 text-[14px] text-ink aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-hot",
                 FOCUS_RING_NATIVE,
               )}
             />
@@ -330,7 +330,7 @@ export function PropertiesEditor({
       </div>
 
       {properties.length === 0 ? (
-        <div className="mt-[26px] ml-[17px] rounded-xl bg-raise px-4 py-3.5">
+        <div className="mt-[26px] ml-[17px] bg-raise px-4 py-3.5">
           <p className="text-[14px] font-medium text-ink">
             No declarations yet
           </p>
@@ -422,7 +422,7 @@ export function PropertiesEditor({
       >
         <h3 className="flex items-center gap-2.5">
           <Tick variant="faint" />
-          <span className="font-serif text-[19px] italic leading-none text-mute">
+          <span className="font-[800] tracking-[-0.025em] text-[19px] leading-none text-mute">
             Read-only system fields
           </span>
         </h3>
@@ -433,7 +433,7 @@ export function PropertiesEditor({
           {SYSTEM_PROPERTY_FIELDS.map((field) => (
             <li
               key={field}
-              className="rounded-full bg-sink px-2.5 py-0.5 text-[12.5px] text-ink-2"
+              className="bg-sink px-2.5 py-0.5 text-[12.5px] text-ink-2"
             >
               {field}
             </li>

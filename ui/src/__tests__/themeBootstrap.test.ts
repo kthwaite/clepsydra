@@ -49,18 +49,32 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("theme-bootstrap.js (pre-paint) agrees with lib/theme", () => {
-  it("paints bone by default", () => {
+  it("paints light by default", () => {
     run();
     expect(document.documentElement.classList.contains("paper")).toBe(true);
     expect(meta()?.content).toBe(THEME_COLOR.light);
   });
 
+  it("keeps the light default when browser storage is blocked", () => {
+    vi.stubGlobal("localStorage", undefined);
+    new Function(script)();
+    expect(meta()?.content).toBe(THEME_COLOR.light);
+    expect(document.documentElement.style.colorScheme).toBe("light");
+  });
+
+  it("resolves system dark mode before mounting React", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(prefers-color-scheme: dark)",
+    }));
+    run({ "clepsydra.theme": "system" });
+    expect(meta()?.content).toBe(THEME_COLOR.dark);
+  });
   it("no longer hides chrome for a stored diegetic-off preference", () => {
     run({ "clepsydra.diegetic": "off" });
     expect(document.documentElement.hasAttribute("data-diegetic")).toBe(false);
   });
 
-  it("paints charcoal for a stored dark preference", () => {
+  it("paints dark for a stored dark preference", () => {
     run({ "clepsydra.theme": "dark" });
     expect(document.documentElement.classList.contains("paper")).toBe(false);
     expect(meta()?.content).toBe(THEME_COLOR.dark);

@@ -77,7 +77,7 @@ export interface BaseEmbedInspectorProps {
 }
 
 const controlClass = cn(
-  "mt-1.5 block h-10 w-full rounded-full bg-sink px-4 text-[14px] text-ink tabular-nums placeholder:text-mute disabled:cursor-not-allowed disabled:opacity-45 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-hot",
+  "mt-1.5 block h-10 w-full bg-sink px-4 text-[14px] text-ink tabular-nums placeholder:text-mute disabled:cursor-not-allowed disabled:opacity-45 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-hot",
   FOCUS_RING_NATIVE,
 );
 const labelClass = "text-[12.5px] text-mute";
@@ -91,7 +91,7 @@ function SectionHeading({ id, children }: { id: string; children: string }) {
   return (
     <h3 id={id} className="flex items-center gap-2.5">
       <Tick variant="faint" />
-      <span className="font-serif text-[19px] italic leading-tight text-ink">
+      <span className="font-[800] tracking-[-0.025em] text-[19px] leading-tight text-ink">
         {children}
       </span>
     </h3>
@@ -152,13 +152,13 @@ function DockedPanel({
       {...{ [DOCKED_INSPECTOR_ATTR]: "" }}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className="fixed top-0 right-0 bottom-0 z-40 flex w-full max-w-[400px] flex-col overflow-hidden rounded-l-2xl bg-raise text-ink shadow-xl lg:top-[136px] lg:right-6 lg:bottom-4 xl:right-10 lg:rounded-2xl"
+      className="fixed top-0 right-0 bottom-0 z-40 flex w-full max-w-[400px] flex-col overflow-hidden bg-raise text-ink border border-keyline lg:top-[136px] lg:right-6 lg:bottom-4 xl:right-10"
     >
       <div className="flex shrink-0 items-start gap-4 px-[26px] pt-6 pb-[18px]">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <h2
             id={titleId}
-            className="font-serif text-[28px] leading-[1.1] text-ink"
+            className="font-[800] tracking-[-0.025em] text-[28px] leading-[1.1] text-ink"
           >
             {title}
           </h2>
@@ -495,14 +495,13 @@ export function BaseEmbedInspector({
             <textarea
               ref={sourceRef}
               id="base-embed-source"
-              // The source is code: data-code-editor keeps it monospace.
               data-code-editor=""
               rows={12}
               value={source}
               onChange={(event) => setSource(event.target.value)}
               aria-invalid={diagnostics.length > 0}
               aria-describedby="base-embed-source-description base-embed-source-diagnostics"
-              className={`${controlClass} h-auto min-h-48 resize-y rounded-xl py-2.5 text-[13px] leading-6`}
+              className={`${controlClass} h-auto min-h-48 resize-y py-2.5 text-[13px] leading-6`}
             />
             <p id="base-embed-source-description" className={descriptionClass}>
               Enter a valid TOML Base embed body. Fence delimiters are managed
@@ -524,7 +523,7 @@ export function BaseEmbedInspector({
               <div
                 id="base-embed-root-diagnostics"
                 role="alert"
-                className="rounded-xl bg-hot/10 px-3 py-2 text-[12.5px] text-hot"
+                className="bg-hot/10 px-3 py-2 text-[12.5px] text-hot"
               >
                 {rootDiagnostics.map((diagnostic) => (
                   <p key={diagnostic.message}>{diagnostic.message}</p>
@@ -750,7 +749,7 @@ export function BaseEmbedInspector({
               <p className="pl-[17px] text-[13px] leading-normal text-mute">
                 This filter is combined with Base membership and the saved view.
               </p>
-              <div className="mt-1 ml-[17px] rounded-xl bg-ground p-3">
+              <div className="mt-1 ml-[17px] bg-ground p-3">
                 <BaseFilterEditor
                   label="Embed filter"
                   value={draft.filter}

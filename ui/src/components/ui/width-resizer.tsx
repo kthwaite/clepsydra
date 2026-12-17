@@ -65,7 +65,7 @@ export function WidthResizer({
       onDoubleClick={onReset}
       onPointerDown={onDragStart}
       className={cn(
-        "absolute top-0 z-10 h-full w-[7px] -translate-x-1/2 cursor-col-resize outline-none hover:bg-[color-mix(in_oklab,var(--accent)_35%,transparent)] focus-visible:bg-[color-mix(in_oklab,var(--accent)_35%,transparent)]",
+        "absolute top-0 z-10 h-full w-[7px] -translate-x-1/2 cursor-col-resize hover:bg-keyline focus-visible:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink",
         className,
       )}
     />

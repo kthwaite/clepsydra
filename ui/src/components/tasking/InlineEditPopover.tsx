@@ -54,18 +54,21 @@ export function InlineEditPopover({
       <DialogTrigger isOpen={open} onOpenChange={setOpen}>
         <Button
           className={cn(
-            "pointer-events-auto relative z-[1] cursor-pointer rounded-full",
+            "pointer-events-auto relative z-[1] inline-flex min-w-0 cursor-pointer items-center hover:underline",
             FOCUS_RING,
           )}
           data-testid={`${testIdPrefix}-inline-${field}-${task.id}`}
           aria-label={`Change ${field}`}
+          aria-description={
+            field === "status" ? colLabel(task.status) : task.priority
+          }
         >
           {children}
         </Button>
         <Popover hideArrow placement="bottom start">
           <Dialog
             aria-label={`Set ${field}`}
-            className="w-[360px] max-w-[92vw] rounded-xl bg-raise p-2 shadow-md outline-none"
+            className="w-[420px] max-w-[92vw] bg-raise p-2 outline-none"
           >
             {field === "status" ? (
               <DispositionRow

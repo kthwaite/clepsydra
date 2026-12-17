@@ -15,6 +15,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 import type { HeatmapDay } from "./atrium-data";
+import "./atrium.css";
 
 export interface ActivityHeatmapProps {
   weeks: HeatmapDay[][];
@@ -25,25 +26,7 @@ export interface ActivityHeatmapProps {
   onOpenPage: (path: string, title: string) => void;
 }
 
-/** Empty days sit on `sink`; activity climbs in cobalt alpha steps
- *  (spec §5.6: 22 / 45 / 70 / 100%, with 85% for the fifth data level). */
-const HEAT_LEVEL = [
-  "bg-sink",
-  "bg-accent/[0.22]",
-  "bg-accent/[0.45]",
-  "bg-accent/[0.7]",
-  "bg-accent/[0.85]",
-  "bg-accent",
-];
-const DOW_LABELS = [
-  { key: "monday", label: "M" },
-  { key: "tuesday", label: "" },
-  { key: "wednesday", label: "W" },
-  { key: "thursday", label: "" },
-  { key: "friday", label: "F" },
-  { key: "saturday", label: "" },
-  { key: "sunday", label: "S" },
-]; // Monday-first rows
+const DOW_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const VISIBLE_PAGES = 5;
 const DATE_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   weekday: "long",
@@ -143,119 +126,67 @@ export function ActivityHeatmap({
 
   useEffect(() => cancelClose, [cancelClose]);
   const activeDate = activeDay ? formatDate(activeDay.date) : "";
-  const labeledMonths = monthLabels.map((month, monthIndex) => ({
-    key: weeks[monthIndex]?.[0]?.date ?? `month:${month}`,
-    month,
-  }));
+  const summary = `${total.toLocaleString("en-US")} captures · Longest streak: ${longest} days · Current streak: ${current} days`;
 
   return (
     <>
-      <div className="flex flex-wrap items-end gap-x-24 gap-y-8">
-        <div className="min-w-0 max-w-[560px] flex-1">
-          <div className="mb-2.5 grid grid-cols-[22px_1fr] gap-2">
-            <span />
-            <div className="flex gap-[3px]">
-              {labeledMonths.map(({ key, month }) => (
-                <span
-                  key={key}
-                  className="min-w-0 flex-1 whitespace-nowrap text-[12px] text-mute"
-                >
-                  {month.charAt(0) + month.slice(1).toLowerCase()}
-                </span>
-              ))}
-            </div>
-          </div>
-          <div className="grid grid-cols-[22px_1fr] gap-2">
-            <div className="grid grid-rows-7 gap-1 pr-1 text-right text-[11.5px] text-faint">
-              {DOW_LABELS.map(({ key, label }) => (
-                <span
-                  key={key}
-                  className="flex items-center justify-end leading-none"
-                >
-                  {label}
-                </span>
-              ))}
-            </div>
-            <div className="flex gap-1">
-              {weeks.map((week) => (
-                <div
-                  key={week[0]?.date ?? week.at(-1)?.date}
-                  className="flex min-w-0 flex-1 flex-col gap-1"
-                >
-                  {week.map((day) => {
-                    const cellClassName = cn(
-                      "aspect-square w-full rounded-[3px]",
-                      HEAT_LEVEL[day.level],
-                    );
-                    if (day.isFuture) {
-                      return (
-                        <span
-                          key={day.date}
-                          aria-hidden="true"
-                          className={cellClassName}
-                        />
-                      );
-                    }
-
-                    const date = formatDate(day.date);
-                    return (
-                      <button
-                        key={day.date}
-                        type="button"
-                        aria-label={`${date}, ${captureCount(day.count)}`}
-                        aria-haspopup="dialog"
-                        aria-expanded={activeDay?.date === day.date}
-                        aria-controls={
-                          activeDay?.date === day.date ? dialogId : undefined
-                        }
-                        className={cn(
-                          cellClassName,
-                          "cursor-pointer",
-                          FOCUS_RING_NATIVE,
-                        )}
-                        onPointerEnter={(event) =>
-                          openDay(day, event.currentTarget, "pointer")
-                        }
-                        onPointerLeave={(event) =>
-                          scheduleClose(event.currentTarget)
-                        }
-                        onFocus={(event) => focusDay(day, event.currentTarget)}
-                        onBlur={(event) => scheduleClose(event.currentTarget)}
-                        onClick={(event) =>
-                          openDay(day, event.currentTarget, "press")
-                        }
-                      />
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-3 flex items-center gap-1.5 text-[12px] text-mute">
-            Less
-            {HEAT_LEVEL.map((className) => (
-              <i
-                key={className}
-                className={cn("inline-block h-3 w-3 rounded-[3px]", className)}
-              />
-            ))}
-            More
-          </div>
+      <div
+        className="atrium-heat"
+        style={{
+          gridTemplateColumns: `34px repeat(${weeks.length}, minmax(0, 1fr))`,
+        }}
+      >
+        <div aria-hidden="true">
+          <span />
+          {DOW_LABELS.map((label, i) => (
+            <span key={label}>{i % 2 === 0 ? label : ""}</span>
+          ))}
         </div>
-
-        <dl className="m-0 flex flex-wrap gap-x-16 gap-y-6 pb-1">
-          <SummaryFigure
-            value={total.toLocaleString("en-US")}
-            label="captures"
-          />
-          <SummaryFigure value={String(longest)} label="longest streak, days" />
-          <SummaryFigure
-            value={String(current)}
-            label="current streak"
-            accent
-          />
-        </dl>
+        {weeks.map((week, i) => {
+          const month = monthLabels[i];
+          return (
+            <div key={week[0].date}>
+              <span
+                className={
+                  i === weeks.length - 1 ? "justify-self-end" : undefined
+                }
+              >
+                {month.charAt(0) + month.slice(1).toLowerCase()}
+              </span>
+              {week.map((day) => {
+                if (day.isFuture) {
+                  return <span key={day.date} aria-hidden="true" />;
+                }
+                const date = formatDate(day.date);
+                return (
+                  <button
+                    key={day.date}
+                    type="button"
+                    aria-label={`${date}, ${captureCount(day.count)}`}
+                    aria-haspopup="dialog"
+                    aria-expanded={activeDay?.date === day.date}
+                    aria-controls={
+                      activeDay?.date === day.date ? dialogId : undefined
+                    }
+                    data-level={day.level}
+                    className={cn("cursor-pointer", FOCUS_RING_NATIVE)}
+                    onPointerEnter={(event) =>
+                      openDay(day, event.currentTarget, "pointer")
+                    }
+                    onPointerLeave={(event) =>
+                      scheduleClose(event.currentTarget)
+                    }
+                    onFocus={(event) => focusDay(day, event.currentTarget)}
+                    onBlur={(event) => scheduleClose(event.currentTarget)}
+                    onClick={(event) =>
+                      openDay(day, event.currentTarget, "press")
+                    }
+                  />
+                );
+              })}
+            </div>
+          );
+        })}
       </div>
 
       {activeDay ? (
@@ -271,7 +202,7 @@ export function ActivityHeatmap({
               ref={refs.setFloating}
               data-placement={placement}
               style={floatingStyles}
-              className="z-50 w-72 overflow-hidden rounded-xl bg-raise shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="z-50 w-72 max-w-[95vw] overflow-hidden border border-keyline bg-raise focus-visible:outline-2"
               {...getFloatingProps({
                 id: dialogId,
                 "aria-labelledby": headingId,
@@ -287,7 +218,10 @@ export function ActivityHeatmap({
               })}
             >
               <div className="px-4 pt-3.5 pb-2">
-                <h2 id={headingId} className="font-serif text-[18px] text-ink">
+                <h2
+                  id={headingId}
+                  className="text-[17px] font-extrabold tracking-[-0.025em] text-ink"
+                >
                   {activeDate} activity
                 </h2>
                 <p className="mt-0.5 text-[12.5px] text-mute">
@@ -304,7 +238,7 @@ export function ActivityHeatmap({
                         type="button"
                         aria-label={`Open ${title}`}
                         className={cn(
-                          "cursor-pointer truncate rounded-lg px-2.5 py-1.5 text-left text-[13.5px] text-ink hover:bg-sink",
+                          "cursor-pointer truncate px-2.5 py-1.5 text-left text-[13.5px] text-ink hover:bg-hover",
                           FOCUS_RING_NATIVE,
                         )}
                         onClick={() => {
@@ -323,34 +257,13 @@ export function ActivityHeatmap({
                   ) : null}
                 </div>
               ) : null}
+              <p className="border-t border-rule px-4 py-2 text-[12px] text-mute tabular-nums">
+                {summary} · UTC
+              </p>
             </div>
           </FloatingFocusManager>
         </FloatingPortal>
       ) : null}
     </>
-  );
-}
-
-function SummaryFigure({
-  value,
-  label,
-  accent = false,
-}: {
-  value: string;
-  label: string;
-  accent?: boolean;
-}) {
-  return (
-    <div className="flex flex-col-reverse gap-1">
-      <dt className="text-[13px] text-mute">{label}</dt>
-      <dd
-        className={cn(
-          "m-0 font-serif text-[56px] leading-none tabular-nums",
-          accent ? "text-accent" : "text-ink",
-        )}
-      >
-        {value}
-      </dd>
-    </div>
   );
 }

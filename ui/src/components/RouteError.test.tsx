@@ -16,7 +16,6 @@ describe("RouteError offline branch", () => {
     expect(
       screen.getByText("This page hasn't been synced to this device yet."),
     ).toBeInTheDocument();
-    expect(screen.getByText("Offline")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
@@ -50,9 +49,8 @@ describe("RouteError generic branch", () => {
     },
   );
 
-  it("heads the error with an eyebrow, the message and a type · status meta line", () => {
+  it("shows the error heading, the message and a type · status meta line", () => {
     render(<RouteError error={apiError} info={undefined} reset={vi.fn()} />);
-    expect(screen.getByText("Application error")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { level: 1, name: "Something went wrong" }),
     ).toBeInTheDocument();

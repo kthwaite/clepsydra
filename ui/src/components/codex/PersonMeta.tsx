@@ -50,7 +50,7 @@ function BirthdayEditor({
           type="button"
           aria-label="Open birthday calendar"
           className={cn(
-            "absolute inset-y-0 right-0 flex items-center rounded px-1 text-mute hover:bg-raise",
+            "absolute inset-y-0 right-0 flex items-center px-1 text-mute hover:bg-raise",
             FOCUS_RING_NATIVE,
           )}
           onClick={() => {

@@ -54,7 +54,7 @@ function MeetingIntakeFields({ value, onChange }: KindIntakeProps) {
           )}
         />
       </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-[14px] bg-sink px-2 py-1.5 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-accent [&_input[data-focus-visible]]:ring-0">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5 bg-sink px-2 py-1.5 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-accent [&_input[data-focus-visible]]:ring-0">
         <span id={attendeesLabelId} className="text-[12.5px] text-mute">
           Attendees:
         </span>
@@ -63,7 +63,7 @@ function MeetingIntakeFields({ value, onChange }: KindIntakeProps) {
             {attendees.map((attendee) => (
               <li
                 key={attendee}
-                className="flex h-7 max-w-[16rem] min-w-0 items-center gap-0.5 rounded-full bg-raise pr-0.5 pl-2.5 text-[13px] text-ink-2"
+                className="flex h-7 max-w-[16rem] min-w-0 items-center gap-0.5 bg-raise pr-0.5 pl-2.5 text-[13px] text-ink-2"
               >
                 <span className="truncate">{attendee}</span>
                 <button

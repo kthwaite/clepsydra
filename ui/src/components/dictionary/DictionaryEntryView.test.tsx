@@ -78,8 +78,7 @@ describe("DictionaryEntryView", () => {
     );
 
     const heading = screen.getByRole("heading", { name: "Halcyon" });
-    expect(heading).toHaveClass("font-serif");
-    expect(heading.className).not.toMatch(/\bfont-(bold|semibold|medium)\b/);
+    expect(heading).toBeVisible();
     expect(screen.getByText("Matched via lemma")).toBeVisible();
 
     expect(screen.getByText(/Etym\./)).toBeVisible();
@@ -103,7 +102,7 @@ describe("DictionaryEntryView", () => {
     const quoteText = screen.getByText(/Amidst our arms as quiet you shall be/);
     const quoteEl = quoteText.closest("blockquote");
     expect(quoteEl).not.toBeNull();
-    expect(quoteEl).toHaveClass("font-serif", "italic");
+    expect(quoteEl).toHaveClass("italic");
     expect(screen.getByText(/Dryden/)).toBeVisible();
 
     expect(screen.getByText("2.")).toBeVisible();

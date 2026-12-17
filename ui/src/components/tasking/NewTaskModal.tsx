@@ -158,8 +158,8 @@ export function NewTaskModal({
       isDismissable={!dirty}
     >
       {/* Header */}
-      <div className="flex items-baseline gap-3 px-6 pt-5 pb-2">
-        <h2 className="m-0 font-serif text-[26px] leading-none font-normal text-ink">
+      <div className="flex shrink-0 items-center gap-3 border-b border-rule px-5 py-4">
+        <h2 className="m-0 shrink-0 text-[25px] leading-tight font-[850] tracking-[-0.04em] text-ink">
           New task
         </h2>
         <span className="min-w-0 truncate text-[13px] text-mute">
@@ -169,7 +169,7 @@ export function NewTaskModal({
       </div>
 
       {/* Body */}
-      <div className="flex flex-1 flex-col gap-4.5 overflow-y-auto px-6 pt-3 pb-6">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4 [&>*]:shrink-0">
         {/* Title */}
         <EdField label="Title">
           <input
@@ -198,7 +198,7 @@ export function NewTaskModal({
         </EdField>
 
         {/* Project + cycle */}
-        <div className="grid grid-cols-2 gap-3.5">
+        <div className="grid gap-3.5 min-[480px]:grid-cols-2">
           <EdField label="Project">
             <Select
               aria-label="Project"
@@ -301,7 +301,7 @@ export function NewTaskModal({
         )}
 
         {/* Assignee + estimate */}
-        <div className="grid grid-cols-2 gap-3.5">
+        <div className="grid gap-3.5 min-[480px]:grid-cols-2">
           <EdField label="Assignee">
             <input
               type="text"
@@ -326,7 +326,7 @@ export function NewTaskModal({
         </div>
 
         {/* Start + due */}
-        <div className="grid grid-cols-2 gap-3.5">
+        <div className="grid gap-3.5 min-[480px]:grid-cols-2">
           <EdField label="Start date">
             <input
               type="date"
@@ -350,7 +350,7 @@ export function NewTaskModal({
         </div>
 
         {/* Tags + checklist */}
-        <div className="grid grid-cols-2 gap-3.5">
+        <div className="grid gap-3.5 min-[480px]:grid-cols-2">
           <EdField label="Tags" hint="Comma-separated">
             <input
               type="text"
@@ -393,13 +393,11 @@ export function NewTaskModal({
       </div>
 
       {/* Footer */}
-      <div className="flex items-center justify-between gap-3 bg-ground px-6 pt-3 pb-3.5">
-        <div className="flex items-center gap-1.5 text-[12.5px] text-mute">
-          <kbd className="rounded-md bg-sink px-1.5 font-sans text-[12px] text-ink-2">
-            ⌘↵
-          </kbd>
+      <div className="flex shrink-0 items-center justify-end gap-3 border-t border-rule px-5 py-3">
+        <div className="mr-auto hidden items-center gap-1.5 text-[12.5px] text-mute sm:flex">
+          <kbd className="border border-rule px-1.5 text-xs text-ink-2">⌘↵</kbd>
           <span>Create task ·</span>
-          <kbd className="rounded-md bg-sink px-1.5 font-sans text-[12px] text-ink-2">
+          <kbd className="border border-rule px-1.5 text-xs text-ink-2">
             Esc
           </kbd>
           <span>Cancel</span>

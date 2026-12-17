@@ -16,7 +16,7 @@ function Eyebrow({ id, children }: { id: string; children: ReactNode }) {
   return (
     <h3
       id={id}
-      className="flex items-center gap-2.5 font-serif text-[18px] font-normal italic leading-none text-mute"
+      className="flex items-center gap-2.5 font-[800] tracking-[-0.025em] text-[18px] leading-none text-mute"
     >
       <Tick />
       {children}
@@ -106,7 +106,7 @@ export function MutationPreviewDialog({
               {preview.file_ops.map((operation) => (
                 <li
                   key={`${operation.kind}-${operation.path}-${operation.destination ?? ""}`}
-                  className="rounded-[10px] bg-ground px-3 py-2"
+                  className="bg-ground px-3 py-2"
                 >
                   <span
                     className={cn(
@@ -140,7 +140,7 @@ export function MutationPreviewDialog({
               {preview.text_edits.map((edit) => (
                 <li
                   key={`${edit.path}-${edit.old_text}-${edit.new_text}`}
-                  className="rounded-[10px] bg-ground px-3 py-2"
+                  className="bg-ground px-3 py-2"
                 >
                   <div className="break-all text-[13px] text-mute">
                     {edit.path}

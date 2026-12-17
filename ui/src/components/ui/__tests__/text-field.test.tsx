@@ -41,11 +41,10 @@ describe("TextField", () => {
     ).not.toBeNull();
   });
 
-  it("is a borderless sink pill with a hot error message", () => {
+  it("associates an error with its input without relying on colour", () => {
     render(<TextField label="Name" isInvalid errorMessage="Required" />);
     const input = screen.getByLabelText("Name");
-    expect(input).toHaveClass("rounded-full", "bg-sink");
-    expect(input.className).not.toMatch(/(^|\s)border(\s|$)|border-input/);
-    expect(screen.getByText("Required")).toHaveClass("text-hot");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAccessibleDescription("Required");
   });
 });

@@ -10,7 +10,6 @@ import { canonicalFeedGroups } from "#/components/codex/FeedGroupComboBox";
 import { FeedManagement } from "#/components/codex/FeedManagement";
 import { FeedReaderPane } from "#/components/codex/FeedReaderPane";
 import { FeedRiver, type FeedRiverFilters } from "#/components/codex/FeedRiver";
-import { Tick } from "#/components/codex/Tick";
 import { FeatureGate } from "#/components/FeatureGate";
 import { Button } from "#/components/ui/button";
 import { SegmentedControl } from "#/components/ui/segmented-control";
@@ -289,7 +288,7 @@ function FeedsPage() {
   return (
     <div
       data-feeds-page=""
-      className="grid w-full auto-rows-min gap-5 px-4 pb-4 md:h-full md:grid-rows-[auto_minmax(0,1fr)] md:contain-paint md:overflow-hidden md:px-10 md:pb-6"
+      className="grid w-full auto-rows-min gap-4 px-4 py-4 md:h-full md:grid-rows-[auto_minmax(0,1fr)] md:contain-paint md:overflow-hidden md:px-10 md:pb-6"
     >
       <section
         aria-label="Feed controls"
@@ -297,13 +296,7 @@ function FeedsPage() {
       >
         <div className="flex min-w-0 flex-wrap items-end gap-x-8 gap-y-3">
           <div className="flex flex-col gap-2.5">
-            <span className="flex items-center gap-2.5">
-              <Tick />
-              <span className="font-serif text-[19px] italic text-mute">
-                Gather
-              </span>
-            </span>
-            <h1 className="font-serif text-[44px] leading-none tracking-[-0.015em] text-ink md:text-[56px]">
+            <h1 className="font-black tracking-[-0.04em] text-[44px] leading-none text-ink md:text-[46px]">
               Feeds
             </h1>
           </div>
@@ -312,7 +305,7 @@ function FeedsPage() {
           ) : null}
           <Button
             variant="secondary"
-            className="ml-auto shrink-0 rounded-full"
+            className="ml-auto shrink-0"
             onPress={() => updateSearch({ manage: !search.manage })}
           >
             {search.manage ? "Return to river" : "Manage subscriptions"}
@@ -399,7 +392,7 @@ function FeedsPage() {
             tabIndex={-1}
             aria-label="Entry list"
             hidden={isMobile && search.entry !== undefined}
-            className="min-h-0 overflow-y-auto rounded-2xl bg-raise p-3 outline-none md:p-4"
+            className="min-h-0 overflow-y-auto bg-raise p-3 outline-none md:p-4"
           >
             <FeedRiver
               filters={filters}

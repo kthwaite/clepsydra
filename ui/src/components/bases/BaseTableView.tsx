@@ -20,7 +20,6 @@ import type {
   QueryRow,
 } from "#/api/bases";
 import { FooterControls } from "#/components/codex/FooterControls";
-import { Tick } from "#/components/codex/Tick";
 import { Button, buttonStyles } from "#/components/ui/button";
 import {
   type DataColumn,
@@ -199,7 +198,7 @@ function AggregateChips({
         return (
           <span
             key={aggregateRow?.id ?? `aggregate-${index}`}
-            className="inline-flex h-6 items-center gap-1.5 rounded-full bg-sink px-2.5 text-[12px] text-ink-2 tabular-nums"
+            className="inline-flex h-6 items-center gap-1.5 bg-sink px-2.5 text-[12px] text-ink-2 tabular-nums"
           >
             {label} {formatted}
           </span>
@@ -1194,8 +1193,7 @@ const ReadyBaseTableView = forwardRef<
         resizable: !title,
         sortable: columnAllowsSorting(column),
         rowHeader: column === firstVisibleColumn,
-        cellClassName:
-          "relative align-middle first:rounded-l-[10px] last:rounded-r-[10px]",
+        cellClassName: "relative align-middle",
       };
     });
 
@@ -1391,7 +1389,7 @@ const ReadyBaseTableView = forwardRef<
       "relative flex items-center px-0.5 text-[13.5px]",
       screen ? "h-11" : "h-8",
       active
-        ? "font-medium text-ink after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent"
+        ? "font-medium text-ink after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-accent"
         : "text-mute hover:text-ink",
     );
   const viewsNav = (
@@ -1544,10 +1542,7 @@ const ReadyBaseTableView = forwardRef<
     return (
       <section ref={viewRootRef} tabIndex={-1} className="grid gap-3">
         {viewsNav}
-        <p
-          role="status"
-          className="rounded-xl bg-sink px-4 py-3 text-sm text-ink-2"
-        >
+        <p role="status" className="bg-sink px-4 py-3 text-sm text-ink-2">
           Newer client required to display the “{view.layout}” layout.
         </p>
         {toolbarActions}
@@ -1571,15 +1566,9 @@ const ReadyBaseTableView = forwardRef<
             )}
           >
             <div className="flex flex-col gap-2">
-              <span className="flex items-center gap-2.5">
-                <Tick />
-                <span className="font-serif text-[19px] italic text-mute">
-                  Base
-                </span>
-              </span>
               <h1
                 className={cn(
-                  "font-serif leading-none tracking-[-0.015em] text-ink",
+                  "font-black tracking-[-0.04em] leading-none text-ink",
                   dense ? "text-[44px]" : "text-[52px]",
                 )}
               >
@@ -1682,7 +1671,7 @@ const ReadyBaseTableView = forwardRef<
               placeholder="Search rows"
               value={search}
               className={cn(
-                "min-w-32 rounded-full bg-sink px-3 py-1.5 text-sm",
+                "min-w-32 bg-sink px-3 py-1.5 text-sm",
                 FOCUS_RING_NATIVE,
               )}
               onChange={(event) => onSearchChange(event.target.value)}
@@ -1782,27 +1771,18 @@ const ReadyBaseTableView = forwardRef<
       ) : null}
 
       {memberNotice ? (
-        <p
-          role="status"
-          className="rounded-xl bg-sink px-4 py-2.5 text-[13px] text-mute"
-        >
+        <p role="status" className="bg-sink px-4 py-2.5 text-[13px] text-mute">
           {memberNotice}
         </p>
       ) : null}
 
       {viewError ? (
-        <p
-          role="alert"
-          className="rounded-xl bg-sink px-4 py-2.5 text-[13px] text-warn"
-        >
+        <p role="alert" className="bg-sink px-4 py-2.5 text-[13px] text-warn">
           View failed: {viewError}
         </p>
       ) : null}
       {rowActionError ? (
-        <p
-          role="alert"
-          className="rounded-xl bg-sink px-4 py-2.5 text-[13px] text-warn"
-        >
+        <p role="alert" className="bg-sink px-4 py-2.5 text-[13px] text-warn">
           {rowActionError}
         </p>
       ) : null}
@@ -1819,7 +1799,7 @@ const ReadyBaseTableView = forwardRef<
         <p
           role="status"
           aria-label={compact ? "Result window" : "Result limit"}
-          className="rounded-xl bg-sink px-4 py-2.5 text-[13px] text-mute"
+          className="bg-sink px-4 py-2.5 text-[13px] text-mute"
         >
           {capStatus}
         </p>
@@ -1835,7 +1815,7 @@ const ReadyBaseTableView = forwardRef<
         <p
           role="status"
           aria-label="Empty view"
-          className="rounded-xl bg-sink px-4 py-2.5 text-[13px] text-mute"
+          className="bg-sink px-4 py-2.5 text-[13px] text-mute"
         >
           {searchApplied
             ? "No rows match your search."
@@ -1934,7 +1914,7 @@ const ReadyBaseTableView = forwardRef<
                           aria-controls={panelId}
                           onPress={() => groupCollapse.toggle(identity)}
                           className={cn(
-                            "h-auto gap-2 px-1 py-0 font-serif font-normal italic text-ink",
+                            "h-auto gap-2 px-1 py-0 font-[800] tracking-[-0.025em] text-ink",
                             dense ? "text-[18px]" : "text-[21px]",
                           )}
                         >
@@ -2024,7 +2004,7 @@ const ReadyBaseTableView = forwardRef<
           // The row reads as "+ Add member…"; its name stays plain for
           // assistive technology and matches the toolbar action.
           aria-label={`Add member to ${definition.name}`}
-          className="w-full justify-start rounded-[10px] px-3 text-[13px] text-mute hover:text-ink"
+          className="w-full justify-start px-3 text-[13px] text-mute hover:text-ink"
           isDisabled={memberAddDisabled}
           aria-describedby={memberBlocker ? memberBlockerId : undefined}
           onPress={() => {

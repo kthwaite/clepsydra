@@ -106,7 +106,7 @@ export function ArchiveBanner({ title, path, archive }: ArchiveBannerProps) {
           to="/pages/$"
           params={{ _splat: path }}
           className={cn(
-            "flex shrink-0 items-center gap-1.5 rounded-sm text-[13px] text-ink-2 hover:text-ink",
+            "flex shrink-0 items-center gap-1.5 text-[13px] text-ink-2 hover:text-ink",
             FOCUS_RING_NATIVE,
           )}
         >
@@ -133,7 +133,7 @@ export function ArchiveBanner({ title, path, archive }: ArchiveBannerProps) {
                 target="_blank"
                 rel="noreferrer"
                 className={cn(
-                  "flex min-w-0 items-center gap-1.5 rounded-sm text-[12.5px] text-accent hover:underline hover:underline-offset-4",
+                  "flex min-w-0 items-center gap-1.5 text-[12.5px] text-accent hover:underline hover:underline-offset-4",
                   FOCUS_RING_NATIVE,
                 )}
                 aria-label={`Open live page: ${archive.url}`}

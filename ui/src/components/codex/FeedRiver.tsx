@@ -202,7 +202,7 @@ export function FeedRiver({
       <div
         role="status"
         aria-label="Loading feed entries"
-        className="rounded-xl bg-sink px-4 py-6 text-center text-[13.5px] text-mute"
+        className="bg-sink px-4 py-6 text-center text-[13.5px] text-mute"
       >
         Loading feed entries…
       </div>
@@ -221,7 +221,7 @@ export function FeedRiver({
       {!compact && feedsQuery.isError ? (
         <div
           role="alert"
-          className="mb-3 rounded-xl bg-sink px-4 py-3 text-[13.5px] text-hot"
+          className="mb-3 bg-sink px-4 py-3 text-[13.5px] text-hot"
         >
           {errorMessage(
             feedsQuery.error,
@@ -232,7 +232,7 @@ export function FeedRiver({
       {entriesQuery.isError ? (
         <div
           role="alert"
-          className="mb-3 rounded-xl bg-sink px-4 py-3 text-[13.5px] text-hot"
+          className="mb-3 bg-sink px-4 py-3 text-[13.5px] text-hot"
         >
           {errorMessage(
             entriesQuery.error,
@@ -243,7 +243,7 @@ export function FeedRiver({
       {patchEntry.error ? (
         <div
           role="alert"
-          className="mb-3 rounded-xl bg-sink px-4 py-3 text-[13.5px] text-hot"
+          className="mb-3 bg-sink px-4 py-3 text-[13.5px] text-hot"
         >
           {errorMessage(
             patchEntry.error,
@@ -254,7 +254,7 @@ export function FeedRiver({
       {markEntriesRead.error ? (
         <div
           role="alert"
-          className="mb-3 rounded-xl bg-sink px-4 py-3 text-[13.5px] text-hot"
+          className="mb-3 bg-sink px-4 py-3 text-[13.5px] text-hot"
         >
           {errorMessage(
             markEntriesRead.error,
@@ -264,7 +264,7 @@ export function FeedRiver({
       ) : null}
 
       {!entriesQuery.isError && visibleEntries.length === 0 ? (
-        <div className="rounded-xl bg-sink px-4 py-8 text-center">
+        <div className="bg-sink px-4 py-8 text-center">
           <p className="text-[15px] font-medium text-ink">
             {emptyTitle(filters.view)}
           </p>
@@ -318,7 +318,7 @@ export function FeedRiver({
             >
               <h2
                 id={`feed-day-${key}`}
-                className="font-serif text-[17px] italic text-mute"
+                className="font-[800] tracking-[-0.025em] text-[17px] text-mute"
               >
                 {label}
               </h2>
@@ -462,7 +462,7 @@ function EntrySelectionRow({
       aria-current={isSelected ? "true" : undefined}
       aria-labelledby={titleId}
       className={cn(
-        "min-w-0 rounded-xl",
+        "min-w-0",
         isSelected && "bg-accent-tint",
         isDeparting && "cl-feed-exit",
       )}
@@ -470,7 +470,7 @@ function EntrySelectionRow({
       <h3 id={titleId} className="m-0">
         <AriaButton
           data-feed-entry-id={entry.id}
-          className="group grid w-full min-w-0 grid-cols-[7px_minmax(0,1fr)_auto] items-start gap-3 rounded-xl px-3 py-3 text-left outline-none hover:bg-sink focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent md:px-3.5"
+          className="group grid w-full min-w-0 grid-cols-[7px_minmax(0,1fr)_auto] items-start gap-3 px-3 py-3 text-left outline-none hover:bg-sink focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent md:px-3.5"
           onPress={onSelect}
         >
           <span
@@ -564,7 +564,7 @@ function EntryRow({
                 target="_blank"
                 rel="noreferrer"
                 onClick={onOpenOriginal}
-                className="rounded-sm outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent"
+                className="outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent"
               >
                 {entry.title}
               </a>
@@ -663,7 +663,7 @@ function TagEditor({
   const [value, setValue] = useState(entry.tags.join(", "));
   return (
     <form
-      className="mt-3 grid gap-2 rounded-xl bg-sink p-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+      className="mt-3 grid gap-2 bg-sink p-3 sm:grid-cols-[minmax(0,1fr)_auto]"
       onSubmit={(event) => {
         event.preventDefault();
         void onSave(normalizeFeedEntryTags(value));
@@ -675,7 +675,7 @@ function TagEditor({
           disabled={isPending}
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          className="mt-1 block h-9 w-full min-w-0 rounded-full bg-raise px-3 text-[13.5px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="mt-1 block h-9 w-full min-w-0 bg-raise px-3 text-[13.5px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent"
           placeholder="reading, systems"
         />
       </label>

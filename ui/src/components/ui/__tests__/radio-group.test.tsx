@@ -11,7 +11,7 @@ describe("RadioGroup", () => {
         <Radio value="b">Beta</Radio>
       </RadioGroup>,
     );
-    expect(screen.getByText("Mode")).toBeDefined();
+    expect(screen.getByRole("radiogroup", { name: "Mode" })).toBeVisible();
     expect(screen.getByRole("radio", { name: "Alpha" })).toBeDefined();
     expect(screen.getByRole("radio", { name: "Beta" })).toBeDefined();
   });
@@ -47,7 +47,9 @@ describe("RadioGroup", () => {
         <Radio value="a">Alpha</Radio>
       </RadioGroup>,
     );
-    expect(screen.getByText("Pick one")).toBeDefined();
+    expect(
+      screen.getByRole("radiogroup", { name: "Mode" }),
+    ).toHaveAccessibleDescription("Pick one");
   });
 
   it("stays a plain row unless segmented, so callers' chips can fill it", () => {
@@ -60,8 +62,5 @@ describe("RadioGroup", () => {
     );
     const group = screen.getByRole("radiogroup", { name: "Priority" });
     expect(group.querySelector("[data-slot=segment-track]")).toBeNull();
-    const row = screen.getByRole("radio", { name: "Alpha" }).closest("label")
-      ?.parentElement as HTMLElement;
-    expect(row.className).not.toMatch(/w-fit|bg-sink|rounded-full/);
   });
 });

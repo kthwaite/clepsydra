@@ -170,7 +170,7 @@ export class MiniAsciiAnimation {
     this.rows = options.rows ?? 30;
     this.background = options.background ?? "#061434";
     this.textColor = options.textColor ?? "hsl(220, 48%, 58%)";
-    this.fontFamily = options.fontFamily ?? "monospace";
+    this.fontFamily = options.fontFamily ?? '"Satoshi", sans-serif';
     this.speed = options.speed ?? 1;
     this.swirlStrength = options.swirlStrength ?? 5.5;
     this.spiralArms = options.spiralArms ?? 3;

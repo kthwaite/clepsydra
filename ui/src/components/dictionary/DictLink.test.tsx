@@ -91,7 +91,7 @@ describe("DictLink", () => {
     );
 
     const headword = await screen.findByText("Halcyon");
-    expect(headword).toHaveClass("font-serif");
+    expect(headword).toBeVisible();
     expect(screen.getByText("a.")).toBeVisible();
     expect(screen.getByText("Calm; peaceful; undisturbed.")).toBeVisible();
 

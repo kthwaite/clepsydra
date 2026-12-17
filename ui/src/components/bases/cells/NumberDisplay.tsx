@@ -53,7 +53,7 @@ export function NumberDisplay({
         className={
           definition.display === "ring"
             ? "h-5 w-5 shrink-0 rounded-full"
-            : "h-1.5 min-w-8 flex-1 overflow-hidden rounded-full bg-sink"
+            : "h-1.5 min-w-8 flex-1 overflow-hidden bg-sink"
         }
         style={
           definition.display === "ring"
@@ -66,7 +66,7 @@ export function NumberDisplay({
       >
         {definition.display === "bar" ? (
           <span
-            className="block h-full rounded-full bg-accent"
+            className="block h-full bg-accent"
             style={{ width: `${fraction * 100}%` }}
           />
         ) : null}

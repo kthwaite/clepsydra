@@ -176,14 +176,14 @@ export function AttachmentManager({
   return (
     <section aria-label="Attachments" className="text-[13.5px] text-ink-2">
       {protectedPage ? (
-        <p className="mb-3 rounded-[12px] bg-hot/5 px-3 py-2 text-warn">
+        <p className="mb-3 bg-hot/5 px-3 py-2 text-warn">
           Attachments are not encrypted. Only the note body is protected.
         </p>
       ) : null}
       {missingReferences.length ? (
         <section
           aria-label="Plaintext attachment references"
-          className="mb-3 rounded-[12px] bg-hot/5 px-3 py-2 text-warn"
+          className="mb-3 bg-hot/5 px-3 py-2 text-warn"
         >
           <p className="font-medium">Plaintext attachment references</p>
           <p>These references do not match the current attachment inventory:</p>
@@ -196,7 +196,7 @@ export function AttachmentManager({
       ) : null}
 
       <div className="mb-3">
-        <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-sink px-4 text-[13.5px] text-ink transition-colors hover:text-accent focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 focus-within:ring-offset-ground">
+        <label className="inline-flex h-9 cursor-pointer items-center gap-2 bg-sink px-4 text-[13.5px] text-ink transition-colors hover:text-accent focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 focus-within:ring-offset-ground">
           <Upload aria-hidden size={14} />
           {upload.isPending ? "Uploading…" : "Upload"}
           <input
@@ -225,7 +225,7 @@ export function AttachmentManager({
           type="button"
           onClick={() => setShowAll((current) => !current)}
           className={cn(
-            "mb-2 cursor-pointer rounded text-[13px] text-accent hover:underline",
+            "mb-2 cursor-pointer text-[13px] text-accent hover:underline",
             FOCUS_RING_NATIVE,
           )}
         >
@@ -253,10 +253,7 @@ export function AttachmentManager({
             const pendingDelete = deletePath === attachment.path;
             const Icon = isImage(attachment) ? Image : File;
             return (
-              <li
-                key={attachment.path}
-                className="rounded-[12px] bg-raise px-3 py-2"
-              >
+              <li key={attachment.path} className="bg-raise px-3 py-2">
                 <div className="flex min-w-0 items-start gap-2">
                   <Icon
                     aria-hidden
@@ -269,7 +266,7 @@ export function AttachmentManager({
                       target="_blank"
                       rel="noopener noreferrer"
                       className={cn(
-                        "block truncate rounded text-ink hover:underline",
+                        "block truncate text-ink hover:underline",
                         FOCUS_RING_NATIVE,
                       )}
                     >
@@ -297,7 +294,7 @@ export function AttachmentManager({
                         type="button"
                         aria-label={`Attach ${attachment.name} to page`}
                         className={cn(
-                          "cursor-pointer rounded text-[13px] text-accent hover:underline",
+                          "cursor-pointer text-[13px] text-accent hover:underline",
                           FOCUS_RING_NATIVE,
                         )}
                         onClick={() => {
@@ -316,7 +313,7 @@ export function AttachmentManager({
                     <button
                       type="button"
                       className={cn(
-                        "inline-flex cursor-pointer items-center gap-1 rounded text-[13px] text-accent hover:underline",
+                        "inline-flex cursor-pointer items-center gap-1 text-[13px] text-accent hover:underline",
                         FOCUS_RING_NATIVE,
                       )}
                       onClick={() => {
@@ -342,7 +339,7 @@ export function AttachmentManager({
                       <button
                         type="button"
                         className={cn(
-                          "cursor-pointer rounded text-[13px] text-hot hover:underline",
+                          "cursor-pointer text-[13px] text-hot hover:underline",
                           FOCUS_RING_NATIVE,
                         )}
                         disabled={remove.isPending}
@@ -353,7 +350,7 @@ export function AttachmentManager({
                       <button
                         type="button"
                         className={cn(
-                          "cursor-pointer rounded text-[13px] text-mute hover:text-ink",
+                          "cursor-pointer text-[13px] text-mute hover:text-ink",
                           FOCUS_RING_NATIVE,
                         )}
                         onClick={() => setDeletePath(null)}
@@ -366,7 +363,7 @@ export function AttachmentManager({
                       type="button"
                       aria-label={`Delete ${attachment.name}`}
                       className={cn(
-                        "ml-auto inline-flex cursor-pointer items-center rounded text-mute transition-colors hover:text-hot",
+                        "ml-auto inline-flex cursor-pointer items-center text-mute transition-colors hover:text-hot",
                         FOCUS_RING_NATIVE,
                       )}
                       onClick={() => setDeletePath(attachment.path)}

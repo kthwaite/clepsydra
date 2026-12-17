@@ -1,7 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import type { BaseListResponse } from "#/api/bases";
 import { BasesIndex, BasesIndexView } from "#/components/bases/BasesIndex";
 
@@ -57,7 +65,7 @@ function deferred<T>() {
 }
 
 describe("BasesIndexView", () => {
-  it("titles the registry in serif under a Registry eyebrow", () => {
+  it("names the Bases screen", () => {
     render(
       <BasesIndexView
         bases={[readingLog]}
@@ -70,8 +78,7 @@ describe("BasesIndexView", () => {
     );
     expect(
       screen.getByRole("heading", { level: 1, name: "Bases" }),
-    ).toHaveClass("font-serif");
-    expect(screen.getByText("Registry")).toBeVisible();
+    ).toBeVisible();
   });
 
   it("explains non-owning bases and offers creation when empty", () => {

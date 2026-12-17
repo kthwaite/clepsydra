@@ -467,7 +467,7 @@ function BaseCsvImportDialog({
         )}
         {draft && (
           <section aria-label="Base destination" className="space-y-2 text-sm">
-            <h3 className="font-serif text-xl italic text-ink">
+            <h3 className="font-[800] tracking-[-0.025em] text-xl text-ink">
               {created ? "Created Base" : "Proposed Base"}:{" "}
               {draft.definition.name}
             </h3>
@@ -489,7 +489,7 @@ function BaseCsvImportDialog({
         )}
         {mappings.length > 0 && (
           <section aria-label="Column mapping" className="space-y-3">
-            <h3 className="font-serif text-xl italic text-ink">
+            <h3 className="font-[800] tracking-[-0.025em] text-xl text-ink">
               Column mapping
             </h3>
             <p className="text-sm text-mute">
@@ -500,7 +500,7 @@ function BaseCsvImportDialog({
             {mappings.map((mapping) => (
               <div
                 key={mapping.column}
-                className="grid gap-2 rounded-xl bg-ground p-3 sm:grid-cols-2"
+                className="grid gap-2 bg-ground p-3 sm:grid-cols-2"
               >
                 <Select
                   label={`Map column ${mapping.column + 1}: ${mapping.header}`}
@@ -564,7 +564,7 @@ function BaseCsvImportDialog({
             )}
             {preview.declarations.length > 0 && (
               <section aria-label="Proposed properties" className="space-y-2">
-                <h3 className="font-serif text-xl italic text-ink">
+                <h3 className="font-[800] tracking-[-0.025em] text-xl text-ink">
                   Proposed properties
                 </h3>
                 <ul className="space-y-1 text-sm">
@@ -585,7 +585,7 @@ function BaseCsvImportDialog({
             )}
             {preview.diagnostics.length > 0 && (
               <section aria-label="Import diagnostics" className="space-y-2">
-                <h3 className="font-serif text-xl italic text-ink">
+                <h3 className="font-[800] tracking-[-0.025em] text-xl text-ink">
                   Import blocked
                 </h3>
                 <ul className="space-y-1 text-sm text-hot">
@@ -599,7 +599,7 @@ function BaseCsvImportDialog({
                 </ul>
               </section>
             )}
-            <div className="max-h-80 overflow-auto rounded-xl bg-ground p-3">
+            <div className="max-h-80 overflow-auto bg-ground p-3">
               <table className="w-full text-left text-sm">
                 <caption className="pb-3 text-left text-mute">
                   Preview: {preview.rows.length} rows. All rows must validate
@@ -664,7 +664,7 @@ function BaseCsvImportDialog({
         )}
         {outcomes.length > 0 && (
           <section aria-label="Import outcomes" className="space-y-3">
-            <h3 className="font-serif text-xl italic text-ink">
+            <h3 className="font-[800] tracking-[-0.025em] text-xl text-ink">
               Import outcomes
             </h3>
             <p role="status">

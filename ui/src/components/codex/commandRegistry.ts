@@ -246,7 +246,7 @@ export const STATIC_COMMANDS: readonly StaticCommandDescriptor[] = [
   },
   {
     id: "app.themeToggle",
-    title: "Toggle bone / night mode",
+    title: "Toggle light / dark mode",
     shortcut: "app.themeToggle",
     action: "toggle-theme",
   },

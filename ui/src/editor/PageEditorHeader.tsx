@@ -17,7 +17,7 @@ interface PageEditorHeaderProps {
   derivedTags?: string[];
   onTagsChange: (tags: string[]) => void;
   aliases: string[];
-  onAliasesChange: (aliases: string[]) => void;
+  onAliasesChange?: (aliases: string[]) => void;
   /** Flush a save immediately — wired to title/tag blur. */
   onSaveNow?: () => void | Promise<void>;
   /** When set, the title renders as this static text and cannot be edited
@@ -35,7 +35,7 @@ function filename(path: string): string {
 }
 
 /**
- * The Raw Markdown toggle: a 32px round ghost icon button with a tooltip.
+ * The Raw Markdown toggle: an icon button with a tooltip.
  * Shared by `PageEditorHeader` and Folio's `ReadOnlyPageHeader`.
  */
 export function RawMarkdownButton({ onPress }: { onPress: () => void }) {
@@ -89,7 +89,7 @@ export function PageEditorHeader({
   };
 
   return (
-    <div className="pb-4 max-md:flex max-md:flex-col max-md:gap-3">
+    <div className="max-md:flex max-md:flex-col max-md:gap-3">
       {encrypted && onRequestLock ? (
         <div className="mb-2 flex items-center justify-end gap-2 max-md:mb-0 max-md:min-h-11 max-md:w-full max-md:justify-between">
           <span className="text-[13px] text-mute">Encrypted</span>
@@ -112,7 +112,7 @@ export function PageEditorHeader({
       ) : null}
       <div className="flex items-start gap-2">
         {readOnlyTitle !== undefined ? (
-          <h1 className="min-w-0 w-full flex-1 font-serif text-[clamp(44px,4.2vw,60px)] font-normal leading-[1.02] max-md:text-[38px] max-md:leading-[1.04] tracking-[-0.015em] text-ink">
+          <h1 className="-ml-0.5 min-w-0 w-full flex-1 break-words text-[52px] font-black leading-[1.08] tracking-[-0.04em] text-ink max-md:text-[38px]">
             {readOnlyTitle}
           </h1>
         ) : (
@@ -130,8 +130,8 @@ export function PageEditorHeader({
               }
             }}
             placeholder={filename(path)}
-            // Instrument Serif's descenders extend below this tight line box.
-            className="field-sizing-content block min-w-0 w-full max-w-full flex-1 resize-none overflow-hidden whitespace-pre-wrap break-words bg-transparent pb-[0.15em] font-serif text-[clamp(44px,4.2vw,60px)] font-normal leading-[1.02] max-md:text-[38px] max-md:leading-[1.04] tracking-[-0.015em] text-ink outline-none placeholder:text-faint max-md:min-h-11"
+            // Keep the descenders inside the clipped textarea's content box.
+            className="field-sizing-content -ml-0.5 block min-w-0 w-full max-w-full flex-1 resize-none overflow-hidden whitespace-pre-wrap break-words bg-transparent pb-[0.15em] text-[52px] font-black leading-[1.08] tracking-[-0.04em] text-ink outline-none placeholder:text-faint focus-visible:outline-2 focus-visible:outline-offset-2 max-md:min-h-11 max-md:text-[38px]"
           />
         )}
         {onOpenRawMarkdown ? (
@@ -152,11 +152,12 @@ export function PageEditorHeader({
         onRetrySuggestions={onRetryTagSuggestions}
         onChange={onTagsChange}
         onBlur={flush}
+        hideLabel
         placeholder="Add tag..."
-        className="mt-2 max-md:mt-0 max-md:w-full"
+        className="folio-tags"
       />
 
-      {(aliases.length > 0 || tags.length > 0) && (
+      {onAliasesChange && (
         <TagInput
           label="Aliases"
           values={aliases}

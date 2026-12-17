@@ -11,18 +11,18 @@ const preview: Preview = {
       },
     },
     backgrounds: {
-      default: "bone",
+      default: "light",
       values: [
-        { name: "charcoal", value: "#151412" },
-        { name: "bone", value: "#f4efe4" },
+        { name: "dark", value: "#101010" },
+        { name: "light", value: "#ffffff" },
       ],
     },
   },
   decorators: [
     (Story, context) => {
-      // Mirror the app: charcoal is the base palette; the "bone" toolbar bg
+      // Mirror the app: dark is the base palette; the "light" toolbar bg
       // also flips the document to light mode so components render in-context.
-      const paper = context.globals.backgrounds?.value !== "#151412";
+      const paper = context.globals.backgrounds?.value !== "#101010";
       document.documentElement.classList.toggle("paper", paper);
       return createElement(
         "div",

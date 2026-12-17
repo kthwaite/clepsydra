@@ -10,7 +10,7 @@ export interface AiConversationControlsProps {
 
 /** One segment of the Read / Edit track; the pressed one is raised. */
 const SEGMENT = cn(
-  "h-8 cursor-pointer rounded-full px-3.5 text-[13px] text-mute transition-colors hover:text-ink aria-pressed:bg-raise aria-pressed:text-ink aria-pressed:shadow-sm max-md:h-11",
+  "h-8 cursor-pointer px-3.5 text-[13px] text-mute transition-colors hover:text-ink aria-pressed:bg-ink aria-pressed:text-ground max-md:h-11",
   FOCUS_RING_NATIVE,
 );
 
@@ -21,7 +21,7 @@ export function AiConversationControls({
 }: AiConversationControlsProps) {
   return (
     <div className="my-4 flex flex-wrap items-center justify-between gap-3">
-      <fieldset className="m-0 inline-flex min-w-0 gap-0.5 rounded-full bg-sink p-0.5">
+      <fieldset className="m-0 inline-flex min-w-0 gap-0.5 bg-sink p-0.5">
         <legend className="sr-only">Conversation mode</legend>
         <button
           type="button"

@@ -21,7 +21,7 @@ type Rail = {
   onResizeStart: (e: React.PointerEvent) => void;
 };
 
-function readNum(key: string, fallback: number): number {
+function readNum(key: string): number | undefined {
   try {
     const raw = window.localStorage.getItem(key);
     if (raw) {
@@ -31,7 +31,7 @@ function readNum(key: string, fallback: number): number {
   } catch {
     // ignore
   }
-  return fallback;
+  return undefined;
 }
 
 function write(key: string, value: string) {
@@ -55,7 +55,8 @@ export function useCollapsibleRail({
 }: Options): Rail {
   const wKey = `${storageKey}.w`;
 
-  const [width, setWidth] = useState<number>(() => readNum(wKey, defaultWidth));
+  const [preference, setWidth] = useState(() => readNum(wKey));
+  const width = preference ?? defaultWidth;
   const collapsed = useFolioRails(
     (s) => s.collapsed[storageKey] ?? s.isCollapsed(storageKey),
   );
@@ -95,15 +96,17 @@ export function useCollapsibleRail({
       setResizing(false);
       drag.current = null;
       setWidth((w) => {
-        write(wKey, String(w));
+        if (w !== undefined) write(wKey, String(w));
         return w;
       });
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
     };
   }, [resizing, side, min, max, wKey]);
 

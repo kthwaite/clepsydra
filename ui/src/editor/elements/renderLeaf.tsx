@@ -7,7 +7,7 @@ export function renderLeaf({ attributes, children, leaf }: RenderLeafProps) {
     children = (
       <code
         spellCheck={false}
-        className="rounded-[5px] bg-sink px-[5px] py-px text-[0.8em] text-ink"
+        className="bg-sink px-[5px] py-px text-[0.8em] text-ink"
       >
         {children}
       </code>

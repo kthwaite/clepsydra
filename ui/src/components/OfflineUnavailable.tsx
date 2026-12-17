@@ -1,4 +1,3 @@
-import { Tick } from "#/components/codex/Tick";
 import { Button } from "#/components/ui/button";
 
 /**
@@ -11,14 +10,8 @@ import { Button } from "#/components/ui/button";
 export function OfflineUnavailable({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 md:px-10 md:py-12">
-      <section className="flex flex-col rounded-2xl bg-sink px-6 pt-6 pb-7 md:px-8 md:pt-7 md:pb-[30px]">
-        <span className="flex items-center gap-2.5">
-          <Tick variant="faint" />
-          <span className="font-serif text-[19px] italic text-mute">
-            Offline
-          </span>
-        </span>
-        <h1 className="mt-3 font-serif text-[36px] leading-[1.05] tracking-[-0.01em] text-ink md:text-[44px]">
+      <section className="flex flex-col bg-sink px-6 pt-6 pb-7 md:px-8 md:pt-7 md:pb-[30px]">
+        <h1 className="mt-3 font-black tracking-[-0.04em] text-[36px] leading-[1.05] text-ink md:text-[44px]">
           Not available offline
         </h1>
         <p className="mt-4 text-[17px] leading-[1.6] text-ink-2">
@@ -27,7 +20,7 @@ export function OfflineUnavailable({ onRetry }: { onRetry: () => void }) {
         <div className="mt-[22px] flex flex-wrap items-center gap-2.5">
           <Button
             onPress={onRetry}
-            className="rounded-full bg-raise font-medium data-[hovered]:bg-raise/70 data-[pressed]:bg-raise/60"
+            className="bg-raise font-medium data-[hovered]:bg-raise/70 data-[pressed]:bg-raise/60"
           >
             Retry
           </Button>

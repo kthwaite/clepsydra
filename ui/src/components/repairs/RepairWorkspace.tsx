@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReferenceIssueFilters } from "#/api/index";
 import { useReferenceIssues } from "#/api/index";
-import { Tick } from "#/components/codex/Tick";
 import { Button } from "#/components/ui/button";
 import { Dialog } from "#/components/ui/dialog";
 import { useMobileLayout } from "#/hooks/useMobileLayout";
@@ -164,13 +163,7 @@ export function RepairWorkspace({
       <header className="px-4 pt-7 md:px-10">
         <div className="flex flex-wrap items-end gap-x-7 gap-y-3">
           <div className="flex flex-col gap-2.5">
-            <p className="flex items-center gap-2.5">
-              <Tick />
-              <span className="font-serif text-[19px] italic leading-none text-mute">
-                Vault index
-              </span>
-            </p>
-            <h1 className="font-serif text-[44px] leading-none tracking-[-0.015em] text-ink md:text-[56px]">
+            <h1 className="font-black tracking-[-0.04em] text-[44px] leading-none text-ink md:text-[46px]">
               Reference repair
             </h1>
           </div>
@@ -182,7 +175,7 @@ export function RepairWorkspace({
         {target ? (
           <p
             role="status"
-            className="mt-4 rounded-xl bg-accent-tint px-4 py-2.5 text-[14px] text-ink-2"
+            className="mt-4 bg-accent-tint px-4 py-2.5 text-[14px] text-ink-2"
           >
             Opened from unresolved target: <code>{target}</code>. Review the
             matching evidence before repairing it.
@@ -215,7 +208,7 @@ export function RepairWorkspace({
           className="flex flex-1 items-center justify-center p-8 text-center outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
         >
           <div>
-            <p className="font-serif text-[22px] text-ink">
+            <p className="font-[800] tracking-[-0.025em] text-[22px] text-ink">
               No reference issues match.
             </p>
             <p className="mt-1.5 text-[13.5px] text-mute">
@@ -305,7 +298,7 @@ export function RepairWorkspace({
               ref={detailRef}
               aria-label="Repair detail"
               tabIndex={-1}
-              className="min-h-0 min-w-0 overflow-y-auto rounded-2xl bg-raise px-6 py-6 outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ground xl:px-8"
+              className="min-h-0 min-w-0 overflow-y-auto bg-raise px-6 py-6 outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ground xl:px-8"
             >
               {selectedIssue ? (
                 <RepairIssueDetail
@@ -317,7 +310,7 @@ export function RepairWorkspace({
               ) : (
                 <div className="flex h-full min-h-48 items-center justify-center text-center">
                   <div>
-                    <p className="font-serif text-[22px] text-ink">
+                    <p className="font-[800] tracking-[-0.025em] text-[22px] text-ink">
                       Select an issue
                     </p>
                     <p className="mt-1.5 max-w-sm text-[13.5px] text-mute">

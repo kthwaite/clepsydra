@@ -21,19 +21,4 @@ describe("IconButton", () => {
     const btn = screen.getByRole("button");
     expect(btn.className).toContain("[&_svg]:h-4");
   });
-
-  it("is a 32px round ghost button with the focus ring", () => {
-    render(
-      <IconButton aria-label="Close">
-        <svg />
-      </IconButton>,
-    );
-    expect(screen.getByRole("button")).toHaveClass(
-      "h-8",
-      "w-8",
-      "rounded-full",
-      "text-mute",
-      "data-[focus-visible]:ring-2",
-    );
-  });
 });

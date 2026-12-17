@@ -1,4 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
 import { useJournalToday } from "#/api/journal";
 import { useAgenda } from "#/api/tasks";
 import { greeting } from "#/components/codex/atrium-data";
@@ -24,19 +25,6 @@ import { localDateKey } from "#/lib/time";
 import { useUiStore } from "#/store/ui";
 
 const DUE_LIMIT = 5;
-
-/** "Good morning" → "Good" + accented "morning." (spec: one italic word). */
-function Greeting({ text }: { text: string }) {
-  const words = text.replace(/[.!?]+$/, "").split(" ");
-  const last = words.pop() ?? "";
-  const end = /[!?]$/.test(text) ? text.match(/[!?]+$/)?.[0] : ".";
-  return (
-    <h1 className="font-serif text-[48px] leading-none tracking-[-0.02em] text-ink">
-      {words.length > 0 && `${words.join(" ")} `}
-      <em className="font-serif italic text-accent">{`${last}${end}`}</em>
-    </h1>
-  );
-}
 
 function readingMeta(row: {
   progress?: number | null;
@@ -71,36 +59,34 @@ export function MobileToday() {
   );
 
   return (
-    <div className="flex flex-col gap-8 px-5 pt-5 pb-10">
-      <div>
-        <div className="flex flex-wrap items-center gap-2 text-[13px] text-mute">
-          <span>{longDate}</span>
-          <span aria-hidden>·</span>
+    <div className="flex min-w-0 flex-col gap-5 pt-5 pr-[max(16px,env(safe-area-inset-right))] pb-8 pl-[max(16px,env(safe-area-inset-left))] text-ink">
+      <header>
+        <h1 className="text-[36px] font-black leading-[1.08] tracking-[-0.04em] text-balance">
+          {greeting(now)}
+        </h1>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-medium text-mute tabular-nums">
+          <time
+            dateTime={today}
+            className="text-base font-bold tracking-[-0.02em] text-ink"
+          >
+            {longDate}
+          </time>
           <WeekProgress week={calendar.week} progress={currentWeekProgress} />
         </div>
-        <div className="mt-2">
-          <Greeting text={greeting(now)} />
-        </div>
-      </div>
-
-      <button
-        type="button"
-        onClick={openInscribe}
-        className={cn(
-          "flex h-[52px] items-center gap-2.5 rounded-full bg-sink pr-2 pl-[18px] text-left text-[15px] text-mute",
-          FOCUS_RING_NATIVE,
-        )}
-      >
-        <span className="flex-1">Capture a thought…</span>
-        <span
-          aria-hidden
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-[20px] text-raise"
+        <button
+          type="button"
+          onClick={openInscribe}
+          className={cn(
+            "mt-4 flex min-h-11 w-full items-center justify-center gap-2 bg-ink px-4 text-[15px] font-bold text-ground hover:underline active:opacity-85",
+            FOCUS_RING_NATIVE,
+          )}
         >
-          +
-        </span>
-      </button>
+          <Plus aria-hidden size={17} />
+          Capture a thought…
+        </button>
+      </header>
 
-      <section className="flex flex-col gap-3">
+      <section className="flex flex-col gap-2">
         <Eyebrow
           label="Journal"
           action={
@@ -111,7 +97,7 @@ export function MobileToday() {
         />
         <p
           className={cn(
-            "ml-[17px] text-[15.5px] leading-[1.6]",
+            "text-[17px] leading-[1.52] tracking-[-0.012em] wrap-anywhere",
             excerpt ? "text-ink-2" : "text-mute",
           )}
         >
@@ -119,7 +105,7 @@ export function MobileToday() {
         </p>
       </section>
 
-      <section className="flex flex-col gap-3.5">
+      <section className="flex min-w-0 flex-col">
         <Eyebrow
           label="Due today"
           action={
@@ -132,7 +118,7 @@ export function MobileToday() {
           }
         />
         {due.length === 0 ? (
-          <p className="ml-[17px] text-[15.5px] text-mute">Nothing due.</p>
+          <p className="pt-2 text-base text-mute">Nothing due.</p>
         ) : (
           due.map((item) => (
             <AgendaRow key={agendaItemKey(item)} item={item} today={today} />
@@ -143,7 +129,7 @@ export function MobileToday() {
       <MobileWordOfTheDay date={today} />
 
       {reading.length > 0 && (
-        <section className="flex flex-col gap-3.5">
+        <section className="flex min-w-0 flex-col">
           <Eyebrow label="Continue reading" />
           {reading.map((row) => (
             <button
@@ -151,14 +137,14 @@ export function MobileToday() {
               type="button"
               onClick={() => openTab("page", row.path, row.title ?? row.path)}
               className={cn(
-                "ml-[17px] flex flex-col gap-[3px] rounded-md text-left",
+                "flex min-h-11 flex-col justify-center border-b border-rule py-2 text-left wrap-anywhere last:border-0 hover:bg-hover active:bg-hover",
                 FOCUS_RING_NATIVE,
               )}
             >
-              <span className="font-serif text-[22px] leading-[1.15] text-ink">
+              <span className="text-[17px] font-bold leading-snug tracking-[-0.02em]">
                 {row.title ?? row.path}
               </span>
-              <span className="text-[12.5px] text-mute">
+              <span className="text-[13px] text-mute tabular-nums">
                 {readingMeta(row)}
               </span>
             </button>

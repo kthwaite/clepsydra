@@ -950,7 +950,7 @@ describe("virtualised rows", () => {
       VIRTUAL.maxHeight,
     );
     vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(
-      34 + MANY.length * VIRTUAL.rowHeight,
+      30 + MANY.length * VIRTUAL.rowHeight,
     );
   }
 
@@ -1060,6 +1060,24 @@ describe("virtualised rows", () => {
     expect(screen.getByRole("row", { name: "Book 13" })).toHaveFocus();
     await userEvent.keyboard("{End}{ArrowUp}");
     expect(screen.getByRole("row", { name: "Book 99" })).toHaveFocus();
+  });
+
+  it("preserves selection and keyboard focus when a selected row re-enters the window", async () => {
+    mockLayout();
+    render(<Harness rows={MANY} virtualize={VIRTUAL} withSelection />);
+    scrollBox();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("checkbox", { name: "Select Book 1" }));
+    screen.getByRole("row", { name: "Book 1" }).focus();
+    await user.keyboard("{End}");
+    expect(screen.queryByRole("row", { name: "Book 1" })).toBeNull();
+    await user.keyboard("{Home}");
+    const first = screen.getByRole("row", { name: "Book 1" });
+    expect(first).toHaveFocus();
+    expect(first).toHaveAttribute("aria-selected", "true");
+    expect(
+      screen.getByRole("checkbox", { name: "Select Book 1" }),
+    ).toBeChecked();
   });
 
   it("renders the capped window while the box has no layout", () => {

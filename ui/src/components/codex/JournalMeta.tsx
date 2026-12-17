@@ -108,7 +108,7 @@ function JournalStreamMeta({
         </Button>
         <Button
           size="sm"
-          className="h-9 rounded-full px-4 text-[14px] font-normal"
+          className="h-9 px-4 text-[14px] font-normal"
           isDisabled={dateKey === todayKey}
           onPress={() => goTo(todayKey)}
         >
@@ -138,7 +138,7 @@ function JournalStreamMeta({
               aria-current={active ? "date" : undefined}
               onClick={() => navigable && goTo(r.dateKey)}
               className={cn(
-                "-ml-2 grid h-[26px] grid-cols-[14px_minmax(0,1fr)_auto] items-center gap-2 rounded-full pr-2.5 pl-2 text-left transition-colors",
+                "-ml-2 grid h-[26px] grid-cols-[14px_minmax(0,1fr)_auto] items-center gap-2 pr-2.5 pl-2 text-left transition-colors",
                 FOCUS_RING_NATIVE,
                 active && "bg-sink",
                 navigable && !active && "cursor-pointer hover:bg-sink/60",
@@ -153,7 +153,7 @@ function JournalStreamMeta({
               />
               <span
                 className={cn(
-                  "font-serif text-[16.5px] leading-none",
+                  "font-[800] tracking-[-0.025em] text-[16.5px] leading-none",
                   active
                     ? "text-ink"
                     : navigable
@@ -174,7 +174,9 @@ function JournalStreamMeta({
       <dl className="m-0 grid grid-cols-[76px_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-[13.5px] leading-[1.4]">
         <dt className="text-mute">Day</dt>
         <dd className="m-0 text-ink">
-          <span className="font-serif text-[18px]">{dayOfYear(date)}</span>
+          <span className="font-[800] tracking-[-0.025em] text-[18px]">
+            {dayOfYear(date)}
+          </span>
           <span className="text-mute"> of {yearDays}</span>
         </dd>
         <dt className="text-mute">State</dt>
@@ -184,7 +186,7 @@ function JournalStreamMeta({
           <button
             type="button"
             className={cn(
-              "rounded-sm text-left",
+              "text-left",
               FOCUS_RING_NATIVE,
               counterpartNavigable
                 ? "cursor-pointer text-accent hover:underline hover:underline-offset-[3px]"

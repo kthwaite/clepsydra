@@ -31,9 +31,8 @@ describe("sky components", () => {
     expect(screen.getByLabelText(/Full · 100%/)).toBeInTheDocument();
   });
 
-  it("renders eight accessible phase ticks (bottom row is decorative)", () => {
+  it("renders eight accessible phase ticks", () => {
     render(<MoonDisc info={GIBBOUS} date={DATE} />);
-    // The bottom gauge is aria-hidden, so only the top row is exposed.
     expect(screen.getAllByRole("button")).toHaveLength(8);
     expect(
       screen.getByRole("button", { name: "First quarter" }),
@@ -53,7 +52,6 @@ describe("sky components", () => {
   it("names a phase in a tooltip on keyboard focus", async () => {
     const user = userEvent.setup();
     render(<MoonDisc info={GIBBOUS} date={DATE} />);
-    // First tab lands on the first top-row tick ("New"); focus opens its tooltip.
     await user.tab();
     expect(screen.getByRole("button", { name: "New" })).toHaveFocus();
     await waitFor(() =>
@@ -72,8 +70,6 @@ describe("sky components", () => {
     const onOpen = vi.fn();
     render(<MoonDisc info={GIBBOUS} date={DATE} onOpen={onOpen} />);
     const disc = screen.getByRole("button", { name: "Moon details" });
-    expect(disc).toHaveClass("rounded-full");
-    expect(disc.className).toContain("data-[focus-visible]:ring-2");
     // The disc is not nested inside a phase tick, nor ticks inside it.
     expect(disc.closest("button")).toBe(disc);
     expect(disc.querySelector("button")).toBeNull();
@@ -93,10 +89,16 @@ describe("sky components", () => {
     expect(container.querySelector("svg")).not.toBeNull();
   });
 
-  it("sets the disc on a sink tile with no border", () => {
-    const { container } = render(<MoonDisc info={GIBBOUS} date={DATE} />);
-    const figure = container.querySelector("figure");
-    expect(figure).toHaveClass("bg-sink", "rounded-xl");
-    expect(figure?.className).not.toMatch(/border/);
+  it("opens with Enter and a touch press", async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    render(<MoonDisc info={GIBBOUS} date={DATE} onOpen={onOpen} />);
+    const disc = screen.getByRole("button", { name: "Moon details" });
+    await user.tab();
+    expect(disc).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(onOpen).toHaveBeenCalledOnce();
+    await user.pointer({ keys: "[TouchA]", target: disc });
+    expect(onOpen).toHaveBeenCalledTimes(2);
   });
 });

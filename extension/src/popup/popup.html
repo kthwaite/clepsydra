@@ -2,231 +2,241 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <title>Save to vault · Clepsydra</title>
   <link rel="stylesheet" href="/styles/clepsydra.css">
   <style>
-    /* Popup-specific layout. The palette, type, controls and focus ring come
-       from /styles/clepsydra.css, which both extension pages share. */
     body {
       width: 320px;
     }
-    .rail-top {
-      padding: 14px 14px 0;
-    }
-    .rail-bottom {
-      padding: 0 14px 12px;
-    }
-    .body {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      padding: 14px;
+    main {
+      padding: 0 16px 14px;
     }
     .captured-indicator {
-      --tone: var(--warn);
+      padding-block: 8px;
+      border-bottom: 1px solid var(--rule);
     }
-    .capture-tags {
+    .capture-tags, .bookmark, .capture {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-    }
-    .capture-tags .field-label {
-      margin-bottom: 0;
-    }
-    /* The eyebrow over the default tags carries the section tick. */
-    #capture-tags-label {
-      display: flex;
-      align-items: center;
       gap: 8px;
+    }
+    .capture-tags {
+      padding-block: 12px;
+      border-bottom: 1px solid var(--rule);
+    }
+    .defaults {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      padding-bottom: 2px;
     }
     .tag-list {
       display: flex;
-      min-height: 22px;
       flex-wrap: wrap;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
+      min-width: 0;
       color: var(--mute);
-      font-size: 12.5px;
+      font-size: 13px;
     }
-    /* An empty live region must not hold open a row of dead space. */
-    .tag-list:empty {
-      min-height: 0;
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      max-width: 100%;
+      font-weight: 650;
+      color: var(--ink-2);
+    }
+    #default-tags .tag::before {
+      content: "#";
+    }
+    #selected-tags .tag {
+      gap: 4px;
+      padding-left: 6px;
+      background: var(--ink);
+      color: var(--ground);
     }
     .tag-remove {
-      height: auto;
+      flex: none;
+      min-height: 24px;
+      min-width: 24px;
       padding: 0;
-      border-radius: 0;
-      background: none;
-      color: var(--mute);
-      font-size: 12.5px;
-      font-weight: 400;
-      line-height: 1;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font-size: 17px;
     }
-    .tag-remove:hover:not(:disabled) {
-      background: none;
-      color: var(--hot);
+    .tag-remove:enabled:hover {
+      color: var(--ink);
     }
-    /* Suggested tags are chips that happen to be buttons: the chip's shape and
-       size win over the quiet button's. */
+    .tag-remove:focus-visible {
+      outline-color: currentColor;
+      outline-offset: -3px;
+    }
     .tag-suggested {
-      height: auto;
-      padding: 2px 8px;
-      border-radius: 9999px;
-      color: var(--ink-2);
-      font-size: 12.5px;
-      font-weight: 400;
-      line-height: 1.4;
+      min-height: 28px;
+      padding: 3px 8px;
+      gap: 4px;
+      text-align: left;
     }
     .tag-suggested::before {
       content: "+";
-      color: var(--accent);
     }
-    .tag-suggested:hover:not(:disabled) {
-      background: var(--accent-tint);
-      color: var(--ink);
-    }
-    /* The one overlay in the popup, so the one place elevation appears. */
     .tag-suggestions {
-      max-height: 132px;
-      margin: 2px 0 0;
-      padding: 4px;
-      border-radius: var(--radius);
+      max-height: 128px;
+      margin: 0;
+      padding: 0;
+      border: 1px solid var(--keyline);
       background: var(--raise);
-      box-shadow: var(--elev-2);
       list-style: none;
       overflow-y: auto;
     }
     .tag-suggestions [role="option"] {
-      padding: 6px 10px;
-      border-radius: 8px;
-      color: var(--ink-2);
+      padding: 5px 10px;
       cursor: pointer;
     }
-    .tag-suggestions [role="option"][aria-selected="true"],
     .tag-suggestions [role="option"]:hover {
-      background: var(--accent-tint);
-      color: var(--ink);
+      background: var(--hover);
     }
-    #capture-btn {
-      width: 100%;
+    .tag-suggestions [role="option"][aria-selected="true"] {
+      background: var(--ink);
+      color: var(--ground);
+    }
+    #suggest-from-page {
+      align-self: flex-start;
+      min-height: 24px;
+      padding: 0;
+      border: none;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      font-size: 13px;
+    }
+    .bookmark {
+      padding-block: 12px 8px;
+    }
+    .optional {
+      color: var(--mute);
+      font-weight: 500;
+    }
+    /* Keep empty live regions mounted without adding a flex gap. */
+    #bookmark-status:empty, #selected-tags:empty {
+      position: absolute;
     }
     .capture-progress {
       height: 4px;
       overflow: hidden;
-      border-radius: 9999px;
       background: var(--sink);
     }
     .capture-progress-fill {
-      width: 0%;
       height: 100%;
-      border-radius: 9999px;
-      background: var(--accent);
-      transition: width 150ms ease-out;
+      background: var(--ink);
     }
     .capture-progress-fill.indeterminate {
       width: 30%;
-      animation: capture-progress-slide 1.2s ease-in-out infinite alternate;
     }
-    @keyframes capture-progress-slide {
-      from { margin-left: 0; }
-      to { margin-left: 70%; }
+    @media (prefers-reduced-motion: no-preference) {
+      .capture-progress-fill {
+        transition: width 150ms ease-out;
+      }
+      .capture-progress-fill.indeterminate {
+        animation: capture-progress-slide 1.2s ease-in-out infinite alternate;
+      }
+      @keyframes capture-progress-slide {
+        from { transform: translateX(0); }
+        to { transform: translateX(233.33%); }
+      }
     }
-    /* Tones: mute reads, accent works, ok settles, warn hesitates, hot fails.
-       popup.ts shows the panel by setting display itself. */
-    .capture-status {
+    .capture-status, .error {
       display: none;
     }
-    .capture-status[data-tone="reading"] { --tone: var(--mute); }
-    .capture-status[data-tone="processing"] { --tone: var(--accent); }
-    .capture-status[data-tone="success"] { --tone: var(--ok); }
-    .capture-status[data-tone="conflict"] { --tone: var(--warn); }
-    .capture-status[data-tone="error"] { --tone: var(--hot); }
-    .capture-link {
-      display: inline-block;
-      align-self: flex-start;
+    .capture-link, .settings-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
       font-size: 13px;
     }
-    .error {
-      display: none;
-      --tone: var(--hot);
+    .capture-link {
+      align-self: flex-start;
     }
     .status {
       display: flex;
       min-width: 0;
       flex: 1;
-      align-items: center;
-      gap: 8px;
-      color: var(--mute);
-      font-size: 12.5px;
+      align-items: baseline;
+      gap: 6px;
     }
-    /* Status dot — the app's 7px round StatusDot, faint until reachability
-       is known. */
     .dot {
       flex: none;
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--faint);
+      width: 12px;
+      color: var(--ink);
     }
-    .dot.connected { background: var(--accent); }
-    .dot.disconnected { background: var(--hot); }
+    .dot:not(.connected)::before {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border: 1px solid currentColor;
+      content: "";
+    }
+    .dot.disconnected::before {
+      transform: rotate(45deg);
+      background: currentColor;
+    }
     #status-text {
       min-width: 0;
       overflow-wrap: anywhere;
-    }
-    /* 24px keeps the link a usable pointer target in a text-sized footer. */
-    .settings-link {
-      display: inline-flex;
-      min-height: 24px;
-      flex: none;
-      align-items: center;
-      border-bottom: none;
-      color: var(--mute);
-      font-size: 12.5px;
-    }
-    .settings-link:hover {
-      background: none;
-      color: var(--accent);
     }
   </style>
 </head>
 <body>
   <header class="rail rail-top">
-    <div class="wordmark">Clepsydra</div>
-    <div class="rail-label">Save to vault</div>
+    <div class="wordmark">
+      <svg width="23" height="23" viewBox="0 0 96 96" fill="currentColor" aria-hidden="true">
+        <path d="M5 6H91C86 24 69 35 48 35S10 24 5 6Z"/>
+        <circle cx="48" cy="50" r="9"/>
+        <path d="M4 45H24A24 24 0 0 0 72 45H92A44 44 0 0 1 4 45Z"/>
+      </svg>
+      Clepsydra
+    </div>
+    <h1 class="rail-label">Save to vault</h1>
   </header>
-  <main class="body">
+  <main>
     <div class="captured-indicator panel" id="captured-indicator" hidden></div>
-    <section class="capture-tags" aria-labelledby="capture-tags-label">
-      <div id="capture-tags-label" class="field-label"><span class="tick" aria-hidden="true"></span>Defaults</div>
-      <div id="default-tags" class="tag-list" aria-live="polite">Loading…</div>
+    <section class="capture-tags" aria-label="Tags">
+      <div class="defaults">
+        <div id="capture-tags-label" class="field-label">Defaults</div>
+        <div id="default-tags" class="tag-list" aria-labelledby="capture-tags-label" aria-live="polite">Loading…</div>
+      </div>
       <label class="field-label" for="additional-tags">Additional tags</label>
       <div id="selected-tags" class="tag-list" aria-live="polite"></div>
       <input id="additional-tags" type="text" autocomplete="off" role="combobox"
              aria-expanded="false" aria-controls="tag-suggestions" aria-autocomplete="list"
              placeholder="research, reading" aria-describedby="additional-tags-help">
-      <ul id="tag-suggestions" class="tag-suggestions" role="listbox" hidden></ul>
+      <ul id="tag-suggestions" class="tag-suggestions" role="listbox" aria-label="Matching tags" hidden></ul>
       <div id="suggested-tags" class="tag-list" role="group" aria-label="Suggested from this page" hidden></div>
       <p id="additional-tags-help" class="field-help">Tags apply to this capture or bookmark.</p>
       <button id="suggest-from-page" type="button" hidden>Read page for tag suggestions</button>
     </section>
-    <label class="field-label" for="bookmark-annotation">Bookmark annotation (optional)</label>
-    <textarea id="bookmark-annotation" rows="2"></textarea>
-    <button type="button" id="bookmark-btn" disabled>Bookmark this page</button>
-    <div id="bookmark-status" role="status" aria-live="polite" aria-atomic="true"></div>
-    <a class="capture-link" id="bookmark-link" hidden target="_blank" rel="noopener">Open bookmark Folio</a>
-    <button id="capture-btn" class="btn-primary">Capture this page</button>
-    <div class="capture-progress" id="capture-progress" hidden
-         role="progressbar" aria-label="Capture progress"
-         aria-valuemin="0" aria-valuemax="100">
-      <div class="capture-progress-fill" id="capture-progress-fill"></div>
-    </div>
-    <div class="capture-status panel" id="capture-status" role="status" aria-live="polite" aria-atomic="true"></div>
-    <a class="capture-link" id="capture-link" hidden target="_blank" rel="noopener">View in Clepsydra</a>
-    <div class="error panel" id="error-msg" role="alert"></div>
+    <section class="bookmark" aria-label="Bookmark">
+      <label class="field-label" for="bookmark-annotation">Bookmark annotation <span class="optional">(optional)</span></label>
+      <textarea id="bookmark-annotation" rows="2"></textarea>
+      <button type="button" id="bookmark-btn" disabled>Bookmark this page</button>
+      <div class="panel" id="bookmark-status" role="status" aria-live="polite" aria-atomic="true"></div>
+      <a class="capture-link" id="bookmark-link" hidden target="_blank" rel="noopener">Open bookmark Folio</a>
+    </section>
+    <section class="capture" aria-label="Capture">
+      <button id="capture-btn" class="btn-primary">Capture this page</button>
+      <div class="capture-progress" id="capture-progress" hidden
+           role="progressbar" aria-label="Capture progress"
+           aria-valuemin="0" aria-valuemax="100">
+        <div class="capture-progress-fill" id="capture-progress-fill"></div>
+      </div>
+      <div class="capture-status panel" id="capture-status" role="status" aria-live="polite" aria-atomic="true"></div>
+      <a class="capture-link" id="capture-link" hidden target="_blank" rel="noopener">View in Clepsydra</a>
+      <div class="error panel" id="error-msg" role="alert"></div>
+    </section>
   </main>
   <footer class="rail rail-bottom">
     <div class="status">
-      <div class="dot" id="status-dot"></div>
+      <div class="dot" id="status-dot" aria-hidden="true"></div>
       <span id="status-text" role="status" aria-live="polite" aria-atomic="true">Checking…</span>
     </div>
     <a class="settings-link" href="#" id="options-link">Settings</a>

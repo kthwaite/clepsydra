@@ -7,9 +7,9 @@ const read = (p: string) =>
   readFileSync(path.resolve(import.meta.dirname, "..", p), "utf8");
 
 describe("scrim token", () => {
-  it("dims with navy in bone and black in charcoal (ink is light in charcoal)", () => {
-    expect(customProps(rule(".paper"))["--scrim"]).toBe("rgb(14 26 58 / 0.26)");
-    expect(customProps(rule(":root"))["--scrim"]).toBe("rgb(0 0 0 / 0.45)");
+  it("dims both themes without tinting content", () => {
+    expect(customProps(rule(".paper"))["--scrim"]).toBe("rgb(0 0 0 / 0.28)");
+    expect(customProps(rule(":root"))["--scrim"]).toBe("rgb(0 0 0 / 0.6)");
     expect(customProps(rule("@theme"))["--color-scrim"]).toBe("var(--scrim)");
   });
 

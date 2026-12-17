@@ -1,20 +1,14 @@
 import { useId } from "react";
 import { Button, TooltipTrigger } from "react-aria-components";
 import { VesselTooltip } from "#/components/ui/tooltip";
+import { useMediaQuery } from "#/hooks/useMediaQuery";
 import { cn } from "#/lib/cn";
 import { FOCUS_RING } from "#/lib/focusRing";
 import { MoonFace } from "./moon/MoonFace";
-import { MOON_GLYPHS, MOON_NAMES, type MoonInfo } from "./sky";
+import { MOON_NAMES, type MoonInfo } from "./sky";
 
-const FACE_PX = 64;
-
-/**
- * The card's moon with an "engraved instrument" treatment: the real moon face
- * ({@link MoonFace}, lit and oriented as seen now) on a sink tile, and a phase
- * gauge of vertical ticks along the top and bottom edges (one per named phase,
- * current in accent) where each tick names its phase on hover/focus. With
- * `onOpen`, the disc itself is a button that opens the moon details.
- */
+/** The colour and stippled views share a projection. Keep phase help outside
+ * the press target so inspecting a phase never opens the globe. */
 export function MoonDisc({
   info,
   date,
@@ -24,107 +18,59 @@ export function MoonDisc({
   date: Date;
   onOpen?: () => void;
 }) {
-  const currentIdx = MOON_NAMES.indexOf(info.phaseName);
+  const compact = useMediaQuery("(max-height: 840px), (max-width: 420px)");
+  const size = compact ? 112 : 128;
   const labelId = useId();
-  const face = <MoonFace date={date} size={FACE_PX} />;
   return (
-    <figure
-      aria-labelledby={labelId}
-      className="relative m-0 flex h-24 w-24 items-center justify-center rounded-xl bg-sink"
-    >
+    <figure aria-labelledby={labelId} className="group/moon relative w-fit">
       <figcaption id={labelId} className="sr-only">
         {info.phaseName} · {info.illumPct}%
       </figcaption>
-      <PhaseGauge edge="top" currentIdx={currentIdx} />
-      <PhaseGauge edge="bottom" currentIdx={currentIdx} />
       {onOpen ? (
         <Button
           aria-label="Moon details"
           onPress={onOpen}
-          className={cn(
-            "flex cursor-pointer rounded-full bg-transparent p-0",
-            FOCUS_RING,
-          )}
+          className={cn("block cursor-zoom-in p-0", FOCUS_RING)}
         >
-          {face}
+          {({ isHovered, isFocusVisible, isPressed }) => (
+            <MoonFace
+              date={date}
+              size={size}
+              dithered={!isHovered && !isFocusVisible && !isPressed}
+            />
+          )}
         </Button>
       ) : (
-        face
+        <MoonFace date={date} size={size} dithered />
       )}
+      <div className="absolute inset-x-0 bottom-0 flex translate-y-full bg-ground opacity-0 group-hover/moon:opacity-100 group-focus-within/moon:opacity-100">
+        {MOON_NAMES.map((name) => {
+          const current = name === info.phaseName;
+          return (
+            <TooltipTrigger key={name} delay={250} closeDelay={0}>
+              <Button
+                aria-label={name}
+                aria-current={current || undefined}
+                className={cn(
+                  "flex h-5 flex-1 items-center justify-center",
+                  FOCUS_RING,
+                )}
+              >
+                <span
+                  className={cn(
+                    "w-px",
+                    current ? "h-3 bg-ink" : "h-1.5 bg-mute",
+                  )}
+                />
+              </Button>
+              <VesselTooltip placement="top">
+                {name}
+                {current ? " · now" : ""}
+              </VesselTooltip>
+            </TooltipTrigger>
+          );
+        })}
+      </div>
     </figure>
-  );
-}
-
-/** A row of phase ticks along one edge. The bottom row is a decorative mirror. */
-function PhaseGauge({
-  edge,
-  currentIdx,
-}: {
-  edge: "top" | "bottom";
-  currentIdx: number;
-}) {
-  const decorative = edge === "bottom";
-  return (
-    <div
-      aria-hidden={decorative || undefined}
-      className={cn(
-        "absolute inset-x-[9%] flex",
-        edge === "top" ? "top-0" : "bottom-0",
-      )}
-    >
-      {MOON_NAMES.map((name, i) => (
-        <PhaseTick
-          key={name}
-          edge={edge}
-          name={name}
-          glyph={MOON_GLYPHS[i]}
-          current={i === currentIdx}
-          decorative={decorative}
-        />
-      ))}
-    </div>
-  );
-}
-
-function PhaseTick({
-  edge,
-  name,
-  glyph,
-  current,
-  decorative,
-}: {
-  edge: "top" | "bottom";
-  name: string;
-  glyph: string;
-  current: boolean;
-  decorative: boolean;
-}) {
-  return (
-    <TooltipTrigger delay={250} closeDelay={0}>
-      <Button
-        aria-label={name}
-        aria-current={current ? "true" : undefined}
-        excludeFromTabOrder={decorative || undefined}
-        className={cn(
-          "flex flex-1 cursor-default justify-center bg-transparent p-0 outline-none",
-          edge === "top" ? "items-start pt-1" : "items-end pb-1",
-          FOCUS_RING,
-        )}
-        style={{ height: "12px" }}
-      >
-        <span
-          style={{
-            width: "1px",
-            height: current ? "10px" : "6px",
-            background: current ? "var(--accent)" : "var(--faint)",
-          }}
-        />
-      </Button>
-      <VesselTooltip placement={edge} className="flex items-center gap-1.5">
-        <span>{glyph}</span>
-        {name}
-        {current && <span className="ml-1 font-medium">· now</span>}
-      </VesselTooltip>
-    </TooltipTrigger>
   );
 }

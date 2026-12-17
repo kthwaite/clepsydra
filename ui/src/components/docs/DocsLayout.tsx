@@ -39,11 +39,11 @@ export function DocsLayout({ activeSlug, toc, children }: DocsLayoutProps) {
   return (
     <div
       data-testid="docs-layout"
-      className="flex h-full min-h-0 overflow-hidden bg-ground text-ink md:gap-8 md:px-6 md:pt-6 lg:gap-14 lg:px-10"
+      className="flex h-full min-h-0 overflow-hidden bg-ground text-ink md:gap-6 lg:gap-10"
     >
       <aside
         data-testid="docs-desktop-rail"
-        className="hidden w-60 shrink-0 flex-col overflow-y-auto rounded-t-2xl bg-sink md:flex lg:w-72"
+        className="hidden w-[clamp(210px,18vw,270px)] shrink-0 flex-col overflow-y-auto border-r border-rule bg-ground md:flex"
       >
         <DocsSidebar activeSlug={activeSlug} />
       </aside>
@@ -57,7 +57,7 @@ export function DocsLayout({ activeSlug, toc, children }: DocsLayoutProps) {
           >
             <Menu aria-hidden="true" />
           </IconButton>
-          <span className="font-serif text-[18px] italic leading-none text-mute">
+          <span className="font-[800] tracking-[-0.025em] text-[18px] leading-none text-mute">
             Documentation
           </span>
         </header>
@@ -75,7 +75,7 @@ export function DocsLayout({ activeSlug, toc, children }: DocsLayoutProps) {
       {hasToc ? (
         <aside
           data-testid="docs-toc-rail"
-          className="hidden w-58 shrink-0 flex-col overflow-y-auto pb-6 pt-6 xl:flex"
+          className="hidden w-60 shrink-0 flex-col overflow-y-auto border-l border-rule p-5 xl:flex"
         >
           <DocsToc
             entries={toc}
@@ -92,7 +92,7 @@ export function DocsLayout({ activeSlug, toc, children }: DocsLayoutProps) {
         onOpenChange={setDrawerOpen}
         className="fixed inset-0 z-50 flex justify-start bg-scrim pr-12 md:hidden"
       >
-        <Modal className="h-full w-full max-w-xs rounded-r-[18px] bg-sink shadow-lg">
+        <Modal className="h-full w-full max-w-xs bg-sink border border-keyline">
           <Dialog
             aria-label="Documentation navigation"
             className="flex h-full min-h-0 flex-col outline-none"
@@ -104,7 +104,7 @@ export function DocsLayout({ activeSlug, toc, children }: DocsLayoutProps) {
                     <Tick />
                     <Heading
                       slot="title"
-                      className="truncate font-serif text-[18px] font-normal italic leading-none text-mute"
+                      className="truncate font-[800] tracking-[-0.025em] text-[18px] leading-none text-mute"
                     >
                       Documentation navigation
                     </Heading>

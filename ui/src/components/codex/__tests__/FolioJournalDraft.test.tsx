@@ -320,7 +320,9 @@ describe("Folio journal draft", () => {
     usePageEditorMock.mockReturnValue(draftEditor());
     render(<Folio tabId="t1" path="journals/2026-08-07.md" />);
     expect(screen.queryByText(/not found/i)).toBeNull();
-    expect(screen.getByTestId("folio-meta")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Edit journal body" }),
+    ).toBeVisible();
   });
 
   it("derives an immutable journal tag for a resolved journal", () => {
@@ -452,7 +454,9 @@ describe("Folio journal draft", () => {
       isDraft: false,
     });
     render(<Folio tabId="t1" path="notes/missing.md" />);
-    expect(screen.queryByTestId("folio-meta")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Edit journal body" }),
+    ).toBeNull();
   });
 
   it("coalesces scroll progress writes into one animation frame", () => {
@@ -468,7 +472,7 @@ describe("Folio journal draft", () => {
     );
     setReadingProgressMock.mockClear();
     const scroller = container.querySelector<HTMLElement>(
-      ".cl-noscroll.h-full.overflow-auto",
+      ".cl-noscroll.overflow-auto:has(article)",
     );
     expect(scroller).not.toBeNull();
     Object.defineProperties(scroller as HTMLElement, {

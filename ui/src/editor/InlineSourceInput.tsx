@@ -135,7 +135,7 @@ export function InlineSourceInput({
         onKeyDown={handleKeyDown}
         onBlur={() => finish("preserve")}
         spellCheck={false}
-        className="min-w-[4ch] rounded-[3px] bg-accent-tint px-[2px] text-ink outline-none aria-invalid:text-hot"
+        className="min-w-[4ch] bg-accent-tint px-[2px] text-ink outline-none aria-invalid:text-hot"
         style={{ width: `${Math.max(draft.length, 4)}ch` }}
       />
     </span>

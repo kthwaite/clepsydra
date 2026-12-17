@@ -9,34 +9,34 @@ describe("diagramThemeVariables", () => {
     root().classList.remove("paper");
   });
 
-  it("reads the Stone & Lamp role tokens and the sans face", () => {
-    root().style.setProperty("--ground", "#f4efe4");
-    root().style.setProperty("--raise", "#fbf8f2");
-    root().style.setProperty("--sink", "#eae3d3");
-    root().style.setProperty("--mute", "#5f6372");
-    root().style.setProperty("--font-sans", "Geist");
+  it("reads the workspace role tokens and the sans face", () => {
+    root().style.setProperty("--ground", "#ffffff");
+    root().style.setProperty("--raise", "#ffffff");
+    root().style.setProperty("--sink", "#f3f3f3");
+    root().style.setProperty("--mute", "#606060");
+    root().style.setProperty("--font-sans", "Satoshi");
     root().classList.add("paper");
 
     const vars = diagramThemeVariables();
 
     expect(vars).toMatchObject({
       darkMode: false,
-      background: "#f4efe4",
-      mainBkg: "#eae3d3",
-      clusterBkg: "#fbf8f2",
-      lineColor: "#5f6372",
-      errorTextColor: "#fbf8f2",
-      fontFamily: "Geist",
+      background: "#ffffff",
+      mainBkg: "#f3f3f3",
+      clusterBkg: "#ffffff",
+      lineColor: "#606060",
+      errorTextColor: "#ffffff",
+      fontFamily: "Satoshi",
     });
   });
 
-  it("falls back to charcoal and cobalt without a stylesheet", () => {
+  it("falls back to the dark palette without a stylesheet", () => {
     const vars = diagramThemeVariables();
     expect(vars).toMatchObject({
       darkMode: true,
-      background: "#151412",
-      primaryBorderColor: "#809cff",
+      background: "#101010",
+      primaryBorderColor: "#f3f3f3",
     });
-    expect(String(vars.fontFamily)).toMatch(/Geist/);
+    expect(String(vars.fontFamily)).toMatch(/Satoshi/);
   });
 });

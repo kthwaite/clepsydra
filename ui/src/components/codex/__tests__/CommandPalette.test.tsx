@@ -763,17 +763,13 @@ describe("CommandPalette pointer highlight", () => {
     );
   });
 
-  it("groups results under one italic eyebrow per kind", () => {
+  it("groups results under one heading per kind", () => {
     render(<CommandPalette />);
     const eyebrows = screen
       .getAllByRole("heading", { level: 3 })
       .map((h) => h.textContent);
     expect(eyebrows).toContain("Commands");
     expect(new Set(eyebrows).size).toBe(eyebrows.length);
-    expect(screen.getByRole("heading", { name: "Commands" })).toHaveClass(
-      "font-serif",
-      "italic",
-    );
   });
 
   it("shows a shortcut hint, never a raw command id", async () => {
@@ -949,7 +945,7 @@ describe("CommandPalette dictionary integration", () => {
         screen.getByRole("heading", { name: "Dictionary" }),
       ).toBeInTheDocument();
       const headwordSpan = screen.getByText("Halcyon");
-      expect(headwordSpan).toHaveClass("font-serif", "text-[20px]");
+      expect(headwordSpan).toHaveClass("text-[20px]");
       expect(screen.getByText("a.")).toBeInTheDocument();
       expect(
         screen.getByText(
@@ -985,7 +981,7 @@ describe("CommandPalette dictionary integration", () => {
     expect(fallbackBtn).toBeInTheDocument();
     const fallbackTitle = screen.getByText("Look up “apricity” in Dictionary");
     expect(fallbackTitle).toHaveClass("text-[15.5px]");
-    expect(fallbackTitle).not.toHaveClass("font-serif", "text-[20px]");
+    expect(fallbackTitle).not.toHaveClass("text-[20px]");
 
     await user.click(input);
     await user.keyboard("{Enter}");
@@ -1056,7 +1052,7 @@ describe("CommandPalette dictionary integration", () => {
     expect(installRow).toBeInTheDocument();
     const installTitle = screen.getByText("Install Webster's 1913 dictionary…");
     expect(installTitle).toHaveClass("text-[15.5px]");
-    expect(installTitle).not.toHaveClass("font-serif", "text-[20px]");
+    expect(installTitle).not.toHaveClass("text-[20px]");
     await user.click(installRow);
 
     expect(useUiStore.getState().dictionaryDialog).toEqual({});
@@ -1085,7 +1081,7 @@ describe("CommandPalette dictionary integration", () => {
       "Installing Webster's 1913 dictionary…",
     );
     expect(installingTitle).toHaveClass("text-[15.5px]");
-    expect(installingTitle).not.toHaveClass("font-serif", "text-[20px]");
+    expect(installingTitle).not.toHaveClass("text-[20px]");
     await user.click(row);
 
     expect(useUiStore.getState().dictionaryDialog).toEqual({});
@@ -1102,7 +1098,7 @@ describe("CommandPalette dictionary integration", () => {
       "Type a word to look up in Webster's 1913 (or press Enter to browse)",
     );
     expect(browseTitle).toHaveClass("text-[15.5px]");
-    expect(browseTitle).not.toHaveClass("font-serif", "text-[20px]");
+    expect(browseTitle).not.toHaveClass("text-[20px]");
     await user.keyboard("{Enter}");
 
     expect(useUiStore.getState().dictionaryDialog).toEqual({});

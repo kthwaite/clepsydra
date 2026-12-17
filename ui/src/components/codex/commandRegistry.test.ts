@@ -24,9 +24,9 @@ describe("enabledStaticCommands", () => {
 });
 
 describe("theme toggle naming", () => {
-  it("names the palettes bone and night, as Settings does", () => {
+  it("names the palettes light and dark, as Settings does", () => {
     const command = STATIC_COMMANDS.find((c) => c.id === "app.themeToggle");
-    expect(command?.title).toBe("Toggle bone / night mode");
-    expect(SHORTCUTS["app.themeToggle"].label).toBe("Toggle bone / night mode");
+    expect(command?.title).toBe("Toggle light / dark mode");
+    expect(SHORTCUTS["app.themeToggle"].label).toBe("Toggle light / dark mode");
   });
 });

@@ -161,7 +161,7 @@ function CLinkContent({
             className={cn(
               "absolute left-0 z-40 block",
               above ? "bottom-full mb-1.5" : "top-full mt-1.5",
-              "w-[320px] cursor-default rounded-2xl bg-raise px-4 pt-3.5 pb-4 text-left not-italic text-ink shadow-lg",
+              "w-[320px] cursor-default bg-raise px-4 pt-3.5 pb-4 text-left not-italic text-ink border border-keyline",
             )}
           >
             <span className="flex items-baseline justify-between gap-3 text-[12.5px] text-mute">
@@ -171,7 +171,7 @@ function CLinkContent({
                 {plural(note.backlinks ?? 0, "backlink")}
               </span>
             </span>
-            <span className="mt-1.5 mb-2 block font-serif text-[22px] leading-[1.15]">
+            <span className="mt-1.5 mb-2 block font-[800] tracking-[-0.025em] text-[22px] leading-[1.15]">
               {note.title}
             </span>
             {note.excerpt && (

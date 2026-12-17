@@ -51,7 +51,7 @@ function ActivatableDiagram({
         aria-label="Edit diagram source"
         onMouseDown={(event) => event.preventDefault()}
         onClick={onActivate}
-        className="absolute inset-0 cursor-text rounded-[12px] bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="absolute inset-0 cursor-text bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-accent"
       />
     </div>
   );
@@ -116,7 +116,7 @@ export function CodeBlockElement({ attributes, children, element }: Props) {
   return (
     <div
       {...attributes}
-      className="cl-codeblock group rounded-[12px] bg-sink px-2 pb-4 pt-1.5"
+      className="cl-codeblock group bg-sink px-2 pb-4 pt-1.5"
     >
       <div
         contentEditable={false}
@@ -134,7 +134,7 @@ export function CodeBlockElement({ attributes, children, element }: Props) {
             aria-expanded={open}
             aria-label={`Code language: ${label}`}
             className={cn(
-              "flex h-7 cursor-pointer items-center gap-1.5 rounded-full pl-3 pr-2.5 text-ink-2 transition-colors hover:bg-ground/60 hover:text-ink",
+              "flex h-7 cursor-pointer items-center gap-1.5 pl-3 pr-2.5 text-ink-2 transition-colors hover:bg-ground/60 hover:text-ink",
               FOCUS_RING_NATIVE,
             )}
           >

@@ -79,7 +79,7 @@ function MarkdownCodeBlock({ children }: { children?: ReactNode }) {
     <div className="group relative">
       <pre
         ref={ref}
-        className="overflow-x-auto rounded-[12px] bg-sink p-4 text-[13px] leading-[1.6] text-ink"
+        className="overflow-x-auto bg-sink p-4 text-[13px] leading-[1.6] text-ink"
       >
         {children}
       </pre>
@@ -132,7 +132,7 @@ const compactComponents: Components = {
     <blockquote className="my-1 italic">{children}</blockquote>
   ),
   pre: ({ children }) => (
-    <pre className="my-1 whitespace-pre-wrap rounded-[6px] bg-sink px-2 py-1 [&_code]:bg-transparent [&_code]:p-0">
+    <pre className="my-1 whitespace-pre-wrap bg-sink px-2 py-1 [&_code]:bg-transparent [&_code]:p-0">
       {children}
     </pre>
   ),
@@ -226,7 +226,11 @@ function MarkdownBody({
           div: ({ children, node, ...props }) => {
             const bookmark = node?.properties["data-bookmark-url"];
             if (typeof bookmark === "string") {
-              return <div {...props}><BookmarkLink url={bookmark} /></div>;
+              return (
+                <div {...props}>
+                  <BookmarkLink url={bookmark} />
+                </div>
+              );
             }
             const tex = node?.properties["data-tex"];
             const delimiter = node?.properties["data-delimiter"];
@@ -367,7 +371,7 @@ function MarkdownBody({
             // Tone and space, not rules (spec decision 5): a raised panel with
             // the header row on sink and no cell borders — as the Folio table.
             <table
-              className="w-full border-separate border-spacing-0 rounded-[14px] bg-raise text-[0.9em] leading-[1.5]"
+              className="w-full border-separate border-spacing-0 bg-raise text-[0.9em] leading-[1.5]"
               {...props}
             >
               {children}
@@ -375,7 +379,7 @@ function MarkdownBody({
           ),
           th: ({ children, ...props }) => (
             <th
-              className="bg-sink px-4 py-2.5 text-left align-bottom text-[13px] font-normal text-mute first:rounded-tl-[14px] last:rounded-tr-[14px]"
+              className="bg-sink px-4 py-2.5 text-left align-bottom text-[13px] font-normal text-mute"
               {...props}
             >
               {children}
@@ -417,10 +421,7 @@ function MarkdownBody({
               );
             }
             return (
-              <code
-                className="rounded-[6px] bg-sink px-1 py-0.5 text-[0.88em]"
-                {...props}
-              >
+              <code className="bg-sink px-1 py-0.5 text-[0.88em]" {...props}>
                 {children}
               </code>
             );
@@ -442,7 +443,7 @@ function MarkdownBody({
           ),
           blockquote: ({ children, ...props }) => (
             <blockquote
-              className="my-4 pl-5 font-serif text-[1.2em] italic leading-[1.4] text-ink-2"
+              className="my-4 pl-5 font-medium text-[1.2em] italic leading-[1.4] text-ink-2"
               {...props}
             >
               {children}

@@ -416,6 +416,7 @@ describe("Folio AI conversation presentation", () => {
       project: "atlas",
     });
     renderFolio(editor);
+    await user.click(screen.getByRole("tab", { name: "Page" }));
 
     expect(screen.getByRole("heading", { name: "Conversation" })).toBeVisible();
     // Shown read-only under the title and again in the Properties rail.
@@ -436,7 +437,8 @@ describe("Folio AI conversation presentation", () => {
     expect(
       screen.queryByRole("button", { name: "Manage attachments" }),
     ).toBeNull();
-    expect(screen.queryByRole("button", { name: "Page actions" })).toBeNull();
+    const page = within(screen.getByRole("tabpanel", { name: "Page" }));
+    expect(page.queryByRole("button", { name: "Page actions" })).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Raw Markdown" }),
     ).not.toBeInTheDocument();
@@ -454,10 +456,11 @@ describe("Folio AI conversation presentation", () => {
     expect(
       screen.getByRole("button", { name: /plaintext · protect/i }),
     ).toBeVisible();
+    expect(page.getByRole("button", { name: "Page actions" })).toBeVisible();
+    await user.click(screen.getByRole("tab", { name: "Files" }));
     expect(
       screen.getByRole("button", { name: "Manage attachments" }),
     ).toBeVisible();
-    expect(screen.getByRole("button", { name: "Page actions" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Raw Markdown" })).toBeVisible();
   });
 

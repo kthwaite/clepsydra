@@ -166,14 +166,8 @@ export function RouteError({
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-8 md:px-10 md:py-12">
-      <section className="flex flex-col rounded-2xl bg-raise px-6 pt-6 pb-7 md:px-8 md:pt-7 md:pb-[30px]">
-        <span className="flex items-center gap-2.5">
-          <Tick className="bg-hot" />
-          <span className="font-serif text-[19px] italic text-hot">
-            Application error
-          </span>
-        </span>
-        <h1 className="mt-3 font-serif text-[36px] leading-[1.05] tracking-[-0.01em] text-ink md:text-[44px]">
+      <section className="flex flex-col bg-raise px-6 pt-6 pb-7 md:px-8 md:pt-7 md:pb-[30px]">
+        <h1 className="mt-3 font-black tracking-[-0.04em] text-[36px] leading-[1.05] text-ink md:text-[44px]">
           Something went wrong
         </h1>
 
@@ -265,7 +259,7 @@ function DetailSection({
     <section className="flex min-w-0 flex-col gap-2.5">
       <div className="flex items-center gap-2.5">
         <Tick variant="faint" />
-        <h2 className="font-serif text-[18px] italic leading-none text-mute">
+        <h2 className="font-[800] tracking-[-0.025em] text-[18px] leading-none text-mute">
           {label}
         </h2>
       </div>
@@ -284,7 +278,7 @@ function CodeBlock({
   return (
     <pre
       className={cn(
-        "m-0 overflow-x-auto rounded-[10px] bg-sink px-4 py-3 text-[12px] leading-[1.6] text-ink-2",
+        "m-0 overflow-x-auto bg-sink px-4 py-3 text-[12px] leading-[1.6] text-ink-2",
         className,
       )}
     >

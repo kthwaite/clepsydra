@@ -23,7 +23,7 @@ export interface MoonTimelineProps {
   className?: string;
 }
 
-/** A horizontal scrubber over ±3 days of hourly ticks. The cobalt marker
+/** A horizontal scrubber over ±3 days of hourly ticks. The marker
  *  stays at the centre and the strip slides under it. */
 export function MoonTimeline({
   value,
@@ -76,7 +76,7 @@ export function MoonTimeline({
         aria-valuenow={value.getTime()}
         aria-valuetext={formatMoonInstant(value)}
         className={cn(
-          "relative h-[72px] cursor-grab touch-none select-none overflow-hidden rounded-[12px] bg-sink active:cursor-grabbing",
+          "relative h-[72px] cursor-grab touch-none select-none overflow-hidden border-y border-rule bg-ground active:cursor-grabbing",
           FOCUS_RING_NATIVE,
         )}
         onKeyDown={(e) => {
@@ -126,16 +126,16 @@ export function MoonTimeline({
             <span
               key={t.time.getTime()}
               className={cn(
-                "absolute bottom-3 w-px -translate-x-1/2 rounded-full",
+                "absolute bottom-3 w-px -translate-x-1/2",
                 t.kind === "day" ? "h-6 bg-mute" : "h-3 bg-faint",
               )}
               style={{ left: `calc(50% + ${t.offsetPx}px)` }}
             />
           ))}
-          <span className="absolute top-7 bottom-2 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-accent" />
+          <span className="absolute top-7 bottom-2 left-1/2 w-0.5 -translate-x-1/2 bg-ink" />
           <svg
             aria-hidden="true"
-            className="absolute top-[22px] left-1/2 -translate-x-1/2 fill-accent"
+            className="absolute top-[22px] left-1/2 -translate-x-1/2 fill-ink"
             width="12"
             height="8"
             viewBox="0 0 12 8"

@@ -67,7 +67,7 @@ function fieldCapabilities(
 }
 
 const controlClass = cn(
-  "mt-1.5 block h-10 w-full rounded-full bg-sink px-4 text-[14px] text-ink placeholder:text-mute aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-hot",
+  "mt-1.5 block h-10 w-full bg-sink px-4 text-[14px] text-ink placeholder:text-mute aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-hot",
   FOCUS_RING_NATIVE,
 );
 const labelClass = "text-[12.5px] text-mute";
@@ -89,7 +89,7 @@ function ViewSection({
     <section aria-labelledby={id} className="flex min-w-0 flex-col gap-2.5">
       <h4
         id={id}
-        className="flex items-center gap-2.5 font-serif text-[19px] italic leading-none text-ink"
+        className="flex items-center gap-2.5 font-[800] tracking-[-0.025em] text-[19px] leading-none text-ink"
       >
         <Tick variant="faint" />
         {title}
@@ -167,7 +167,7 @@ function VisibleColumnRow({
     <tr
       ref={rowRef}
       className={cn(
-        "[&>:first-child]:rounded-l-[10px] [&>:last-child]:rounded-r-[10px]",
+        "[&>:first-child]: [&>:last-child]:",
         index % 2 === 0 && "[&>*]:bg-raise/70",
       )}
     >
@@ -393,7 +393,7 @@ export function ViewDefinitionEditor({
 
   if (!knownViewLayout(view.layout)) {
     return (
-      <p className="rounded-xl bg-sink px-4 py-3 text-ink">
+      <p className="bg-sink px-4 py-3 text-ink">
         Newer client required for the “{view.layout}” layout. Other views can
         still be edited.
       </p>
@@ -494,7 +494,7 @@ export function ViewDefinitionEditor({
         </div>
       </div>
       {isBoard && !currentBoardField && boardProperties.length === 0 ? (
-        <div className="rounded-xl bg-sink px-4 py-3">
+        <div className="bg-sink px-4 py-3">
           <p className="mb-2 text-sm text-ink">
             Give each card a stage to move it between columns, or choose a
             system field for a read-only grouping.
@@ -505,7 +505,7 @@ export function ViewDefinitionEditor({
         </div>
       ) : null}
       {viewDiagnostics.length > 0 ? (
-        <ul className="rounded-xl bg-hot/5 px-4 py-2.5 text-[13px] text-warn">
+        <ul className="bg-hot/5 px-4 py-2.5 text-[13px] text-warn">
           {diagnosticRows(viewDiagnostics).map(({ diagnostic, key }) => (
             <li key={key}>{diagnostic.message}</li>
           ))}

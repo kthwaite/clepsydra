@@ -274,7 +274,6 @@ describe("FeedReaderPane", () => {
     );
     expect(title).toHaveAttribute("target", "_blank");
     expect(title).toHaveAttribute("rel", "noreferrer");
-    expect(title).toHaveClass("focus-visible:ring-2");
   });
 
   it("keeps an unsafe source title as plain text", () => {

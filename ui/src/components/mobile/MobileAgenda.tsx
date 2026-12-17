@@ -1,22 +1,11 @@
 import { useId, useState } from "react";
 import type { AgendaResponse } from "#/api/tasks";
 import { AgendaRow, Eyebrow } from "#/components/mobile/MobileParts";
-import {
-  type AgendaBucketKey,
-  agendaItemKey,
-  bucketAgenda,
-} from "#/components/mobile/mobile-data";
+import { agendaItemKey, bucketAgenda } from "#/components/mobile/mobile-data";
 import { pageName, usePeople } from "#/hooks/usePeople";
 import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 import { todoAssigneePerson } from "#/lib/todoAssignee";
-
-const TICK: Record<AgendaBucketKey, string> = {
-  overdue: "bg-hot",
-  today: "bg-accent",
-  week: "bg-faint",
-  undated: "bg-faint",
-};
 
 interface AgendaQuery {
   data: AgendaResponse | undefined;
@@ -57,17 +46,22 @@ export function MobileAgenda({
   const open = buckets.reduce((n, b) => n + b.items.length, 0);
 
   return (
-    <div className="flex flex-col gap-[26px] px-5 pt-1 pb-10">
-      <div className="flex items-baseline gap-3">
-        <h1 className="flex-1 font-serif text-[44px] leading-none text-ink">
+    <div className="flex min-w-0 flex-col gap-5 pt-5 pr-[max(16px,env(safe-area-inset-right))] pb-8 pl-[max(16px,env(safe-area-inset-left))]">
+      <div className="flex flex-wrap items-baseline gap-3">
+        <h1 className="flex-1 text-[34px] font-black leading-[1.1] tracking-[-0.04em] text-ink">
           Agenda
         </h1>
         {agenda.data && (
-          <span className="text-[13px] text-mute">{`${open} open`}</span>
+          <span
+            role="status"
+            className="text-sm font-medium text-mute tabular-nums"
+          >
+            {`${open} open`}
+          </span>
         )}
       </div>
-      <div className="flex flex-col gap-2">
-        <label htmlFor={filterId} className="text-[13px] text-mute">
+      <div className="flex min-w-0 flex-col gap-1">
+        <label htmlFor={filterId} className="text-sm font-bold text-ink">
           Inline TODO person
         </label>
         <select
@@ -78,7 +72,7 @@ export function MobileAgenda({
             onPersonChange?.(event.target.value);
           }}
           className={cn(
-            "min-h-11 rounded-xl bg-sink px-3 text-[15px] text-ink",
+            "min-h-11 w-full min-w-0 truncate border border-keyline bg-ground px-2 text-base text-ink",
             FOCUS_RING_NATIVE,
           )}
         >
@@ -91,7 +85,11 @@ export function MobileAgenda({
         </select>
       </div>
 
-      {agenda.isLoading && <p className="text-[15px] text-mute">Loading…</p>}
+      {agenda.isLoading && (
+        <p role="status" className="text-base text-mute">
+          Loading…
+        </p>
+      )}
       {agenda.isError && (
         <p role="alert" className="text-[15px] text-hot">
           Agenda failed to load.
@@ -106,13 +104,8 @@ export function MobileAgenda({
       )}
 
       {buckets.map((bucket) => (
-        <section key={bucket.key} className="flex flex-col gap-3.5">
-          <Eyebrow
-            label={bucket.label}
-            tick={TICK[bucket.key]}
-            tone={bucket.key === "overdue" ? "text-hot" : "text-ink"}
-            count={bucket.items.length}
-          />
+        <section key={bucket.key} className="flex min-w-0 flex-col">
+          <Eyebrow label={bucket.label} count={bucket.items.length} />
           {bucket.items.map((item) => (
             <AgendaRow
               key={agendaItemKey(item)}

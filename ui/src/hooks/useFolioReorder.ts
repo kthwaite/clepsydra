@@ -60,17 +60,19 @@ export function useFolioReorder(root: RefObject<HTMLElement | null>) {
 
   const moveBy = useCallback(
     (tabId: string, delta: -1 | 1) => {
-      const pages = useWorkspaceStore
-        .getState()
-        .tabs.filter((tab) => tab.type === "page");
-      const index = pages.findIndex((tab) => tab.id === tabId);
-      if (index < 0) return;
-      const neighbor = pages[index + delta];
-      if (!neighbor) return;
-      move(tabId, {
-        tabId: neighbor.id,
-        position: delta === -1 ? "before" : "after",
-      });
+      const { tabs } = useWorkspaceStore.getState();
+      const index = tabs.findIndex((tab) => tab.id === tabId);
+      if (index < 0 || tabs[index].type !== "page") return;
+      // Graph tabs are absent from the rail. Collapsed pages still count:
+      // crossing into a collapsed quire moves focus to its header.
+      for (let i = index + delta; i >= 0 && i < tabs.length; i += delta) {
+        if (tabs[i].type !== "page") continue;
+        move(tabId, {
+          tabId: tabs[i].id,
+          position: delta === -1 ? "before" : "after",
+        });
+        return;
+      }
     },
     [move],
   );

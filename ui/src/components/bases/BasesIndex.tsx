@@ -54,7 +54,7 @@ function BrokenBaseEntry({ diagnostic }: { diagnostic: BaseDiagnostic }) {
   const path = diagnostic.path ?? `bases/${diagnostic.slug}.base.toml`;
 
   return (
-    <article className="flex flex-wrap items-start justify-between gap-3 rounded-xl bg-sink px-4 py-4">
+    <article className="flex flex-wrap items-start justify-between gap-3 bg-sink px-4 py-4">
       <div className="min-w-0">
         <h3 className="text-[14px] font-medium text-ink">{diagnostic.slug}</h3>
         <p className="mt-1 text-[13px] text-hot">{diagnostic.message}</p>
@@ -132,16 +132,10 @@ export function BasesIndexView({
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-10 pb-10">
+    <div className="mx-auto w-full max-w-5xl px-4 md:px-8 pb-10">
       <header className="flex flex-wrap items-end justify-between gap-6 pt-10">
         <div className="max-w-2xl">
-          <span className="flex items-center gap-2.5">
-            <Tick />
-            <span className="font-serif text-[19px] italic text-mute">
-              Registry
-            </span>
-          </span>
-          <h1 className="mt-2 font-serif text-[52px] leading-none tracking-[-0.015em] text-ink">
+          <h1 className="mt-2 font-black tracking-[-0.04em] text-[46px] leading-none text-ink">
             Bases
           </h1>
           <p className="mt-3 max-w-xl text-[14px] leading-6 text-mute">
@@ -161,15 +155,15 @@ export function BasesIndexView({
       {operationError && (
         <p
           role="alert"
-          className="mt-6 rounded-xl bg-sink px-4 py-2.5 text-[13px] text-hot"
+          className="mt-6 bg-sink px-4 py-2.5 text-[13px] text-hot"
         >
           {operationError}
         </p>
       )}
 
       {bases.length === 0 ? (
-        <section className="mt-8 rounded-xl bg-sink px-6 py-8">
-          <h2 className="font-serif text-[21px] italic text-ink">
+        <section className="mt-8 bg-sink px-6 py-8">
+          <h2 className="font-[800] tracking-[-0.025em] text-[21px] text-ink">
             No saved bases
           </h2>
           <p className="mt-2 max-w-xl text-[14px] leading-6 text-mute">
@@ -178,11 +172,14 @@ export function BasesIndexView({
           </p>
         </section>
       ) : (
-        <section aria-label="Saved bases" className="mt-8 flex flex-col gap-1">
+        <section
+          aria-label="Saved bases"
+          className="mt-6 flex flex-col divide-y divide-rule border-y border-keyline"
+        >
           {bases.map((base) => (
             <article
               key={base.slug}
-              className="grid gap-3 rounded-xl px-4 py-4 hover:bg-sink md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+              className="grid gap-3 px-1 py-3 hover:bg-sink md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
             >
               <div className="min-w-0">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -246,7 +243,7 @@ export function BasesIndexView({
         <section aria-labelledby="broken-bases-heading" className="mt-8">
           <h2
             id="broken-bases-heading"
-            className="flex items-center gap-2.5 font-serif text-[19px] italic text-warn"
+            className="flex items-center gap-2.5 font-[800] tracking-[-0.025em] text-[19px] text-warn"
           >
             <Tick />
             Base files needing repair

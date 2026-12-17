@@ -1,6 +1,8 @@
 /target
 .worktrees/
 node_modules/
+/ui/public/fonts/Satoshi-*.woff2
+/extension/src/public/fonts/Satoshi-*.woff2
 
 # Local agent/tooling state (but track shareable project skills)
 .claude/*

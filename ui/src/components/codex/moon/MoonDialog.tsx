@@ -84,7 +84,7 @@ function MoonDetail({
       </div>
 
       <div className="flex flex-col items-center gap-1 text-center">
-        <h3 className="m-0 font-serif text-[26px] leading-tight text-ink">
+        <h3 className="m-0 text-[25px] leading-tight font-[850] tracking-[-0.035em] text-ink">
           {moon.phaseName}
         </h3>
         <p className="m-0 text-[14px] text-ink-2 tabular-nums">
@@ -118,7 +118,7 @@ function Stat({ k, v }: { k: string; v: string }) {
   return (
     <>
       <dt className="text-mute">{k}</dt>
-      <dd className="m-0 text-right text-ink tabular-nums">{v}</dd>
+      <dd className="m-0 text-right font-bold text-ink tabular-nums">{v}</dd>
     </>
   );
 }

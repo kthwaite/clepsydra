@@ -258,7 +258,7 @@ export function AgendaScreen({
   return (
     <div className="flex h-full flex-col">
       <header className="flex flex-col gap-4 px-4 pt-8 md:px-10 md:pt-10">
-        <h1 className="m-0 font-serif text-[40px] font-normal leading-none tracking-[-0.015em] text-ink md:text-[56px]">
+        <h1 className="m-0 font-black tracking-[-0.04em] text-[40px] leading-none text-ink md:text-[46px]">
           Agenda
         </h1>
         <FilterBar

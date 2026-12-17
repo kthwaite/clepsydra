@@ -14,7 +14,6 @@ import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 import { formatRelativeTime } from "#/lib/time";
 import { deriveInventory } from "./atrium-data";
 import { Section } from "./Section";
-import { Tick } from "./Tick";
 
 const REFERENCE_ISSUE_COUNT_FILTERS = { limit: 1, offset: 0 };
 
@@ -22,13 +21,7 @@ export function Stats() {
   return (
     <div className="mx-auto flex max-w-[1600px] flex-col gap-8 px-4 pt-7 pb-10 md:px-10 md:pt-8">
       <div className="flex flex-col gap-2.5">
-        <span className="flex items-center gap-2.5">
-          <Tick />
-          <span className="font-serif text-[19px] italic text-mute">
-            Local activity
-          </span>
-        </span>
-        <h1 className="font-serif text-[44px] leading-none tracking-[-0.015em] text-ink md:text-[56px]">
+        <h1 className="font-black tracking-[-0.04em] text-[44px] leading-none text-ink md:text-[46px]">
           Stats
         </h1>
       </div>
@@ -97,7 +90,7 @@ function VaultStats() {
                 : "Open Reference Repairs"
             }
             className={cn(
-              "flex h-9 items-center gap-2 rounded-full bg-sink px-4 text-[13.5px] text-ink hover:text-accent",
+              "flex h-9 items-center gap-2 bg-sink px-4 text-[13.5px] text-ink hover:text-accent",
               FOCUS_RING_NATIVE,
             )}
           >
@@ -118,14 +111,14 @@ function VaultStats() {
           {inventory.map((cell) => (
             <div
               key={cell.label}
-              className="flex min-w-0 flex-col gap-1 rounded-2xl bg-raise px-[18px] py-3.5"
+              className="flex min-w-0 flex-col gap-1 bg-raise px-[18px] py-3.5"
             >
               <span className="truncate text-[13px] text-mute">
                 {cell.label}
               </span>
               <span
                 className={cn(
-                  "font-serif text-[40px] leading-none tabular-nums md:text-[46px]",
+                  "font-black tracking-[-0.04em] text-[40px] leading-none tabular-nums md:text-[46px]",
                   cell.tone === "warn" ? "text-hot" : "text-ink",
                 )}
               >
@@ -169,9 +162,9 @@ function VaultStats() {
                   <span className="text-faint">#</span>
                   {tag.tag}
                 </span>
-                <span className="block h-1.5 overflow-hidden rounded-full bg-sink">
+                <span className="block h-1.5 overflow-hidden bg-sink">
                   <span
-                    className="block h-full rounded-full bg-accent"
+                    className="block h-full bg-accent"
                     style={{
                       width: `${Math.max(4, (tag.count / maxTag) * 100)}%`,
                     }}

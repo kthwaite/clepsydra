@@ -1,3 +1,4 @@
+import { Ellipsis } from "lucide-react";
 import {
   type DOMAttributes,
   type FormEvent,
@@ -8,11 +9,13 @@ import {
 } from "react";
 import { Button } from "#/components/ui/button";
 import { Dialog } from "#/components/ui/dialog";
+import { IconButton } from "#/components/ui/icon-button";
 import {
   ContextMenuTrigger,
   Menu,
   MenuItem,
   MenuSeparator,
+  MenuTrigger,
   SubmenuTrigger,
 } from "#/components/ui/menu";
 import { TextField } from "#/components/ui/text-field";
@@ -300,39 +303,69 @@ export function SheafContextMenu({
         </Dialog>
       )}
       {confirmingCloseAll && (
-        <Dialog
-          isOpen
-          onOpenChange={(isOpen) => {
-            if (!isOpen) setConfirmingCloseAll(false);
-          }}
-          title="Close all tabs"
-          size="sm"
-          footer={
-            <>
-              <Button
-                type="button"
-                onPress={() => setConfirmingCloseAll(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                variant="danger"
-                onPress={() => {
-                  useWorkspaceStore.getState().closeAllTabs();
-                  setConfirmingCloseAll(false);
-                }}
-              >
-                Close all
-              </Button>
-            </>
-          }
-        >
-          <p className="text-[14px] leading-[1.55] text-ink-2">
-            This closes every tab and dissolves all quires.
-          </p>
-        </Dialog>
+        <ConfirmCloseAll onClose={() => setConfirmingCloseAll(false)} />
       )}
     </>
+  );
+}
+
+export function PageActionsMenu() {
+  const hasTabs = useWorkspaceStore((state) => state.tabs.length > 0);
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <>
+      <MenuTrigger>
+        <IconButton aria-label="Page actions" className="size-8 text-ink">
+          <Ellipsis aria-hidden />
+        </IconButton>
+        <Menu
+          aria-label="Page actions"
+          onAction={(key) => {
+            if (key === "saved-quires") {
+              useUiStore.getState().openSavedQuires({ kind: "picker" });
+            } else if (key === "close-all") {
+              setConfirming(true);
+            }
+          }}
+        >
+          <MenuItem id="saved-quires">Saved quires…</MenuItem>
+          <MenuItem id="close-all" isDisabled={!hasTabs}>
+            Close all tabs
+          </MenuItem>
+        </Menu>
+      </MenuTrigger>
+      {confirming && <ConfirmCloseAll onClose={() => setConfirming(false)} />}
+    </>
+  );
+}
+
+function ConfirmCloseAll({ onClose }: { onClose: () => void }) {
+  return (
+    <Dialog
+      isOpen
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title="Close all tabs"
+      size="sm"
+      footer={
+        <>
+          <Button onPress={onClose}>Cancel</Button>
+          <Button
+            variant="danger"
+            onPress={() => {
+              useWorkspaceStore.getState().closeAllTabs();
+              onClose();
+            }}
+          >
+            Close all
+          </Button>
+        </>
+      }
+    >
+      <p className="text-sm leading-[1.55] text-ink-2">
+        This closes every tab and dissolves all quires.
+      </p>
+    </Dialog>
   );
 }

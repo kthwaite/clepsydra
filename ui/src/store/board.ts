@@ -11,7 +11,6 @@ export const clampColumnWidth = (width: number): number =>
 
 export const SCOPE_RAIL_MIN = 180;
 export const SCOPE_RAIL_MAX = 360;
-export const SCOPE_RAIL_DEFAULT = 232;
 export const clampRailWidth = (width: number): number =>
   Math.min(SCOPE_RAIL_MAX, Math.max(SCOPE_RAIL_MIN, Math.round(width)));
 
@@ -23,7 +22,8 @@ interface BoardState {
   /** Cycle code | "BACKLOG" | "" (resolved to active cycle at render) */
   cycleSel: string;
   railOpen: boolean;
-  railWidth: number;
+  /** Null follows the viewport; every persisted pixel width is explicit. */
+  railWidth: number | null;
   /** Kanban column id → persisted pixel width (unset = default basis) */
   columnWidths: Record<string, number>;
   /** List ("backlog") mode: show SEALED tasks (hidden by default). */
@@ -47,7 +47,7 @@ interface BoardActions {
   setOpFilter: (filter: string) => void;
   setCycleSel: (cycle: string) => void;
   setRailOpen: (open: boolean) => void;
-  setRailWidth: (width: number) => void;
+  setRailWidth: (width: number | null) => void;
   setColumnWidth: (col: string, width: number) => void;
   resetColumnWidth: (col: string) => void;
   setShowCompleted: (show: boolean) => void;
@@ -73,7 +73,7 @@ export const useBoardStore = create<BoardState & BoardActions>()(
       opFilter: "ALL",
       cycleSel: "",
       railOpen: true,
-      railWidth: SCOPE_RAIL_DEFAULT,
+      railWidth: null,
       columnWidths: {},
       showCompleted: false,
       // Ephemeral defaults
@@ -85,7 +85,8 @@ export const useBoardStore = create<BoardState & BoardActions>()(
       setOpFilter: (opFilter) => set({ opFilter }),
       setCycleSel: (cycleSel) => set({ cycleSel }),
       setRailOpen: (railOpen) => set({ railOpen }),
-      setRailWidth: (width) => set({ railWidth: clampRailWidth(width) }),
+      setRailWidth: (width) =>
+        set({ railWidth: width === null ? null : clampRailWidth(width) }),
       setColumnWidth: (col, width) =>
         set((state) => ({
           columnWidths: {

@@ -64,12 +64,9 @@ export function applyBlockConversion(
         );
         break;
       case "bulleted-list":
-      case "numbered-list": {
-        const item = itemLedBy(editor, at);
-        if (item) setItemListType(editor, item, conversion.type);
-        else wrapInList(editor, at, conversion.type);
+      case "numbered-list":
+        formatListLine(editor, at, conversion.type);
         break;
-      }
       case "task": {
         const checked = conversion.checked ?? false;
         const item = itemLedBy(editor, at);
@@ -151,19 +148,25 @@ export function applySelectionList(editor: Editor, listType: ListType): void {
       for (const ref of paths) {
         const path = ref.current;
         if (!path) continue;
-        if ((Node.get(editor, path) as SlateElement).type === "heading") {
-          Transforms.setNodes(editor, { type: "paragraph" }, { at: path });
-          Transforms.unsetNodes(editor, "level", { at: path });
-        }
-        // A line that is already an item keeps the item, and everything on it.
-        const item = itemLedBy(editor, path);
-        if (item) setItemListType(editor, item, listType);
-        else wrapInList(editor, path, listType);
+        formatListLine(editor, path, listType);
       }
     } finally {
       for (const ref of paths) ref.unref();
     }
   });
+}
+
+/** Keep the heading conversion and list wrap in one undo batch, whether
+ * formatting a selection or just the line at the caret. */
+function formatListLine(editor: Editor, at: Path, listType: ListType) {
+  const line = Node.get(editor, at);
+  if (SlateElement.isElement(line) && line.type === "heading") {
+    Transforms.setNodes(editor, { type: "paragraph" }, { at });
+    Transforms.unsetNodes(editor, "level", { at });
+  }
+  const item = itemLedBy(editor, at);
+  if (item) setItemListType(editor, item, listType);
+  else wrapInList(editor, at, listType);
 }
 
 const BLOCK_CONVERSIONS: ReadonlySet<BlockConversion["type"]> = new Set([

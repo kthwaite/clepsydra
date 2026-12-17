@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { InspectorTab } from "#/components/codex/FolioInspector";
 
 /** Storage-key stems used by Folio's two sidebars (useCollapsibleRail
  *  appends `.collapsed` / `.w`). Kept identical to the pre-store keys so
@@ -25,6 +26,10 @@ function write(stem: string, v: boolean) {
 }
 
 interface FolioRailsState {
+  inspector: InspectorTab;
+  /** Narrow-screen policy, never persisted over explicit collapse choices. */
+  forced: string | null;
+  preferred: string;
   collapsed: Record<string, boolean>;
   isCollapsed: (stem: string) => boolean;
   setCollapsed: (stem: string, v: boolean) => void;
@@ -35,13 +40,22 @@ interface FolioRailsState {
 /** Collapsed state for collapsible rails, shared so global shortcuts can
  *  drive Folio's sidebars. Width stays local to useCollapsibleRail. */
 export const useFolioRails = create<FolioRailsState>((set, get) => ({
+  inspector: "Links",
+  forced: null,
+  preferred: FOLIO_LEFT_RAIL,
   collapsed: {},
   isCollapsed: (stem) => get().collapsed[stem] ?? read(stem),
   setCollapsed: (stem, v) => {
     write(stem, v);
-    set((s) => ({ collapsed: { ...s.collapsed, [stem]: v } }));
+    set((s) => ({
+      preferred: v ? s.preferred : stem,
+      collapsed: { ...s.collapsed, [stem]: v },
+    }));
   },
-  toggle: (stem) => get().setCollapsed(stem, !get().isCollapsed(stem)),
+  toggle: (stem) => {
+    if (get().forced === stem) set({ preferred: stem });
+    else get().setCollapsed(stem, !get().isCollapsed(stem));
+  },
   toggleBoth: () => {
     const { isCollapsed, setCollapsed } = get();
     const anyOpen =

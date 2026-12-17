@@ -55,7 +55,7 @@ function StatsTable({
       // biome-ignore lint/a11y/noNoninteractiveTabindex: A labelled overflow region needs keyboard focus for scrolling.
       tabIndex={0}
       className={cn(
-        "max-h-[32rem] overflow-auto rounded-xl bg-raise",
+        "max-h-[32rem] overflow-auto bg-raise",
         FOCUS_RING_NATIVE,
         className,
       )}
@@ -107,7 +107,7 @@ function Summary({ data }: { data: McpStatsResponse }) {
         {metrics.map(({ label, value }) => (
           <div
             key={label}
-            className="flex min-w-0 flex-col gap-2 rounded-xl bg-raise px-4 py-3.5"
+            className="flex min-w-0 flex-col gap-2 bg-raise px-4 py-3.5"
           >
             <dt className="text-[13px] text-mute">{label}</dt>
             <dd className="m-0 text-[26px] leading-tight tabular-nums text-ink">
@@ -264,7 +264,7 @@ function PageActivity({ pages }: { pages: McpStatsResponse["page_activity"] }) {
                     to="/pages/$"
                     params={{ _splat: page.path }}
                     className={cn(
-                      "rounded-sm text-accent underline-offset-4 hover:underline",
+                      "text-accent underline-offset-4 hover:underline",
                       FOCUS_RING_NATIVE,
                     )}
                   >
@@ -323,10 +323,10 @@ function DailyActivity({ daily }: { daily: McpStatsResponse["daily"] }) {
                 <div className="flex items-center justify-end gap-3">
                   <span
                     aria-hidden="true"
-                    className="hidden h-1.5 w-32 overflow-hidden rounded-full bg-sink sm:block"
+                    className="hidden h-1.5 w-32 overflow-hidden bg-sink sm:block"
                   >
                     <span
-                      className="block h-full rounded-full bg-accent"
+                      className="block h-full bg-accent"
                       style={{ width: `${(day.calls / maximum) * 100}%` }}
                     />
                   </span>
@@ -412,7 +412,7 @@ function RecentCalls({ calls }: { calls: McpStatsResponse["recent_calls"] }) {
                   <details>
                     <summary
                       className={cn(
-                        "cursor-pointer rounded-sm whitespace-nowrap text-mute",
+                        "cursor-pointer whitespace-nowrap text-mute",
                         FOCUS_RING_NATIVE,
                       )}
                     >
@@ -494,7 +494,7 @@ export function McpStats() {
                   setDays(value);
               }}
               className={cn(
-                "h-9 rounded-xl bg-sink px-3 text-[14px] text-ink",
+                "h-9 bg-sink px-3 text-[14px] text-ink",
                 FOCUS_RING_NATIVE,
               )}
             >
@@ -531,10 +531,7 @@ export function McpStats() {
         </p>
       ) : null}
       {error ? (
-        <div
-          role="alert"
-          className="rounded-xl bg-raise p-4 text-[14px] text-hot"
-        >
+        <div role="alert" className="bg-raise p-4 text-[14px] text-hot">
           {formatApiError(error, "Could not load MCP statistics.")}
           {data
             ? " Showing the last loaded counts; refresh to try again."
@@ -544,7 +541,7 @@ export function McpStats() {
       {data ? (
         <>
           {data.total_calls === 0 ? (
-            <p className="m-0 rounded-xl bg-raise p-4 text-[14px] text-mute">
+            <p className="m-0 bg-raise p-4 text-[14px] text-mute">
               No MCP calls in this range.
             </p>
           ) : null}

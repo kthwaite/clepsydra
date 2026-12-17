@@ -104,7 +104,7 @@ export function WikilinkElement({ attributes, children, element }: Props) {
   const dangling = resolved === null;
   // Resolved links read as links (accent); a missing page reads mute and
   // italic, like the attendee "no page carries this name yet" state.
-  const linkClassName = dangling ? "italic text-mute" : "text-accent";
+  const linkClassName = dangling ? "italic text-mute" : "font-bold text-ink";
 
   const handleActivation = (event: MouseEvent | KeyboardEvent) => {
     event.preventDefault();
@@ -161,7 +161,7 @@ export function WikilinkElement({ attributes, children, element }: Props) {
               tabIndex={0}
               data-link-resource="wikilink"
               className={cn(
-                "relative cursor-pointer rounded-[3px] hover:text-ink",
+                "relative cursor-pointer hover:text-ink",
                 FOCUS_RING_NATIVE,
                 linkClassName,
               )}

@@ -61,7 +61,7 @@ function TemplateEditor({
       ),
   );
   return (
-    <fieldset className="grid gap-3 rounded-xl bg-raise p-4">
+    <fieldset className="grid gap-3 bg-raise p-4">
       <legend className="px-2 text-sm">Row template {index + 1}</legend>
       <label className="text-sm text-mute">
         Template name

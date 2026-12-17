@@ -10,7 +10,6 @@ import {
 import type { ContentEntry } from "#/api/types";
 import { ProjectOverviewLink } from "#/components/codex/ProjectOverviewLink";
 import { TagManagementButton } from "#/components/codex/TagManagement";
-import { Tick } from "#/components/codex/Tick";
 import { FilterBar } from "#/components/filters/FilterBar";
 import { KindIcon } from "#/components/KindIcon";
 import { Button } from "#/components/ui/button";
@@ -98,23 +97,20 @@ export function MobileGazetteer({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-ground text-ink">
-      <header className="flex shrink-0 items-end gap-3 px-5 pt-1.5">
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <span className="flex items-center gap-2.5">
-            <Tick />
-            <span className="truncate font-serif text-[18px] italic text-mute">
-              Index · {fmt(filteredCount)} of {fmt(totalCount)}
-            </span>
-          </span>
-          <h1 className="font-serif text-[44px] leading-none tracking-[-0.015em] text-ink">
+    <div className="flex min-h-full min-w-0 flex-col bg-ground pr-[max(16px,env(safe-area-inset-right))] pl-[max(16px,env(safe-area-inset-left))] text-ink">
+      <header className="flex flex-wrap items-center justify-between gap-2 pt-5">
+        <div className="min-w-0">
+          <h1 className="text-[34px] font-black leading-[1.1] tracking-[-0.04em]">
             Gazetteer
           </h1>
+          <span className="text-[13px] font-medium text-mute tabular-nums">
+            Index · {fmt(filteredCount)} of {fmt(totalCount)}
+          </span>
         </div>
         <AriaButton
           aria-haspopup="dialog"
           className={cn(
-            "inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-accent-tint px-4 text-[14px] font-medium text-accent transition-colors data-[hovered]:bg-accent/15",
+            "inline-flex min-h-11 cursor-pointer items-center gap-2 border border-keyline px-3 text-sm font-bold tabular-nums data-[hovered]:bg-hover data-[pressed]:bg-hover",
             FOCUS_RING,
           )}
           onPress={() => setFiltersOpen(true)}
@@ -123,33 +119,31 @@ export function MobileGazetteer({
           Filters{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ""}
         </AriaButton>
       </header>
-      <div className="flex flex-wrap items-center gap-4 px-5 pt-3">
+      <div className="flex flex-wrap items-center gap-x-3 border-b border-keyline py-1 [&_a]:min-h-11 [&_button]:min-h-11">
         <TagManagementButton />
         {project && <ProjectOverviewLink project={project} />}
       </div>
 
-      <div className="cl-noscroll min-h-0 flex-1 overflow-y-auto px-4 pt-[18px] pb-3">
+      <div className="min-w-0 flex-1">
         {rows.length > 0 ? (
-          <ul aria-label="Vault pages" className="flex flex-col gap-2.5 p-0">
+          <ul aria-label="Vault pages" className="divide-y divide-rule p-0">
             {rows.map((row) => {
               const title = row.title || row.path;
               const kind = resolveKind({ path: row.path, kind: row.kind });
               const wordCount = row.word_count;
 
               return (
-                <li
-                  key={row.path}
-                  className="rounded-2xl bg-raise py-3.5 pr-3.5 pl-[18px]"
-                >
-                  <article className="flex flex-col gap-2.5">
+                <li key={row.path} className="py-3">
+                  <article className="flex min-w-0 flex-col gap-1">
                     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                       <div className="flex min-w-0 flex-col gap-1">
-                        <h2 className="font-serif text-[20px] leading-[1.2] text-ink">
+                        <h2 className="text-[17px] font-bold leading-tight tracking-[-0.02em] wrap-anywhere">
                           {title}
                         </h2>
-                        <p className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-mute">
+                        <p className="flex min-w-0 items-center gap-1.5 text-[13px] text-mute">
                           <KindIcon
                             kind={kind}
+                            tone="mono"
                             size={13}
                             className="shrink-0"
                           />
@@ -163,20 +157,20 @@ export function MobileGazetteer({
                             {row.project || "No project"}
                           </span>
                         </p>
-                        <p className="break-all text-[12.5px] text-mute">
+                        <p className="text-xs wrap-anywhere text-mute">
                           {row.path}
                         </p>
                       </div>
                       <Button
                         aria-label={`Open ${title}`}
-                        className="h-11 rounded-full"
+                        className="min-h-11 px-3"
                         onPress={() => onOpen(row.path, title)}
                       >
                         Open
                       </Button>
                     </div>
 
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex min-w-0 flex-wrap gap-x-2 gap-y-1">
                       {row.tags.length > 0 ? (
                         row.tags.map((tag) => {
                           const isSelected = selectedTags.includes(tag);
@@ -187,11 +181,11 @@ export function MobileGazetteer({
                               aria-pressed={isSelected}
                               onPress={() => applyResultTag(tag)}
                               className={cn(
-                                "inline-flex h-8 items-center rounded-full px-3 text-[13px] transition-colors",
+                                "min-h-11 max-w-full min-w-11 px-1 text-sm font-semibold wrap-anywhere",
                                 FOCUS_RING,
                                 isSelected
-                                  ? "cursor-default bg-accent-tint text-mute"
-                                  : "cursor-pointer bg-sink text-accent data-[hovered]:bg-accent-tint",
+                                  ? "cursor-default bg-ink text-ground"
+                                  : "cursor-pointer text-ink data-[hovered]:bg-hover data-[pressed]:bg-hover",
                               )}
                             >
                               #{tag}
@@ -199,11 +193,11 @@ export function MobileGazetteer({
                           );
                         })
                       ) : (
-                        <span className="text-[12.5px] text-mute">No tags</span>
+                        <span className="text-[13px] text-mute">No tags</span>
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between gap-3 text-[12.5px] text-mute tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 text-[13px] text-mute tabular-nums">
                       <span>
                         {wordCount == null
                           ? "Words unavailable"
@@ -217,8 +211,8 @@ export function MobileGazetteer({
             })}
           </ul>
         ) : (
-          <div className="px-6 py-12 text-center">
-            <p className="font-serif text-[22px] italic text-mute">
+          <div className="py-6">
+            <p className="text-[17px] font-bold text-ink">
               No pages match these filters.
             </p>
             <p className="mt-2 text-[13px] text-mute">
@@ -230,11 +224,11 @@ export function MobileGazetteer({
 
       <nav
         aria-label="Gazetteer pagination"
-        className="flex shrink-0 items-center gap-2 bg-ground px-4 py-2.5"
+        className="sticky bottom-0 flex items-center gap-2 border-t border-keyline bg-ground py-1"
       >
         <Button
           aria-label="Previous page"
-          className="h-11 min-h-11 min-w-11 rounded-full"
+          className="min-h-11 min-w-11 px-2"
           isDisabled={page <= 1}
           onPress={() => onPageChange(page - 1)}
         >
@@ -250,7 +244,7 @@ export function MobileGazetteer({
         </span>
         <Button
           aria-label="Next page"
-          className="h-11 min-h-11 min-w-11 rounded-full"
+          className="min-h-11 min-w-11 px-2"
           isDisabled={page >= pageCount}
           onPress={() => onPageChange(page + 1)}
         >
@@ -262,78 +256,65 @@ export function MobileGazetteer({
         isOpen={filtersOpen}
         isDismissable
         onOpenChange={setFiltersOpen}
-        className="fixed inset-0 z-50 flex items-end bg-scrim"
+        className="fixed inset-0 z-50 flex h-[var(--visual-viewport-height,100dvh)] items-end bg-scrim"
       >
-        <Modal className="max-h-[85dvh] w-full rounded-t-[24px] bg-raise shadow-xl outline-none">
+        <Modal className="max-h-[90%] w-full border-t border-keyline bg-raise pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] outline-none">
           <Dialog
             aria-label="Gazetteer filters"
-            className="flex max-h-[85dvh] min-h-0 flex-col outline-none [&_button]:min-h-11 [&_input]:min-h-11 [&_[role=option]]:min-h-11"
+            className="flex max-h-[calc(var(--visual-viewport-height,100dvh)*0.9)] min-h-0 flex-col outline-none [&_button]:min-h-11 [&_input:not([type=radio]):not([type=checkbox])]:min-h-11 [&_input]:text-base [&_[role=option]]:min-h-11"
           >
-            <span
-              aria-hidden="true"
-              className="mx-auto mt-2.5 h-[5px] w-10 shrink-0 rounded-full bg-sink"
-            />
-            <div className="flex shrink-0 items-center gap-3 px-5 pt-4">
+            <div className="flex shrink-0 items-center gap-3 border-b border-rule px-4 py-2">
               <Heading
                 slot="title"
-                className="min-w-0 flex-1 font-serif text-[28px] leading-none text-ink"
+                className="min-w-0 flex-1 text-[23px] font-[850] leading-tight tracking-[-0.035em] text-ink"
               >
                 Gazetteer filters
               </Heading>
               <Button
                 aria-label="Close filters"
-                className="h-11 rounded-full"
+                className="min-h-11"
                 onPress={() => setFiltersOpen(false)}
               >
                 Close
               </Button>
             </div>
 
-            <div className="cl-noscroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pt-5 pb-[max(2rem,env(safe-area-inset-bottom))]">
-              <section className="flex flex-col gap-3">
-                <div className="flex items-center gap-2.5">
-                  <Tick />
-                  <h2 className="font-serif text-[18px] italic leading-none text-mute">
-                    Filter by
-                  </h2>
-                </div>
-                <div className="pl-[17px]">
-                  <FilterBar
-                    fields={filterFields}
-                    primaryFieldIds={["kind", "project", "tags"]}
-                    state={filterState}
-                    onChange={onFilterChange}
-                    textPlaceholder="Title, path, description, or tag"
-                    textAriaLabel="Search pages"
-                    className="flex-wrap"
-                    optionClassName="min-h-11"
-                  />
-                </div>
+            <div className="flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-4 pt-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+              <section className="flex shrink-0 flex-col gap-2">
+                <h2 className="text-[17px] font-bold tracking-[-0.025em] text-ink">
+                  Filter by
+                </h2>
+                <FilterBar
+                  fields={filterFields}
+                  primaryFieldIds={["kind", "project", "tags"]}
+                  state={filterState}
+                  onChange={onFilterChange}
+                  textPlaceholder="Title, path, description, or tag"
+                  textAriaLabel="Search pages"
+                  className="flex-wrap [&_input]:w-full"
+                  optionClassName="min-h-11"
+                />
               </section>
 
-              <section className="flex flex-col gap-3">
-                <div className="flex items-center gap-2.5">
-                  <Tick />
-                  <h2
-                    id={sortHeadingId}
-                    className="font-serif text-[18px] italic leading-none text-mute"
-                  >
-                    Sort pages
-                  </h2>
-                </div>
+              <section className="flex shrink-0 flex-col gap-2">
+                <h2
+                  id={sortHeadingId}
+                  className="text-[17px] font-bold tracking-[-0.025em] text-ink"
+                >
+                  Sort pages
+                </h2>
                 <RadioGroup
                   segmented
                   aria-labelledby={sortHeadingId}
                   value={sort}
                   onChange={(value) => onSortChange(value as GazetteerSort)}
-                  className="pl-[17px]"
-                  optionsClassName="w-full flex-wrap"
+                  optionsClassName="grid w-full grid-cols-2 sm:grid-cols-4"
                 >
                   {sortOptions.map((option) => (
                     <Radio
                       key={option.value}
                       value={option.value}
-                      className="min-h-10 flex-1 justify-center px-3 text-[14px]"
+                      className="min-h-11 justify-center px-2 text-sm"
                     >
                       {option.label}
                     </Radio>

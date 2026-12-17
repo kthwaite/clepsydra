@@ -57,7 +57,6 @@ import {
   cycleStateLabel,
   isEpic,
   PRI_LABEL,
-  priColor,
 } from "./board-constants";
 import { ChecklistBar } from "./board-presentation";
 import { type ProjectScope, scopeLabel } from "./board-projects";
@@ -369,8 +368,6 @@ function TaskEditor({
     isComplete,
   } = checklistProgress(task.checks);
 
-  const { bar: barColor, text: priTextColor } = priColor(task.priority);
-
   // A PROJECT page with no project: frontmatter has no valid assignment key
   // (a task's project is a slug, and a slug-less op has none) — exclude it
   // so a task can't be reassigned to it. Synthesized scopes (slug with no
@@ -413,8 +410,8 @@ function TaskEditor({
   const fields = (
     <fieldset
       className={cn(
-        "m-0 flex min-w-0 flex-col gap-4.5 [&>*]:shrink-0",
-        !metadataOnly && "h-full overflow-y-auto px-6 pt-3 pb-6",
+        "@container m-0 flex min-w-0 flex-col gap-4 [&>*]:shrink-0",
+        !metadataOnly && "min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-6",
       )}
       disabled={archiving || readOnly}
       data-testid="edit-panel-fields"
@@ -426,11 +423,10 @@ function TaskEditor({
         </p>
       )}
 
-      {/* Title — serif, borderless */}
       {!metadataOnly && (
         <textarea
           className={cn(
-            "-mx-2.5 resize-none rounded-[10px] bg-transparent px-2.5 py-1.5 font-serif text-[26px] leading-[1.15] text-ink hover:bg-sink/50",
+            "-mx-1 resize-y bg-transparent px-1 py-1 text-[27px] leading-[1.17] font-[820] tracking-[-0.035em] text-ink hover:bg-hover",
             FOCUS_RING_NATIVE,
           )}
           rows={2}
@@ -626,7 +622,7 @@ function TaskEditor({
       )}
 
       {/* Project + cycle */}
-      <div className="grid grid-cols-2 gap-3.5">
+      <div className="grid gap-3.5 @min-[320px]:grid-cols-2">
         <EdField label="Project">
           <Select
             aria-label="Project"
@@ -681,7 +677,7 @@ function TaskEditor({
       </div>
 
       {/* Assignee + estimate */}
-      <div className="grid grid-cols-2 gap-3.5">
+      <div className="grid gap-3.5 @min-[320px]:grid-cols-2">
         <EdField label="Assignee">
           <input
             type="text"
@@ -706,7 +702,7 @@ function TaskEditor({
       </div>
 
       {/* Start + due */}
-      <div className="grid grid-cols-2 gap-3.5">
+      <div className="grid gap-3.5 @min-[320px]:grid-cols-2">
         <EdField label="Start date">
           <input
             type="date"
@@ -746,7 +742,7 @@ function TaskEditor({
           {!metadataOnly && (
             <Button
               size="sm"
-              className="shrink-0 rounded-full"
+              className="shrink-0"
               onPress={() => onOpenPage?.(task.path)}
               data-testid="edit-panel-open-page"
             >
@@ -770,14 +766,13 @@ function TaskEditor({
         </EdField>
       )}
 
-      {/* Blocker — a switch-looking toggle button */}
       <EdField label="Blocker">
         <div className="flex flex-col gap-2">
           <button
             type="button"
             aria-pressed={Boolean(task.hold)}
             className={cn(
-              "flex cursor-pointer items-center gap-3 self-start rounded-full text-[14px] text-ink-2",
+              "flex min-h-8 cursor-pointer items-center gap-2 self-start text-[14px] font-semibold text-ink-2 hover:text-ink",
               FOCUS_RING_NATIVE,
             )}
             onClick={() => {
@@ -791,16 +786,11 @@ function TaskEditor({
             <span
               aria-hidden
               className={cn(
-                "relative h-5 w-8.5 shrink-0 rounded-full transition-colors",
-                task.hold ? "bg-hot" : "bg-faint",
+                "grid size-4 shrink-0 place-items-center border border-keyline",
+                task.hold && "bg-ink text-ground",
               )}
             >
-              <span
-                className={cn(
-                  "absolute top-0.75 h-3.5 w-3.5 rounded-full bg-raise shadow-sm transition-[left]",
-                  task.hold ? "left-4.25" : "left-0.75",
-                )}
-              />
+              {task.hold && <Check size={14} strokeWidth={2.5} />}
             </span>
             {task.hold ? "Blocked" : "Not blocked"}
           </button>
@@ -863,7 +853,7 @@ function TaskEditor({
           {link && (
             <Button
               size="sm"
-              className="h-9.5 shrink-0 rounded-full"
+              className="h-9.5 shrink-0"
               onPress={() => onOpenDossier?.(link)}
               data-testid="edit-panel-open-dossier"
               aria-label="Open related page"
@@ -900,25 +890,23 @@ function TaskEditor({
   return (
     <>
       {startWarning.dialog}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 z-20 bg-black/10 dark:bg-black/30"
+      />
       <FocusScope restoreFocus autoFocus>
         <div
           ref={panelRef}
           tabIndex={-1}
-          className="absolute inset-y-0 right-0 z-30 flex w-[480px] max-w-full min-h-0 shrink-0 flex-col overflow-hidden rounded-l-xl bg-raise shadow-lg outline-none @min-[1100px]:relative @min-[1100px]:w-[clamp(400px,32cqw,560px)] @min-[1100px]:shadow-none"
+          className="absolute inset-y-0 right-0 z-30 flex min-h-0 w-full max-w-full shrink-0 flex-col overflow-hidden border-l border-keyline bg-raise outline-none md:w-[420px] @min-[1100px]:relative"
           data-testid="edit-panel"
           role="dialog"
           aria-label="Edit task"
         >
           {/* Dock header */}
-          <div className="flex shrink-0 items-center gap-2.5 pt-4 pr-4 pl-6">
-            {/* Priority bar */}
+          <div className="flex h-11 shrink-0 items-center gap-2 border-b border-rule pr-2 pl-5">
             <span
-              className="h-4 w-[3px] shrink-0 rounded-sm"
-              style={{ background: barColor }}
-              aria-hidden
-            />
-            <span
-              className="min-w-0 truncate text-[12.5px] text-ink-2 tabular-nums"
+              className="min-w-0 truncate text-[13px] font-bold text-ink tabular-nums"
               data-testid="edit-panel-code"
               title={task.code}
             >
@@ -930,11 +918,7 @@ function TaskEditor({
               className="-ml-1 h-6 w-6 shrink-0"
             />
             <span
-              className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[12px]"
-              style={{
-                color: priTextColor,
-                background: `color-mix(in srgb, ${priTextColor} 10%, transparent)`,
-              }}
+              className="shrink-0 whitespace-nowrap text-xs font-bold tabular-nums"
               data-testid="edit-panel-priority"
             >
               {task.priority}
@@ -958,18 +942,11 @@ function TaskEditor({
             </IconButton>
           </div>
 
-          {/* Dock body — a fade at the foot hints at more fields below */}
-          <div className="relative min-h-0 flex-1">
-            {fields}
-            <span
-              aria-hidden
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-linear-to-b from-transparent to-raise"
-            />
-          </div>
+          {fields}
 
           {/* Footer — leaving it disarms a pending archive */}
           <div
-            className="flex shrink-0 items-center justify-between gap-3 bg-ground px-6 pt-3 pb-3.5"
+            className="flex shrink-0 items-center justify-between gap-3 border-t border-rule px-5 py-3"
             onPointerLeave={() => {
               if (archiveArmed && !archiving) disarmArchive();
             }}
@@ -990,7 +967,7 @@ function TaskEditor({
               <Button
                 variant="ghost"
                 size="sm"
-                className="-ml-3.5 text-hot data-[hovered]:text-hot"
+                className="-ml-3.5 text-ink"
                 onPress={armArchive}
                 data-testid="edit-panel-archive"
               >

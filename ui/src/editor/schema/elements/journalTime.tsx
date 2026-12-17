@@ -6,7 +6,6 @@ import {
   useSelected,
   useSlateStatic,
 } from "slate-react";
-import { Tick } from "#/components/codex/Tick";
 import { useJournalDate } from "#/editor/journalContext";
 import { removeJournalTimeHeading } from "#/editor/transforms/journalTime";
 import { cn } from "#/lib/cn";
@@ -32,7 +31,7 @@ function JournalTimeHeading({
       {...attributes}
       contentEditable={false}
       className={cn(
-        "group relative -mx-3 mb-3 mt-8 flex items-center gap-3 rounded-[12px] px-3 py-1.5",
+        "group relative mt-6 mb-1.5 flex items-center gap-3 border-b border-rule py-1.5",
         selected && "bg-accent-tint",
       )}
       data-selected={selected || undefined}
@@ -41,10 +40,9 @@ function JournalTimeHeading({
         aria-label={`Time heading, ${text} local time`}
         className="flex min-w-0 flex-1 items-center gap-3 font-normal"
       >
-        <Tick />
         <time
           dateTime={text}
-          className="font-serif text-[24px] leading-none text-ink"
+          className="text-[21px] font-[800] leading-tight text-ink tabular-nums"
         >
           {showDate && <span>{element.date} </span>}
           {element.time}
@@ -55,7 +53,7 @@ function JournalTimeHeading({
           type="button"
           aria-label={`Delete time heading ${text}`}
           className={cn(
-            "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-mute transition-colors hover:bg-sink hover:text-ink group-hover:pointer-events-auto group-hover:opacity-100 focus:pointer-events-auto focus:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100",
+            "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center text-mute transition-colors hover:bg-sink hover:text-ink group-hover:pointer-events-auto group-hover:opacity-100 focus:pointer-events-auto focus:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100",
             FOCUS_RING_NATIVE,
             selected
               ? "pointer-events-auto opacity-100"

@@ -97,7 +97,7 @@ function PageLink({
       isCurrent={active}
       onNavigate={onNavigate}
       className={cn(
-        "flex min-h-[34px] items-center rounded-[10px] px-3 py-1.5 text-[14px] transition-colors",
+        "flex min-h-[34px] items-center px-3 py-1.5 text-[14px] transition-colors",
         FOCUS_RING_NATIVE,
         active
           ? "bg-accent-tint font-medium text-ink"
@@ -123,7 +123,7 @@ function SearchResultLink({
       hash={result.headingId}
       onNavigate={onNavigate}
       className={cn(
-        "group block rounded-[10px] px-3 py-2.5 transition-colors hover:bg-raise",
+        "group block px-3 py-2.5 transition-colors hover:bg-raise",
         FOCUS_RING_NATIVE,
       )}
     >
@@ -225,12 +225,12 @@ export function DocsSidebar({ activeSlug, onNavigate }: DocsSidebarProps) {
                       aria-controls={panelId}
                       onClick={() => toggleGroup(group.id)}
                       className={cn(
-                        "flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-[10px] py-1.5 pr-2 text-left text-mute transition-colors hover:text-ink",
+                        "flex min-h-9 w-full cursor-pointer items-center gap-2.5 py-1.5 pr-2 text-left text-mute transition-colors hover:text-ink",
                         FOCUS_RING_NATIVE,
                       )}
                     >
                       <Tick variant={holdsCurrent ? "live" : "faint"} />
-                      <span className="min-w-0 flex-1 font-serif text-[18px] italic leading-tight">
+                      <span className="min-w-0 flex-1 font-[800] tracking-[-0.025em] text-[18px] leading-tight">
                         {group.label}
                       </span>
                       {collapsed ? (

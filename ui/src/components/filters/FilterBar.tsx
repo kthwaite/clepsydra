@@ -1,3 +1,4 @@
+import { Check, ChevronDown, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
@@ -19,6 +20,7 @@ import {
   setText,
   toggleFacetValue,
 } from "#/lib/filters/model";
+import { FOCUS_RING, FOCUS_RING_NATIVE, OPTION_FOCUS } from "#/lib/focusRing";
 
 interface FilterBarProps {
   fields: readonly FilterField[];
@@ -43,16 +45,28 @@ interface FilterBarProps {
 /** Above this many options, an option pane gets its own substring filter. */
 const OPTION_FILTER_THRESHOLD = 8;
 
-const inputClasses =
-  "h-9 min-w-[180px] rounded-full bg-sink px-4 text-[13.5px] text-ink outline-none placeholder:text-mute focus-visible:ring-2 focus-visible:ring-accent";
+const inputClasses = cn(
+  "h-7 min-w-0 border-b border-rule bg-transparent text-[13.5px] text-ink placeholder:text-mute max-md:h-11 max-md:text-[16px]",
+  FOCUS_RING_NATIVE,
+);
 
-const chromeButtonClasses =
-  "h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-sink px-3 text-[13px] text-ink-2 outline-none transition-colors hover:text-ink data-[focus-visible]:ring-2 data-[focus-visible]:ring-accent focus-visible:ring-2 focus-visible:ring-accent";
+const chromeButtonClasses = cn(
+  "inline-flex min-h-[30px] min-w-0 cursor-pointer items-center justify-center gap-1.5 px-2 text-[13px] font-[650] text-ink hover:bg-hover max-md:min-h-11",
+  FOCUS_RING,
+  FOCUS_RING_NATIVE,
+);
 
-const activeChipClasses = "bg-accent-tint text-ink hover:text-ink";
+const activeChipClasses = "bg-ink text-ground hover:bg-ink/85";
+const clearButtonClasses = cn(
+  chromeButtonClasses,
+  activeChipClasses,
+  "w-7 shrink-0 border-l border-ground/40 px-0 max-md:w-11",
+);
 
-const optionClasses =
-  "flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13.5px] text-ink outline-none transition-colors hover:bg-sink data-[focus-visible]:ring-2 data-[focus-visible]:ring-accent data-[selected]:bg-accent-tint";
+const optionClasses = cn(
+  "flex min-h-[30px] cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left text-[13.5px] text-ink wrap-anywhere hover:bg-hover data-[selected]:bg-ink data-[selected]:text-ground data-[selected]:hover:bg-ink max-md:min-h-11",
+  OPTION_FOCUS,
+);
 
 function chipLabel(field: FilterField, values: readonly string[]): string {
   if (field.kind === "flag" || values.length === 0) return field.label;
@@ -174,27 +188,33 @@ export function FilterBar({
   return (
     <div
       ref={rootRef}
-      className={cn("flex flex-wrap items-center gap-[10px]", className)}
+      className={cn("flex min-w-0 flex-wrap items-center gap-2", className)}
     >
       {showText && (
-        <input
-          ref={textInputRef}
-          id={textInputId}
-          data-testid="filter-bar-input"
-          type="text"
-          aria-label={textAriaLabel}
-          placeholder={textPlaceholder}
-          className={inputClasses}
-          value={state.text}
-          onChange={(event) => onChange(setText(state, event.target.value))}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              onChange(setText(state, ""));
-              event.currentTarget.blur();
-              event.stopPropagation();
-            }
-          }}
-        />
+        <div className="relative flex w-[190px] min-w-0 max-w-full items-center">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute left-0 size-4"
+          />
+          <input
+            ref={textInputRef}
+            id={textInputId}
+            data-testid="filter-bar-input"
+            type="text"
+            aria-label={textAriaLabel}
+            placeholder={textPlaceholder}
+            className={cn(inputClasses, "w-full pl-[23px]")}
+            value={state.text}
+            onChange={(event) => onChange(setText(state, event.target.value))}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                onChange(setText(state, ""));
+                event.currentTarget.blur();
+                event.stopPropagation();
+              }
+            }}
+          />
+        </div>
       )}
 
       {visibleFields.map((field) => {
@@ -211,7 +231,10 @@ export function FilterBar({
         if (field.kind === "flag") {
           const selected = values.includes(FLAG_ON);
           return (
-            <div key={field.id} className="flex shrink-0 items-stretch">
+            <div
+              key={field.id}
+              className="flex min-w-0 max-w-full items-stretch"
+            >
               <Button
                 data-testid={`filter-bar-chip-${field.id}`}
                 data-filter-primary-chip={
@@ -224,18 +247,15 @@ export function FilterBar({
                 )}
                 onPress={() => onChange(toggleFacetValue(state, field, ""))}
               >
-                {field.label}
+                <span className="truncate">{field.label}</span>
               </Button>
               {selected && (
                 <Button
                   aria-label={`Clear ${field.label} filter`}
-                  className={cn(
-                    chromeButtonClasses,
-                    "-ml-1 bg-accent-tint px-2 text-ink hover:text-ink",
-                  )}
+                  className={clearButtonClasses}
                   onPress={clearField}
                 >
-                  ×
+                  <X aria-hidden className="size-3.5" />
                 </Button>
               )}
             </div>
@@ -296,11 +316,11 @@ export function FilterBar({
           <Popover hideArrow placement="bottom start">
             <Dialog
               aria-label="Add filter"
-              className="w-[240px] rounded-xl bg-raise p-1.5 shadow-lg outline-none"
+              className="w-[min(240px,calc(100vw-18px))] p-1 outline-none"
             >
               <ListBox
                 aria-label="Available filters"
-                className="flex flex-col gap-[2px] outline-none"
+                className="flex max-h-[min(280px,60dvh)] flex-col overflow-auto outline-none"
                 onAction={handleLongTailAction}
               >
                 {availableLongTailFields.map((field) => (
@@ -384,19 +404,20 @@ function FacetChip({
   const selected = values.length > 0;
 
   return (
-    <div className="flex shrink-0 items-stretch">
+    <div className="flex min-w-0 max-w-full items-stretch">
       <DialogTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
         <Button
           data-testid={`filter-bar-chip-${field.id}`}
           data-filter-primary-chip={isPrimary ? field.id : undefined}
           className={cn(chromeButtonClasses, selected && activeChipClasses)}
         >
-          {chipLabel(field, values)}
+          <span className="truncate">{chipLabel(field, values)}</span>
+          <ChevronDown aria-hidden className="size-3.5 shrink-0" />
         </Button>
         <Popover hideArrow placement="bottom start">
           <Dialog
             aria-label={`${field.label} options`}
-            className="w-[240px] rounded-xl bg-raise p-1.5 shadow-lg outline-none"
+            className="w-[min(240px,calc(100vw-18px))] p-1 outline-none"
           >
             <div className="flex flex-col gap-[4px]">
               {field.options.length > OPTION_FILTER_THRESHOLD && (
@@ -405,17 +426,25 @@ function FacetChip({
                   type="search"
                   aria-label={`Filter ${field.label} options`}
                   placeholder="Filter options…"
-                  className={inputClasses}
+                  className={cn(inputClasses, "mx-1 my-1 px-1")}
                   value={optionFilter}
                   onChange={(event) => onOptionFilterChange(event.target.value)}
                 />
               )}
               <ListBox
                 aria-label={`${field.label} options`}
-                className="flex max-h-[280px] flex-col gap-[2px] overflow-auto outline-none"
+                className="flex max-h-[min(280px,60dvh)] flex-col overflow-auto outline-none"
                 selectionMode={field.kind === "multi" ? "multiple" : "single"}
                 selectedKeys={selectedKeys}
                 escapeKeyBehavior="none"
+                renderEmptyState={() => (
+                  <span
+                    role="status"
+                    className="block p-2 text-[13px] text-mute"
+                  >
+                    {optionFilter.trim() ? "No matching options" : "No options"}
+                  </span>
+                )}
                 onSelectionChange={(keys) =>
                   onSelectionChange(keys, filteredOptions)
                 }
@@ -431,7 +460,9 @@ function FacetChip({
                     {({ isSelected }) => (
                       <>
                         <span>{option.label ?? option.value}</span>
-                        {isSelected && <span aria-hidden="true">✓</span>}
+                        {isSelected && (
+                          <Check aria-hidden className="size-4 shrink-0" />
+                        )}
                       </>
                     )}
                   </ListBoxItem>
@@ -444,13 +475,10 @@ function FacetChip({
       {selected && (
         <Button
           aria-label={`Clear ${field.label} filter`}
-          className={cn(
-            chromeButtonClasses,
-            "-ml-1 bg-accent-tint px-2 text-ink hover:text-ink",
-          )}
+          className={clearButtonClasses}
           onPress={onClear}
         >
-          ×
+          <X aria-hidden className="size-3.5" />
         </Button>
       )}
     </div>

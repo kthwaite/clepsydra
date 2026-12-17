@@ -91,12 +91,11 @@ beforeEach(() => {
 });
 
 describe("Gazetteer header (desktop)", () => {
-  it("titles the screen in serif under an Index eyebrow, with the page count", () => {
+  it("titles the screen with the page count", () => {
     render(<Gazetteer filters={makeFilters()} />);
     expect(
       screen.getByRole("heading", { level: 1, name: "Gazetteer" }),
     ).toBeVisible();
-    expect(screen.getByText("Index")).toBeVisible();
     expect(screen.getByText("45 pages")).toBeVisible();
   });
 

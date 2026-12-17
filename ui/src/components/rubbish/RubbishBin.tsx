@@ -77,7 +77,7 @@ function Eyebrow({
       <Tick variant={tick} />
       <span
         id={id}
-        className="font-serif text-[19px] italic leading-none text-mute"
+        className="font-[800] tracking-[-0.025em] text-[19px] leading-none text-mute"
       >
         {children}
       </span>
@@ -101,7 +101,7 @@ function RubbishRow({
 }) {
   if (entry.status === "invalid") {
     return (
-      <li className="flex flex-col gap-[5px] rounded-xl bg-hot/5 px-3.5 py-[13px]">
+      <li className="flex flex-col gap-[5px] bg-hot/5 px-3.5 py-[13px]">
         <p className="flex items-center gap-2 text-[14.5px] font-medium text-hot">
           <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-hot" />
           Unreadable item
@@ -122,7 +122,7 @@ function RubbishRow({
         aria-current={selected ? "true" : undefined}
         onClick={() => onSelect(item.item_id)}
         className={cn(
-          "flex w-full flex-col gap-[5px] rounded-xl px-3.5 py-[13px] text-left transition-colors",
+          "flex w-full flex-col gap-[5px] px-3.5 py-[13px] text-left transition-colors",
           FOCUS_RING_NATIVE,
           selected ? "bg-accent-tint" : "hover:bg-sink/60",
         )}
@@ -324,7 +324,7 @@ export function RubbishBin({
       <header className="flex flex-wrap items-end gap-x-7 gap-y-3 px-4 pt-8 md:px-10 md:pt-10">
         <div className="flex flex-col gap-2.5">
           <Eyebrow>Retained deletions</Eyebrow>
-          <h1 className="m-0 font-serif text-[40px] font-normal leading-none tracking-[-0.015em] md:text-[56px]">
+          <h1 className="m-0 font-black tracking-[-0.04em] text-[40px] leading-none md:text-[46px]">
             Rubbish bin
           </h1>
         </div>
@@ -349,7 +349,7 @@ export function RubbishBin({
       {actionError ? (
         <div
           role="alert"
-          className="mx-4 mt-6 rounded-xl bg-hot/5 px-4 py-3 text-[14px] text-hot md:mx-10"
+          className="mx-4 mt-6 bg-hot/5 px-4 py-3 text-[14px] text-hot md:mx-10"
         >
           {actionError}
         </div>
@@ -357,7 +357,7 @@ export function RubbishBin({
       {restoredPage ? (
         <div
           role="status"
-          className="mx-4 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-raise px-4 py-3 text-[14px] text-ink-2 md:mx-10"
+          className="mx-4 mt-6 flex flex-wrap items-center justify-between gap-3 bg-raise px-4 py-3 text-[14px] text-ink-2 md:mx-10"
         >
           <span className="min-w-0 [overflow-wrap:anywhere]">
             Restored to{" "}
@@ -379,7 +379,7 @@ export function RubbishBin({
           aria-label="Empty Bin results"
           tabIndex={-1}
           className={cn(
-            "mx-4 mt-6 rounded-2xl bg-raise px-5 py-4 md:mx-10",
+            "mx-4 mt-6 bg-raise px-5 py-4 md:mx-10",
             FOCUS_RING_NATIVE,
           )}
         >
@@ -413,7 +413,7 @@ export function RubbishBin({
                 }
                 aria-label={`Empty outcome ${index + 1}`}
                 className={cn(
-                  "grid gap-x-3 gap-y-0.5 rounded-[10px] px-3 py-2 text-[13px] sm:grid-cols-[minmax(0,1fr)_auto]",
+                  "grid gap-x-3 gap-y-0.5 px-3 py-2 text-[13px] sm:grid-cols-[minmax(0,1fr)_auto]",
                   outcome.status === "purged" ? "bg-ground" : "bg-hot/5",
                 )}
               >
@@ -525,7 +525,7 @@ export function RubbishBin({
               {!mobile || selectedId !== null ? (
                 <section
                   aria-label="Rubbish item detail"
-                  className="min-h-0 min-w-0 overflow-y-auto rounded-2xl bg-raise"
+                  className="min-h-0 min-w-0 overflow-y-auto bg-raise"
                 >
                   {selectedId === null ? (
                     <div className="flex h-full min-h-64 items-center justify-center p-8 text-center">
@@ -570,7 +570,7 @@ export function RubbishBin({
                             </Button>
                           ) : null}
                           <Eyebrow>Retained page, read only</Eyebrow>
-                          <h2 className="m-0 break-words font-serif text-[30px] font-normal leading-[1.1] md:text-[38px]">
+                          <h2 className="m-0 break-words font-black tracking-[-0.04em] text-[30px] leading-[1.1] md:text-[38px]">
                             {detailQuery.data.item.title}
                           </h2>
                         </div>
@@ -626,7 +626,7 @@ export function RubbishBin({
                         <section
                           aria-label="Read-only stored body preview"
                           className={cn(
-                            "max-h-96 overflow-y-auto rounded-xl bg-ground px-5 py-4 md:ml-[17px] md:px-7 md:py-[22px]",
+                            "max-h-96 overflow-y-auto bg-ground px-5 py-4 md:ml-[17px] md:px-7 md:py-[22px]",
                             FOCUS_RING_NATIVE,
                           )}
                         >

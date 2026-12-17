@@ -70,7 +70,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (mode !== "system") return;
 
-    const media = window.matchMedia?.("(prefers-color-scheme: light)");
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
     if (!media) return;
 
     const onChange = () => {

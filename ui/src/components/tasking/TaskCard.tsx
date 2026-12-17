@@ -1,11 +1,11 @@
 /**
  * TaskCard — individual kanban card with Pragmatic drag-and-drop.
  *
- * Stone & Lamp card: `raise` fill, 14px radius, no border; Done cards drop
- * the fill and mute their title.
+ * The full-row action sits behind the inline controls and description links.
  */
 
 import { draggable } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
+import { Ban } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BoardTask } from "#/api/board";
 import { MarkdownRenderer } from "#/components/MarkdownRenderer";
@@ -18,10 +18,10 @@ import {
   type ColLabelFn,
   isDone,
   isEpic,
-  priColor,
+  PriChip,
   StatePip,
 } from "./board-constants";
-import { ChecklistBar, TypeChip } from "./board-presentation";
+import { ChecklistBar, TaskDueDate, TypeChip } from "./board-presentation";
 import { checklistProgress } from "./board-stats";
 import { InlineEditPopover } from "./InlineEditPopover";
 
@@ -29,7 +29,7 @@ import { InlineEditPopover } from "./InlineEditPopover";
 
 export interface TaskCardProps {
   task: BoardTask;
-  /** Show the operation/project code in the top row (used when ALL ops visible) */
+  /** Show the project when the board isn't scoped to a single project. */
   showOp: boolean;
   /** Opens the task editor from card click/keyboard activation. */
   onClick: () => void;
@@ -79,7 +79,6 @@ export function TaskCard({
     isComplete: checksDone,
   } = checklistProgress(t.checks);
 
-  const { text: priTextColor } = priColor(t.priority);
   const link = t.link;
   const sealed = isDone(t.status);
   const blockers = cardBlockers(t, taskByCode);
@@ -91,12 +90,7 @@ export function TaskCard({
   return (
     <div
       ref={cardRef}
-      className={cn(
-        "group pointer-events-none relative min-w-0 shrink-0 cursor-grab rounded-[14px] px-3.5 py-3 transition-[background,box-shadow] duration-[120ms] active:cursor-grabbing",
-        sealed
-          ? "bg-transparent hover:bg-sink"
-          : "bg-raise hover:shadow-[0_1px_4px_rgb(0_0_0/0.08)]",
-      )}
+      className="group pointer-events-none relative min-w-0 shrink-0 border-b border-rule pt-[14px] pb-[13px] text-xs leading-[1.35] text-mute [overflow-wrap:anywhere] hover:bg-hover"
       style={
         isDragging
           ? { opacity: 0.35, outline: "1px dashed var(--faint)" }
@@ -109,68 +103,64 @@ export function TaskCard({
         type="button"
         aria-label={`Edit ${t.code}: ${t.title}`}
         className={cn(
-          "pointer-events-auto absolute inset-0 z-0 cursor-grab rounded-[14px] bg-transparent p-0 text-left active:cursor-grabbing",
+          "pointer-events-auto absolute inset-0 z-0 cursor-grab bg-transparent p-0 text-left active:cursor-grabbing",
           FOCUS_RING_NATIVE,
+          "focus-visible:-outline-offset-2",
         )}
         onClick={onClick}
         data-testid={`task-action-${t.id}`}
       />
 
-      {/* Top row: code · priority · type · status · project */}
-      <div className="mb-2 flex items-center gap-2 text-[12.5px] text-mute">
-        <span className="max-w-full truncate tabular-nums">{t.code}</span>
-        <InlineEditPopover
-          task={t}
-          field="priority"
-          testIdPrefix="kb"
-          colLabel={colLabel}
-        >
-          <span className="tabular-nums" style={{ color: priTextColor }}>
-            {t.priority}
-          </span>
-        </InlineEditPopover>
-        <TypeChip type={t.task_type} />
-        {isEpic(t.task_type) && (
-          <span className="text-xs text-mute">
-            {t.child_progress[0]}/{t.child_progress[1]} children done
-          </span>
-        )}
-        {t.parent_epic && (
-          <span className="text-xs text-mute" title="Parent Epic">
-            ↳ {t.parent_epic}
-          </span>
-        )}
-        <InlineEditPopover
-          task={t}
-          field="status"
-          testIdPrefix="kb"
-          colLabel={colLabel}
-        >
-          <StatePip col={t.status} />
-        </InlineEditPopover>
-        {t.blocked && (
-          <span
-            className="pointer-events-none rounded-full bg-[color-mix(in_oklab,var(--hot)_12%,transparent)] px-2 leading-5 text-hot"
-            data-testid={`hold-stamp-${t.id}`}
+      <div className="flex items-center gap-2">
+        <span className="truncate tabular-nums" title={t.code}>
+          {t.code}
+        </span>
+        <span className="ml-auto flex shrink-0 items-center gap-2">
+          <InlineEditPopover
+            task={t}
+            field="status"
+            testIdPrefix="kb"
+            colLabel={colLabel}
           >
-            Blocked
-          </span>
-        )}
-        {showOp && t.project && (
-          <span className="ml-auto truncate">{t.project}</span>
-        )}
+            <span className="block [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
+              <StatePip col={t.status} />
+            </span>
+          </InlineEditPopover>
+          <InlineEditPopover
+            task={t}
+            field="priority"
+            testIdPrefix="kb"
+            colLabel={colLabel}
+          >
+            <PriChip pri={t.priority} />
+          </InlineEditPopover>
+        </span>
       </div>
 
-      {/* Title */}
       <div
         data-card-title
         className={cn(
-          "break-words text-[14.5px] leading-[1.45] [text-wrap:pretty]",
+          "my-[7px] text-[16.5px] leading-[1.25] font-[770] tracking-[-0.023em] text-pretty max-[1220px]:text-[15px]",
           sealed ? "text-mute" : "text-ink",
         )}
       >
         {t.title}
       </div>
+
+      {(t.blocked || t.hold) && (
+        <div className="mb-1 text-[13.5px] leading-[1.4]">
+          {t.blocked && (
+            <strong
+              className="mr-1 inline-flex items-center gap-1 align-middle font-extrabold text-ink"
+              data-testid={`hold-stamp-${t.id}`}
+            >
+              <Ban aria-hidden size={13} />
+              Blocked
+            </strong>
+          )}
+          {t.hold && <span data-testid={`hold-line-${t.id}`}>{t.hold}</span>}
+        </div>
+      )}
 
       {t.description ? (
         <TaskDescription
@@ -181,7 +171,7 @@ export function TaskCard({
       ) : (
         t.body_excerpt && (
           <p
-            className="mt-1.5 line-clamp-2 break-words text-[13px] leading-[1.45] text-mute"
+            className="line-clamp-2 text-[13.5px] leading-[1.4] font-[470] max-[1220px]:text-[13px]"
             data-testid={`task-excerpt-${t.id}`}
           >
             {t.body_excerpt}
@@ -189,17 +179,7 @@ export function TaskCard({
         )
       )}
 
-      {/* Hold reason line */}
-      {t.hold && (
-        <div
-          className="mt-2 text-[12.5px] text-hot"
-          data-testid={`hold-line-${t.id}`}
-        >
-          {t.hold}
-        </div>
-      )}
-
-      {/* Blocker chips: what this task waits on, and how many it holds up */}
+      {/* What this task waits on, and how many it holds up. */}
       {(blockers.length > 0 || blocksCount > 0) && (
         <div className="mt-2 flex flex-wrap gap-1 text-[12px] leading-5">
           {shownBlockers.map((b) => (
@@ -207,17 +187,14 @@ export function TaskCard({
           ))}
           {hiddenBlockers > 0 && (
             <span
-              className="rounded-full bg-[color-mix(in_oklab,var(--hot)_12%,transparent)] px-2 text-hot"
+              className="font-bold text-ink"
               data-testid={`blocker-more-${t.id}`}
             >
               +{hiddenBlockers}
             </span>
           )}
           {blocksCount > 0 && (
-            <span
-              className="rounded-full bg-sink px-2 text-ink-2"
-              data-testid={`blocks-chip-${t.id}`}
-            >
+            <span className="text-ink-2" data-testid={`blocks-chip-${t.id}`}>
               blocks {blocksCount}
             </span>
           )}
@@ -238,54 +215,60 @@ export function TaskCard({
         </div>
       )}
 
-      {/* Tags — up to 3, with a +N overflow chip */}
-      {t.tags.length > 0 && (
-        <div className="mt-2.5 flex flex-wrap gap-1">
+      {(t.task_type ||
+        t.parent_epic ||
+        t.tags.length > 0 ||
+        t.assignee ||
+        t.estimate ||
+        link) && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <TypeChip type={t.task_type} />
+          {isEpic(t.task_type) && (
+            <span>
+              {t.child_progress[0]}/{t.child_progress[1]} children done
+            </span>
+          )}
+          {t.parent_epic && (
+            <span title="Parent Epic">Epic: {t.parent_epic}</span>
+          )}
           {t.tags.slice(0, 3).map((tag) => (
-            <span
-              key={tag}
-              className="rounded-full bg-sink px-2 text-[12px] leading-5 text-ink-2"
-            >
+            <span key={tag} className="before:content-['#']">
               {tag}
             </span>
           ))}
           {t.tags.length > 3 && (
-            <span
-              data-testid={`task-tags-more-${t.id}`}
-              className="rounded-full bg-sink px-2 text-[12px] leading-5 text-mute"
-            >
+            <span data-testid={`task-tags-more-${t.id}`}>
               +{t.tags.length - 3}
             </span>
+          )}
+          {t.assignee && <span>{t.assignee}</span>}
+          {t.estimate && <span className="tabular-nums">{t.estimate}</span>}
+          {link && (
+            <button
+              type="button"
+              className={cn(
+                "pointer-events-auto relative z-[1] max-w-full cursor-pointer truncate text-ink underline underline-offset-2",
+                FOCUS_RING_NATIVE,
+              )}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenDossier?.(link);
+              }}
+            >
+              {link}
+            </button>
           )}
         </div>
       )}
 
-      {/* Meta row */}
-      <div className="mt-3 flex items-center gap-2.5 text-[12.5px] text-mute">
-        {t.assignee && <span className="text-ink-2">{t.assignee}</span>}
-        {t.estimate && <span className="tabular-nums">{t.estimate}</span>}
-        {link && (
-          <button
-            type="button"
-            className={cn(
-              "pointer-events-auto relative z-[1] cursor-pointer truncate rounded text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent",
-              FOCUS_RING_NATIVE,
-            )}
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenDossier?.(link);
-            }}
-          >
-            {link}
-          </button>
-        )}
-        <span
-          className="ml-auto whitespace-nowrap tabular-nums"
-          style={t.due ? { color: "var(--ink-2)" } : undefined}
-        >
-          Due {t.due ?? "—"}
-        </span>
-      </div>
+      {(showOp || t.due) && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 font-[570]">
+          {showOp && (
+            <span className="mr-auto">{t.project || "No project"}</span>
+          )}
+          <TaskDueDate due={t.due} status={t.status} />
+        </div>
+      )}
     </div>
   );
 }
@@ -294,8 +277,8 @@ export function TaskCard({
 const IGNORE_PAGE = () => {};
 
 /**
- * The page body as compact markdown, clamped to about four lines with a fade
- * over the last one. The card is pointer-transparent; only its links take
+ * The page body as compact markdown. Reveal overflow on keyboard focus
+ * so a link beyond the two-line excerpt stays reachable. Only links take
  * pointer events. A link stops its click and pointerdown here, so neither
  * the card editor nor a drag reacts to it.
  */
@@ -312,7 +295,7 @@ function TaskDescription({
     // biome-ignore lint/a11y/noStaticElementInteractions: only stops link events bubbling to the card
     // biome-ignore lint/a11y/useKeyWithClickEvents: links inside handle their own keys
     <div
-      className="mt-1.5 max-h-[5.8em] overflow-hidden break-words text-[13px] leading-[1.45] text-mute [mask-image:linear-gradient(to_bottom,black_4.35em,transparent_5.8em)] [&_a]:pointer-events-auto [&_a]:relative [&_a]:z-[1] [&_a]:text-ink-2"
+      className="line-clamp-2 text-[13.5px] leading-[1.4] font-[470] focus-within:line-clamp-none max-[1220px]:text-[13px] [&_a]:pointer-events-auto [&_a]:relative [&_a]:z-[1] [&_a]:text-ink [&_a]:underline"
       data-testid={`task-excerpt-${id}`}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
@@ -339,7 +322,7 @@ function BlockerChip({ blocker }: { blocker: CardBlocker }) {
   if (!target) {
     return (
       <span
-        className="rounded-full bg-sink px-2 text-mute line-through"
+        className="text-mute line-through"
         title="No task on the board has this code"
       >
         {label}
@@ -350,7 +333,7 @@ function BlockerChip({ blocker }: { blocker: CardBlocker }) {
     <button
       type="button"
       className={cn(
-        "pointer-events-auto relative z-[1] cursor-pointer rounded-full bg-[color-mix(in_oklab,var(--hot)_12%,transparent)] px-2 text-hot hover:underline",
+        "pointer-events-auto relative z-[1] cursor-pointer text-left font-semibold text-ink underline underline-offset-2",
         FOCUS_RING_NATIVE,
       )}
       title={target.title}

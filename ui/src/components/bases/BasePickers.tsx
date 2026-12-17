@@ -29,7 +29,7 @@ export interface PickerColumn {
 /** The view bar's pill (mockup): tinted while it carries an override. */
 export const PICKER_PILL = (active: boolean) =>
   cn(
-    "inline-flex h-8 cursor-default items-center gap-1.5 rounded-full px-3 text-[13.5px]",
+    "inline-flex h-8 cursor-default items-center gap-1.5 px-3 text-[13.5px]",
     active ? "bg-accent-tint text-accent" : "text-ink data-[hovered]:bg-sink",
     FOCUS_RING,
   );

@@ -71,7 +71,7 @@ function renderHighlightedSnippet(snippet: string): ReactNode {
         <mark
           // biome-ignore lint/suspicious/noArrayIndexKey: positional segments split from one immutable snippet string
           key={idx}
-          className="rounded-sm bg-accent-tint px-0.5 text-ink"
+          className="bg-accent-tint px-0.5 text-ink"
         >
           {inner}
         </mark>
@@ -121,11 +121,11 @@ function InstallPanel({
         <div className="space-y-2">
           <div className="inline-flex items-center gap-2 text-[13px] text-mute">
             <Tick variant={isInstalling ? "pulse" : "live"} />
-            <span className="font-serif text-[18px] italic text-mute">
+            <span className="font-[800] tracking-[-0.025em] text-[18px] text-mute">
               Local reference
             </span>
           </div>
-          <h2 className="font-serif text-[34px] leading-[1.08] tracking-[-0.02em] text-ink">
+          <h2 className="font-black tracking-[-0.04em] text-[34px] leading-[1.08] tracking-[-0.02em] text-ink">
             Webster&apos;s 1913 Dictionary
           </h2>
           <p className="text-[14px] leading-[1.6] text-ink-2">
@@ -136,7 +136,7 @@ function InstallPanel({
         </div>
 
         {isInstalling ? (
-          <div className="space-y-2.5 rounded-xl bg-sink p-4 text-left">
+          <div className="space-y-2.5 bg-sink p-4 text-left">
             <div className="flex items-center justify-between gap-2 text-[13.5px] text-ink">
               <span role="status">{describeInstallPhase(status.phase)}</span>
               {progressPct !== null ? (
@@ -149,10 +149,10 @@ function InstallPanel({
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={progressPct ?? undefined}
-              className="h-1.5 w-full overflow-hidden rounded-full bg-ground"
+              className="h-1.5 w-full overflow-hidden bg-ground"
             >
               <div
-                className="h-full rounded-full bg-accent transition-all"
+                className="h-full bg-accent transition-all"
                 style={{ width: `${progressPct ?? 25}%` }}
               />
             </div>
@@ -173,7 +173,7 @@ function InstallPanel({
 
         <p className="text-[13px] leading-[1.6] text-mute">
           Offline or air-gapped? Install from a local StarDict archive with{" "}
-          <code className="rounded bg-sink px-1.5 py-0.5 text-[12.5px] text-ink">
+          <code className="bg-sink px-1.5 py-0.5 text-[12.5px] text-ink">
             clep dictionary install --path &lt;dir&gt;
           </code>
           .
@@ -664,7 +664,7 @@ function DictionaryModalContent({
                 selectTopLevelWord(item.headword);
               }}
               className={cn(
-                "flex w-full min-w-0 cursor-pointer flex-col gap-0.5 rounded-xl px-3 py-2 text-left transition-colors",
+                "flex w-full min-w-0 cursor-pointer flex-col gap-0.5 px-3 py-2 text-left transition-colors",
                 isKeyboardActive || isSelectedEntry
                   ? "bg-accent-tint"
                   : "hover:bg-sink",
@@ -672,11 +672,11 @@ function DictionaryModalContent({
               )}
             >
               <span className="flex w-full min-w-0 items-baseline justify-between gap-2">
-                <span className="min-w-0 truncate font-serif text-[18px] leading-tight text-ink">
+                <span className="min-w-0 truncate font-[800] tracking-[-0.025em] text-[18px] leading-tight text-ink">
                   {item.headword}
                 </span>
                 {item.part_of_speech ? (
-                  <span className="shrink-0 font-serif text-[13px] italic text-mute">
+                  <span className="shrink-0 font-[800] tracking-[-0.025em] text-[13px] text-mute">
                     {item.part_of_speech}
                   </span>
                 ) : null}
@@ -697,7 +697,7 @@ function DictionaryModalContent({
         {browsePageError ? (
           <div
             role="alert"
-            className="flex items-center justify-between gap-2 rounded-xl bg-sink px-3 py-2 text-[12.5px] text-hot"
+            className="flex items-center justify-between gap-2 bg-sink px-3 py-2 text-[12.5px] text-hot"
           >
             <span className="min-w-0 truncate">
               {browseQuery.error instanceof Error
@@ -758,7 +758,7 @@ function DictionaryModalContent({
     } else if (activeTarget.kind === "none") {
       content = (
         <div className="flex h-full min-h-[240px] flex-col items-center justify-center text-center">
-          <p className="font-serif text-[26px] leading-tight text-ink">
+          <p className="font-[800] tracking-[-0.025em] text-[26px] leading-tight text-ink">
             Webster&apos;s 1913
           </p>
           <p className="mt-2 max-w-[34ch] text-[14px] leading-[1.6] text-mute">
@@ -837,7 +837,7 @@ function DictionaryModalContent({
         const notFound = entryQuery.error;
         content = (
           <div className="space-y-4">
-            <h2 className="font-serif text-[32px] leading-[1.1] tracking-[-0.02em] text-ink">
+            <h2 className="font-black tracking-[-0.04em] text-[32px] leading-[1.1] tracking-[-0.02em] text-ink">
               No entry for “{notFound.word}”
             </h2>
             {notFound.suggestions.length > 0 ? (
@@ -850,7 +850,7 @@ function DictionaryModalContent({
                       type="button"
                       onClick={() => navigateFromEntry(suggestion)}
                       className={cn(
-                        "cursor-pointer rounded-full bg-sink px-3 py-1 text-[13px] text-ink-2 transition-colors hover:bg-accent-tint hover:text-accent",
+                        "cursor-pointer bg-sink px-3 py-1 text-[13px] text-ink-2 transition-colors hover:bg-accent-tint hover:text-accent",
                         FOCUS_RING_NATIVE,
                       )}
                     >
@@ -939,14 +939,14 @@ function DictionaryModalContent({
       ariaLabel="Webster's 1913 Dictionary"
       maxWidthClassName="max-w-[960px]"
       widthClassName="w-[94%]"
-      panelClassName="flex h-[min(78dvh,720px)] flex-col rounded-[18px]"
+      panelClassName="flex h-[min(78dvh,720px)] flex-col"
       onDismiss={onClose}
       onKeyDown={handleKeyDown}
     >
       <div className="flex flex-wrap items-center gap-2.5 bg-ground px-4 py-3 md:px-5">
         {isReady ? (
           <>
-            <label className="flex h-10 min-w-[180px] flex-1 items-center gap-2.5 rounded-full bg-raise px-3.5">
+            <label className="flex h-10 min-w-[180px] flex-1 items-center gap-2.5 bg-raise px-3.5">
               <Search aria-hidden size={15} className="shrink-0 text-mute" />
               <input
                 ref={searchInputRef}
@@ -963,7 +963,7 @@ function DictionaryModalContent({
                 placeholder="Search 1913 Webster's…"
                 aria-label="Search dictionary"
                 className={cn(
-                  "min-w-0 flex-1 rounded bg-transparent text-[14.5px] text-ink placeholder:text-faint",
+                  "min-w-0 flex-1 bg-transparent text-[14.5px] text-ink placeholder:text-faint",
                   FOCUS_RING_NATIVE,
                 )}
               />
@@ -988,7 +988,7 @@ function DictionaryModalContent({
 
             <fieldset
               aria-label="Search mode"
-              className="m-0 inline-flex items-center rounded-full border-0 bg-sink p-0.5"
+              className="m-0 inline-flex items-center border-0 bg-sink p-0.5"
             >
               {(
                 [
@@ -1005,7 +1005,7 @@ function DictionaryModalContent({
                     setActiveIndex(0);
                   }}
                   className={cn(
-                    "cursor-pointer rounded-full px-3 py-1.5 text-[12.5px] text-mute transition-colors hover:text-ink aria-pressed:bg-raise aria-pressed:text-ink",
+                    "cursor-pointer px-3 py-1.5 text-[12.5px] text-mute transition-colors hover:text-ink aria-pressed:bg-raise aria-pressed:text-ink",
                     FOCUS_RING_NATIVE,
                   )}
                 >
@@ -1033,7 +1033,7 @@ function DictionaryModalContent({
         ) : (
           <div className="flex flex-1 items-center gap-2.5">
             <Tick variant="live" />
-            <span className="font-serif text-[20px] leading-none text-ink">
+            <span className="font-[800] tracking-[-0.025em] text-[20px] leading-none text-ink">
               Webster&apos;s 1913 Dictionary
             </span>
           </div>

@@ -4,11 +4,14 @@ export interface WeekProgressProps {
   progress: number;
 }
 
-/** Inline week label with a compact Stone & Lamp progress bar and percentage. */
+/** Keep percentage information available alongside the local ISO week. */
 export function WeekProgress({ week, progress }: WeekProgressProps) {
   const pct = Math.min(100, Math.max(0, Math.round(progress)));
   return (
-    <span className="inline-flex items-center gap-2">
+    <span
+      className="inline-flex items-center gap-2"
+      title={`${pct}% through the week`}
+    >
       <span>Week {week}</span>
       <span
         role="progressbar"
@@ -16,12 +19,9 @@ export function WeekProgress({ week, progress }: WeekProgressProps) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct}
-        className="block h-1 w-12 overflow-hidden rounded-full bg-rule"
+        className="block h-1 w-12 overflow-hidden bg-rule"
       >
-        <span
-          className="block h-full rounded-full bg-accent"
-          style={{ width: `${pct}%` }}
-        />
+        <span className="block h-full bg-ink" style={{ width: `${pct}%` }} />
       </span>
       <span className="tabular-nums">{pct}%</span>
     </span>

@@ -149,13 +149,18 @@ export function PageAttachmentSection() {
   const gallery = useContext(AttachmentGalleryContext);
   if (!gallery?.footer.length) return null;
   return (
-    <section aria-label="Page attachments" className="mt-10 space-y-4">
-      <h2 className="text-[18px] font-serif italic text-ink-2">Attachments</h2>
-      <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3">
+    <section
+      aria-label="Page attachments"
+      className="@container space-y-3 max-md:mt-8"
+    >
+      <h2 className="border-b border-keyline py-2 text-[17px] font-[850] leading-[1.1] tracking-[-0.035em] text-ink">
+        Page attachments
+      </h2>
+      <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 @xs:grid-cols-2 @lg:grid-cols-3">
         {gallery.footer.map((attachment) => (
           <li
             key={attachment.path}
-            className="min-w-0 rounded-[12px] bg-sink p-3"
+            className="min-w-0 border-b border-rule pb-2"
           >
             {attachmentMarkdown(attachment).startsWith("!") ? (
               <>
@@ -180,7 +185,7 @@ export function PageAttachmentSection() {
                   rel="noopener noreferrer"
                   aria-label={`Open ${attachment.name}`}
                   className={cn(
-                    "flex items-center gap-2 rounded-[12px] text-[13.5px] text-ink hover:text-accent",
+                    "flex items-center gap-2 text-[13.5px] text-ink hover:text-accent",
                     FOCUS_RING_NATIVE,
                   )}
                 >
@@ -192,7 +197,7 @@ export function PageAttachmentSection() {
                   download={attachment.name}
                   aria-label={`Download ${attachment.name}`}
                   className={cn(
-                    "mt-3 inline-flex items-center gap-1 rounded-full text-[12.5px] text-mute hover:text-accent",
+                    "mt-3 inline-flex items-center gap-1 text-[12.5px] text-mute hover:text-accent",
                     FOCUS_RING_NATIVE,
                   )}
                 >

@@ -212,20 +212,20 @@ export function WorkDetail({ workId }: { workId: string }) {
   return (
     <article
       aria-labelledby={`${id}-title`}
-      className="h-full overflow-y-auto rounded-2xl bg-raise"
+      className="h-full overflow-y-auto bg-raise"
     >
       <div className="flex flex-col gap-8 px-6 py-7 md:px-12 md:py-9">
         <div className="flex flex-wrap items-start gap-6">
           <div className="flex min-w-0 flex-1 flex-col gap-2.5">
             <span className="flex items-center gap-2.5">
               <Tick />
-              <span className="font-serif text-[19px] italic text-mute">
+              <span className="font-[800] tracking-[-0.025em] text-[19px] text-mute">
                 {sentence(work.work_type)} · {work.year ?? "Undated"}
               </span>
             </span>
             <h2
               id={`${id}-title`}
-              className="font-serif text-[34px] leading-[1.05] tracking-[-0.01em] text-ink md:text-[44px]"
+              className="font-black tracking-[-0.04em] text-[34px] leading-[1.05] text-ink md:text-[44px]"
             >
               {work.title}
             </h2>
@@ -268,7 +268,7 @@ export function WorkDetail({ workId }: { workId: string }) {
           >
             <h3
               id={`${id}-notes`}
-              className="flex items-center gap-2.5 font-serif text-[20px] italic text-mute"
+              className="flex items-center gap-2.5 font-[800] tracking-[-0.025em] text-[20px] text-mute"
             >
               <Tick variant="faint" />
               Notes
@@ -287,7 +287,7 @@ export function WorkDetail({ workId }: { workId: string }) {
             <h3
               id={`${id}-annotations`}
               aria-label={`Annotations · ${annotations.length}`}
-              className="flex flex-1 items-center gap-2.5 font-serif text-[20px] italic text-ink"
+              className="flex flex-1 items-center gap-2.5 font-[800] tracking-[-0.025em] text-[20px] text-ink"
             >
               <Tick />
               Annotations
@@ -334,7 +334,7 @@ export function WorkDetail({ workId }: { workId: string }) {
                         type="button"
                         aria-label={`Open annotation ${label}`}
                         className={cn(
-                          "flex-shrink-0 cursor-pointer rounded-sm pt-0.5 text-[13px] text-accent hover:underline",
+                          "flex-shrink-0 cursor-pointer pt-0.5 text-[13px] text-accent hover:underline",
                           FOCUS_RING_NATIVE,
                         )}
                         onClick={() => openPage("page", annotation.path, label)}
@@ -495,7 +495,7 @@ export function WorkDetail({ workId }: { workId: string }) {
               onChange={(event) => setAnnotationBody(event.target.value)}
               rows={5}
               className={cn(
-                "mt-1.5 w-full resize-y rounded-xl bg-sink px-4 py-3 text-[14px] leading-[1.55] text-ink",
+                "mt-1.5 w-full resize-y bg-sink px-4 py-3 text-[14px] leading-[1.55] text-ink",
                 FOCUS_RING_NATIVE,
               )}
             />

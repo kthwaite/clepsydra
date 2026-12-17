@@ -1,5 +1,6 @@
 /**
- * BacklogView — the TASKING board's list mode, two Jira-style tables.
+ * BacklogView — the Tasking List, with virtualised tables for Epics,
+ * the active cycle and the remaining backlog.
  *
  * - Receives pre-filtered `tasks` from TaskingScreen (same visibleTasks
  *   threading as KanbanView) and the active cycle (BoardHeader's rule).
@@ -10,21 +11,14 @@
  * - Each table is a virtualised DataTable capped at ten 40px rows; its
  *   rows open the task editor on click or Enter. Priority and status are
  *   InlineEditPopover buttons inside the cells, so they never open it.
- * - Checklist mini-dots: 6px rounds, done = cobalt, open = faint.
- * - Stone & Lamp dense table (spec §5.6): no cell borders, sentence-case
- *   12.5px mute header, 40px rows, hover sink, the row being edited in
- *   accent-tint, tabular numerals. Table headings: tick + italic serif
- *   name + caption.
  */
 
 import { useMemo, useState } from "react";
 import type { BoardCycle, BoardTask } from "#/api/board";
-import { Tick, type TickVariant } from "#/components/codex/Tick";
 import { Button } from "#/components/ui/button";
 import { type DataColumn, DataTable } from "#/components/ui/data-table";
 import { useMediaQuery } from "#/hooks/useMediaQuery";
 import { cn } from "#/lib/cn";
-import { formatDayMonth } from "#/lib/time";
 import { useBoardStore } from "#/store/board";
 import { splitBacklog } from "./backlog-tables";
 import {
@@ -35,24 +29,25 @@ import {
   PriChip,
   StatePip,
 } from "./board-constants";
-import { TypeChip } from "./board-presentation";
+import { TaskDueDate, TypeChip } from "./board-presentation";
 import { checklistProgress } from "./board-stats";
 import { InlineEditPopover } from "./InlineEditPopover";
 import { QuickAddRow } from "./QuickAddRow";
 
 const ROW_HEIGHT = 40;
-/** Ten rows under the 40px (comfortable) header; more rows scroll. */
-const VIRTUALIZE = { rowHeight: ROW_HEIGHT, maxHeight: 11 * ROW_HEIGHT };
+/** Ten rows under the compact DataTable header; more rows scroll. */
+const VIRTUALIZE = { rowHeight: ROW_HEIGHT, maxHeight: 34 + 10 * ROW_HEIGHT };
 
 const COLUMN_ORDER = [
-  "code",
   "task",
-  "project",
+  "priority",
   "status",
+  "code",
+  "project",
   "assignee",
-  "estimate",
-  "due",
   "checklist",
+  "due",
+  "estimate",
 ];
 const NO_WIDTHS: Record<string, number> = {};
 
@@ -70,37 +65,26 @@ function useColumnVisibility(): Record<string, boolean> {
 function taskColumns(colLabel: ColLabelFn): DataColumn<BoardTask>[] {
   return [
     {
-      id: "code",
-      label: "Code",
-      width: 168,
-      rowHeader: true,
-      cell: (t) => (
-        <span
-          className={cn(
-            "block truncate text-[13px] tabular-nums",
-            isDone(t.status) ? "text-mute" : "text-ink-2",
-          )}
-        >
-          {t.code}
-        </span>
-      ),
-    },
-    {
       id: "task",
       label: "Task",
       fill: true,
-      minWidth: 200,
+      minWidth: 230,
       cell: (t) => (
-        // Priority chip · type chip · Blocked pill · title
         <span className="flex min-w-0 items-center gap-2.5">
-          <InlineEditPopover
-            task={t}
-            field="priority"
-            testIdPrefix="bk"
-            colLabel={colLabel}
+          <span
+            className="truncate text-[14.5px] font-[690] group-hover:underline underline-offset-3"
+            title={t.title}
           >
-            <PriChip pri={t.priority} />
-          </InlineEditPopover>
+            {t.title}
+          </span>
+          {t.blocked && (
+            <strong
+              data-testid={`bk-hold-tag-${t.id}`}
+              className="shrink-0 border-b border-dashed text-xs font-black"
+            >
+              Blocked
+            </strong>
+          )}
           <TypeChip type={t.task_type} />
           {isEpic(t.task_type) && (
             <span className="text-xs text-mute">
@@ -108,38 +92,29 @@ function taskColumns(colLabel: ColLabelFn): DataColumn<BoardTask>[] {
             </span>
           )}
           {t.parent_epic && (
-            <span className="text-xs text-mute" title="Parent Epic">
-              ↳ {t.parent_epic}
-            </span>
-          )}
-          {t.blocked && (
             <span
-              data-testid={`bk-hold-tag-${t.id}`}
-              className="inline-flex h-[22px] flex-shrink-0 items-center rounded-full bg-[color-mix(in_oklab,var(--hot)_10%,transparent)] px-[9px] text-[12px] text-hot"
+              className="max-w-1/3 truncate text-xs text-mute"
+              title={`Parent Epic: ${t.parent_epic}`}
             >
-              Blocked
+              {t.parent_epic}
             </span>
           )}
-          <span
-            className={cn(
-              "truncate",
-              isDone(t.status) ? "text-mute" : "text-ink",
-            )}
-            title={t.title}
-          >
-            {t.title}
-          </span>
         </span>
       ),
     },
     {
-      id: "project",
-      label: "Project",
-      width: 110,
+      id: "priority",
+      label: "Priority",
+      width: 72,
       cell: (t) => (
-        <span className="block truncate text-[13px] text-mute">
-          {t.project ?? "—"}
-        </span>
+        <InlineEditPopover
+          task={t}
+          field="priority"
+          testIdPrefix="bk"
+          colLabel={colLabel}
+        >
+          <PriChip pri={t.priority} />
+        </InlineEditPopover>
       ),
     },
     {
@@ -147,7 +122,7 @@ function taskColumns(colLabel: ColLabelFn): DataColumn<BoardTask>[] {
       label: "Status",
       width: 132,
       cell: (t) => (
-        <span className="flex min-w-0 items-center text-[13px] text-ink-2">
+        <span className="flex min-w-0 items-center">
           <InlineEditPopover
             task={t}
             field="status"
@@ -163,46 +138,36 @@ function taskColumns(colLabel: ColLabelFn): DataColumn<BoardTask>[] {
       ),
     },
     {
+      id: "code",
+      label: "Code",
+      width: 166,
+      rowHeader: true,
+      cell: (t) => (
+        <span className="block truncate text-[13px] text-mute" title={t.code}>
+          {t.code}
+        </span>
+      ),
+    },
+    {
+      id: "project",
+      label: "Project",
+      width: 126,
+      cell: (t) => (
+        <span className="block truncate" title={t.project ?? undefined}>
+          {t.project ?? "No project"}
+        </span>
+      ),
+    },
+    {
       id: "assignee",
       label: "Assignee",
       width: 90,
       cell: (t) => (
         <span
-          className={cn(
-            "block truncate text-[13px]",
-            t.assignee ? "text-ink-2" : "text-mute",
-          )}
+          className="block truncate text-mute"
+          title={t.assignee ?? undefined}
         >
           {t.assignee ?? "—"}
-        </span>
-      ),
-    },
-    {
-      id: "estimate",
-      label: "Estimate",
-      width: 76,
-      cell: (t) => (
-        <span className="block truncate text-[13px] text-mute tabular-nums">
-          {t.estimate ?? "—"}
-        </span>
-      ),
-    },
-    {
-      id: "due",
-      label: "Due",
-      // Cells pad 12px a side, which the old grid's gaps did not: 64px of
-      // text ("14 Oct") needs 88px.
-      width: 88,
-      align: "end",
-      cell: (t) => (
-        <span
-          className={cn(
-            "block truncate text-[13px] tabular-nums",
-            t.due ? "text-ink-2" : "text-mute",
-          )}
-          title={t.due ?? undefined}
-        >
-          {t.due ? formatDayMonth(t.due) : "—"}
         </span>
       ),
     },
@@ -212,8 +177,17 @@ function taskColumns(colLabel: ColLabelFn): DataColumn<BoardTask>[] {
       width: 86,
       cell: (t) => {
         const { done, total } = checklistProgress(t.checks);
+        if (total > 8)
+          return (
+            <span>
+              {done}/{total}
+            </span>
+          );
         return (
           <span className="flex gap-[3px]">
+            <span className="sr-only">
+              {done} of {total} checklist items
+            </span>
             {Array.from({ length: total }, (_, position) => position + 1).map(
               (position) => (
                 <span
@@ -221,8 +195,8 @@ function taskColumns(colLabel: ColLabelFn): DataColumn<BoardTask>[] {
                   data-testid={`bk-dot-${t.id}-${position - 1}`}
                   data-done={position <= done ? "true" : "false"}
                   className={cn(
-                    "block h-1.5 w-1.5 rounded-full",
-                    position <= done ? "bg-accent" : "bg-faint",
+                    "block size-1.5",
+                    position <= done ? "bg-current" : "border border-current",
                   )}
                 />
               ),
@@ -231,28 +205,37 @@ function taskColumns(colLabel: ColLabelFn): DataColumn<BoardTask>[] {
         );
       },
     },
+    {
+      id: "due",
+      label: "Due",
+      width: 140,
+      cell: (t) =>
+        t.due ? <TaskDueDate due={t.due} status={t.status} /> : "No date",
+    },
+    {
+      id: "estimate",
+      label: "Estimate",
+      width: 68,
+      align: "end",
+      cell: (t) => (
+        <span className="block truncate" title={t.estimate ?? undefined}>
+          {t.estimate ?? "—"}
+        </span>
+      ),
+    },
   ];
 }
 
 const countLabel = (n: number) => (n === 1 ? "1 task" : `${n} tasks`);
 
-function TableHeading({
-  tick,
-  name,
-  caption,
-}: {
-  tick: TickVariant;
-  name: string;
-  caption: string;
-}) {
+function TableHeading({ name, caption }: { name: string; caption: string }) {
   return (
     // Wraps at phone widths: the caption drops below the name.
-    <h2 className="m-0 flex min-h-[46px] flex-wrap items-center gap-x-2.5 gap-y-1 px-3 pt-2 pb-1 font-normal">
-      <Tick variant={tick} />
-      <span className="whitespace-nowrap font-serif text-[21px] italic leading-none text-ink">
+    <h2 className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-[21px] pb-2 leading-[1.4]">
+      <span className="text-[21px] font-[820] tracking-[-0.03em] wrap-anywhere">
         {name}
       </span>
-      <span className="text-[12.5px] text-mute tabular-nums">{caption}</span>
+      <span className="text-[13px] font-[520] text-mute">{caption}</span>
     </h2>
   );
 }
@@ -278,7 +261,8 @@ function TaskTable({
       rows={tasks}
       columns={columns}
       getRowId={(t) => t.id}
-      density="comfortable"
+      density="compact"
+      className="border-t border-keyline text-[13.5px] font-[520] [&_th]:border-b [&_th]:border-rule [&_th]:font-[580] [&_th]:px-1.5 [&_th:first-child]:pl-0 [&_th:last-child]:pr-0"
       columnOrder={COLUMN_ORDER}
       columnVisibility={columnVisibility}
       columnWidths={NO_WIDTHS}
@@ -287,14 +271,15 @@ function TaskTable({
       isRowCurrent={(t) => t.id === editTaskId}
       rowClassName={(t) =>
         cn(
-          "[&>td:first-child]:rounded-l-[10px] [&>td:last-child]:rounded-r-[10px] [&>td]:transition-colors [&>td]:duration-[120ms]",
+          "border-b border-rule [&>td]:px-1.5 [&>td:first-child]:pl-0 [&>td:last-child]:pr-0",
+          isDone(t.status) && "text-mute",
           t.id === editTaskId
-            ? "[&>td]:bg-accent-tint"
-            : "hover:[&>td]:bg-sink",
+            ? "bg-ink text-ground [&_*]:text-ground"
+            : "hover:bg-hover",
         )
       }
       emptyState={
-        <p className="m-0 rounded-xl bg-sink px-3 py-6 text-center text-[13px] text-mute">
+        <p className="m-0 px-3 py-6 text-center text-[13px] text-mute">
           {empty}
         </p>
       }
@@ -343,22 +328,22 @@ export function BacklogView({
   );
 
   return (
-    <div className="h-full overflow-auto px-4 pb-6 text-[14px]">
-      <div className="flex h-11 items-center rounded-[14px] bg-sink">
-        <QuickAddRow
-          preset={{}}
-          testId="qa-backlog"
-          className="h-full hover:bg-transparent focus:bg-transparent"
-        />
-      </div>
+    <div className="h-full overflow-auto px-5 pb-6 text-[14px] tabular-nums">
+      <QuickAddRow
+        preset={{}}
+        testId="qa-backlog"
+        className="mt-4 h-8 border-b border-rule px-1 md:float-right md:ml-4 md:w-[190px]"
+      />
       {groups.map(({ epic, children }) => (
         <section
           key={epic.id}
-          className="mt-4"
+          className="pt-4"
           aria-label={`Epic ${epic.title}`}
         >
           <Button
             size="sm"
+            variant="ghost"
+            className="mb-2 max-w-full px-0 text-[15px] font-bold whitespace-normal"
             aria-label={`${collapsed.has(epic.id) ? "Expand" : "Collapse"} ${epic.title}`}
             aria-expanded={!collapsed.has(epic.id)}
             onPress={() =>
@@ -384,9 +369,8 @@ export function BacklogView({
       ))}
 
       {activeCycle && split.cycle && (
-        <section className="mt-[18px]">
+        <section>
           <TableHeading
-            tick="live"
             name={activeCycle.label}
             caption={`${activeCycle.code} · ${fmtCycleWindow(activeCycle.start, activeCycle.end)} · ${countLabel(split.cycle.length)}`}
           />
@@ -400,9 +384,8 @@ export function BacklogView({
         </section>
       )}
 
-      <section className="mt-[18px]">
+      <section>
         <TableHeading
-          tick="faint"
           name="Backlog"
           caption={countLabel(split.backlog.length)}
         />

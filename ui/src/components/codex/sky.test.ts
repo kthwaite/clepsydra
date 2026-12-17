@@ -132,6 +132,23 @@ describe("deriveSky (fallback, no location)", () => {
     expect(sky.arc.t).toBe(1);
   });
 
+  it("does not count the hours before sunrise as daylight", () => {
+    expect(deriveSky(new Date(2026, 7, 7, 3), undefined).lightLeft).toBe(
+      "14h 00m",
+    );
+  });
+
+  it("never formats invalid event times during polar night", () => {
+    const sky = deriveSky(new Date("2026-12-17T09:42:00Z"), {
+      latitude: 78.22,
+      longitude: 15.65,
+    });
+    expect(sky.sunrise).toBe("—");
+    expect(sky.sunset).toBe("—");
+    expect(sky.lightLeft).toBe("—");
+    expect(sky.moon.illumPct).toBeGreaterThan(0);
+  });
+
   it("fallbackSunTimes pins hours on the given local day", () => {
     const { sunrise, sunset } = fallbackSunTimes(new Date(2026, 7, 7, 15));
     expect(sunrise.getHours()).toBe(6);
@@ -170,7 +187,8 @@ describe("deriveSky moon rows", () => {
     const sky = deriveSky(now, undefined);
     expect(sky.instant).toEqual(now);
     // Full moon 2026-10-26 ≈ 23 days on.
-    expect(sky.moon.nextFull).toBe("in 23 days");
+    expect(sky.moon.nextFull).toMatch(/^2[56] Oct$/);
+    expect(sky.moon.nextNew).toMatch(/^1[01] Oct$/);
     expect(sky.moon.distance).toMatch(/^3[5-9]\d,\d{3} km$/);
     expect(sky.moon.phaseName).toBe("Last quarter");
   });

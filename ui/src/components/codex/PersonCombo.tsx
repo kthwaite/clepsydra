@@ -163,14 +163,14 @@ export function PersonCombo({
             "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45",
           )}
         />
-        <Popover className="w-[280px] min-w-(--trigger-width) rounded-[14px] bg-raise p-1.5 shadow-lg outline-none">
+        <Popover className="w-[280px] min-w-(--trigger-width) bg-raise p-1.5 border border-keyline outline-none">
           <ListBox<Suggestion> className="max-h-[280px] overflow-auto outline-none">
             {(item) => (
               <ListBoxItem
                 id={item.id}
                 textValue={item.name}
                 className={cn(
-                  "flex min-h-9 cursor-pointer items-center gap-2 rounded-[9px] px-3 py-1.5 text-[14px] text-ink-2 outline-none",
+                  "flex min-h-9 cursor-pointer items-center gap-2 px-3 py-1.5 text-[14px] text-ink-2 outline-none",
                   "data-[hovered]:bg-sink data-[hovered]:text-ink",
                   "data-[focused]:bg-sink data-[focused]:text-ink",
                   "data-[selected]:text-ink",

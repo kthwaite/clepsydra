@@ -18,7 +18,18 @@ function positiveNumber(id: string, fallback: number): number {
 }
 
 async function init() {
-	const stored = await webext.storage.sync.get("settings");
+	const save = element("save-btn") as HTMLButtonElement;
+	const savedMsg = element("saved-msg");
+	let clearSaved: number | undefined;
+	let stored: { settings?: Partial<ExtensionSettings> };
+	try {
+		stored = await webext.storage.sync.get("settings");
+	} catch {
+		const status = element("status-box");
+		status.dataset.tone = "error";
+		status.textContent = "Could not load settings. Reload this page to retry.";
+		return;
+	}
 	const settings: ExtensionSettings = {
 		...DEFAULT_SETTINGS,
 		...stored.settings,
@@ -31,8 +42,8 @@ async function init() {
 	input("notify-duplicate").checked = settings.notify_on_duplicate;
 	input("max-blob-mb").value = String(settings.max_blob_size_mb);
 
-	// Save handler
-	element("save-btn").addEventListener("click", async () => {
+	save.disabled = false;
+	save.addEventListener("click", async () => {
 		const newSettings: ExtensionSettings = {
 			// max_request_size_mb has no form field to read any more (see the
 			// comment on ExtensionSettings), so the loaded value carries forward
@@ -51,33 +62,52 @@ async function init() {
 			),
 		};
 
-		await webext.storage.sync.set({ settings: newSettings });
+		save.disabled = true;
+		window.clearTimeout(clearSaved);
+		savedMsg.dataset.tone = "";
+		savedMsg.textContent = "Saving…";
+		try {
+			await webext.storage.sync.set({ settings: newSettings });
+		} catch {
+			savedMsg.dataset.tone = "error";
+			savedMsg.textContent = "Could not save settings. Try again.";
+			return;
+		} finally {
+			save.disabled = false;
+		}
 
-		const savedMsg = element("saved-msg");
-		savedMsg.style.display = "inline";
-		setTimeout(() => {
-			savedMsg.style.display = "none";
+		savedMsg.dataset.tone = "ok";
+		savedMsg.textContent = "Saved";
+		clearSaved = window.setTimeout(() => {
+			savedMsg.dataset.tone = "";
+			savedMsg.textContent = "";
 		}, 2000);
 
-		checkStatus(newSettings.server_url);
+		void checkStatus(newSettings.server_url);
 	});
 
-	checkStatus(settings.server_url);
+	void checkStatus(settings.server_url);
 }
 
+let statusGeneration = 0;
+
 async function checkStatus(serverUrl: string) {
+	const generation = ++statusGeneration;
 	const statusBox = element("status-box");
+	statusBox.dataset.tone = "";
+	statusBox.textContent = "Checking…";
 	const client = new ClepsydraClient(serverUrl);
-	try {
-		const status = await client.getStatus();
-		statusBox.textContent = `Connected — ${status.blob_count} blobs, ${(status.total_size_bytes / 1024 / 1024).toFixed(1)} MB`;
-		// The tone picks the panel's dot colour from the shared stylesheet; the
-		// page must not carry colour literals of its own.
-		statusBox.dataset.tone = "ok";
-	} catch {
-		statusBox.textContent = "Server unreachable";
+	const status = await client.getStatus().catch(() => null);
+	if (generation !== statusGeneration) return;
+	if (!status) {
+		statusBox.textContent = "Server unreachable. Check the URL and save again.";
 		statusBox.dataset.tone = "error";
+		return;
 	}
+	const { blob_count: count, total_size_bytes: bytes } = status;
+	const size = (bytes / 1024 / 1024).toFixed(1);
+	statusBox.textContent = `Connected — ${count} ${count === 1 ? "blob" : "blobs"}, ${size} MB`;
+	statusBox.dataset.tone = "ok";
 }
 
 init();

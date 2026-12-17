@@ -17,6 +17,7 @@ import {
   ListBoxSection,
 } from "#/components/ui/list-box";
 import { cn } from "#/lib/cn";
+import { OPTION_FOCUS } from "#/lib/focusRing";
 import { Button } from "./button";
 import { Description } from "./form";
 import { Popover } from "./popover";
@@ -48,10 +49,12 @@ export function Select<T, M extends "single" | "multiple" = "single">({
         cn("group relative flex w-full flex-col gap-1", className),
       )}
     >
-      {label && <Label className="text-[12.5px] text-mute">{label}</Label>}
+      {label && (
+        <Label className="text-[13px] font-[650] text-ink">{label}</Label>
+      )}
       <Button
         ref={triggerRef}
-        className="h-10 w-full min-w-0 justify-between rounded-full px-4 text-start text-[14px] font-normal group-data-[invalid]:ring-2 group-data-[invalid]:ring-hot"
+        className="w-full min-w-0 justify-between px-2.5 text-start font-medium group-data-[invalid]:border-2 group-data-[invalid]:border-dashed group-data-[invalid]:border-ink"
       >
         <SelectValue className="min-w-0 flex-1 truncate text-[14px] data-[placeholder]:text-mute" />
         <ChevronDown
@@ -64,11 +67,10 @@ export function Select<T, M extends "single" | "multiple" = "single">({
           {description}
         </Description>
       )}
-      <FieldError className="text-[12.5px] text-hot">{errorMessage}</FieldError>
-      <Popover
-        hideArrow
-        className="min-w-(--trigger-width) rounded-xl bg-raise text-ink shadow-lg"
-      >
+      <FieldError className="text-[13px] font-bold text-ink">
+        {errorMessage}
+      </FieldError>
+      <Popover hideArrow className="min-w-(--trigger-width)">
         <SelectListBox items={items}>{children}</SelectListBox>
       </Popover>
     </AriaSelect>
@@ -80,7 +82,7 @@ export function SelectListBox<T>({ className, ...props }: ListBoxProps<T>) {
     <DropdownListBox
       {...props}
       className={composeRenderProps(className, (className) =>
-        cn("max-h-64 overflow-auto p-1.5 outline-none", className),
+        cn("max-h-64 overflow-auto p-1 outline-none", className),
       )}
     />
   );
@@ -109,9 +111,10 @@ export function SelectItem({ className, ...props }: ListBoxItemProps) {
         className,
         (className, { isDisabled, isFocused, isHovered, isSelected }) =>
           cn(
-            "flex cursor-default items-center gap-2 rounded-lg px-3 py-1.5 text-[13.5px] text-ink outline-none transition-colors",
-            (isHovered || isFocused) && "bg-sink",
-            isSelected && "bg-accent-tint font-medium",
+            "flex min-h-[30px] cursor-pointer items-center gap-2 px-2.5 py-1.5 text-[13.5px] text-ink wrap-anywhere max-md:min-h-11",
+            OPTION_FOCUS,
+            (isHovered || isFocused) && "bg-hover",
+            isSelected && "bg-ink font-[650] text-ground",
             isDisabled && "pointer-events-none opacity-45",
             className,
           ),

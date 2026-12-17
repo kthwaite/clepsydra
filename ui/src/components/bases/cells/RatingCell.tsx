@@ -90,7 +90,7 @@ export function RatingCell({
             aria-pressed={score === current}
             aria-label={`${score} ${score === 1 ? "star" : "stars"}`}
             className={cn(
-              "cursor-pointer rounded-sm px-0.5 text-ink hover:text-accent",
+              "cursor-pointer px-0.5 text-ink hover:text-accent",
               FOCUS_RING_NATIVE,
             )}
             onClick={() =>

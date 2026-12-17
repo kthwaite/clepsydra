@@ -14,7 +14,8 @@ const SKY: SkyData = {
     terminatorScaleX: 0.5,
     rise: "14:21",
     set: "01:07",
-    nextFull: "in 23 days",
+    nextFull: "26 Oct",
+    nextNew: "9 Nov",
     distance: "384,400 km",
   },
   sunrise: "06:58",
@@ -26,31 +27,34 @@ const SKY: SkyData = {
 };
 
 describe("SkyCard", () => {
-  it("names the phase in serif and lists sun facts as a definition list", () => {
-    render(<SkyCard sky={SKY} hasLocation onEdit={() => {}} />);
-    expect(screen.getByText("Waxing gibbous")).toHaveClass("font-serif");
-    const term = screen.getByText("Sunrise");
-    expect(term.tagName).toBe("DT");
-    expect(term).toHaveClass("text-mute");
-    expect(screen.getByText("06:58").tagName).toBe("DD");
-  });
-
-  it("lists moon rows after the sun rows, as a separate group", () => {
+  it("keeps local sun times separate from the lunar ephemeris", () => {
     render(<SkyCard sky={SKY} hasLocation onEdit={() => {}} />);
     for (const [k, v] of [
       ["Moonrise", "14:21"],
       ["Moonset", "01:07"],
-      ["Next full", "in 23 days"],
+      ["Next full moon", "26 Oct"],
+      ["Next new moon", "9 Nov"],
       ["Distance", "384,400 km"],
     ]) {
       const term = screen.getByText(k);
       expect(term.tagName).toBe("DT");
       expect(term.nextElementSibling).toHaveTextContent(v);
     }
-    const sunList = screen.getByText("Sunrise").closest("dl");
-    const moonList = screen.getByText("Moonrise").closest("dl");
-    expect(sunList).not.toBe(moonList);
-    expect(moonList?.className).not.toMatch(/border/);
+    const sun = screen.getByRole("figure", { name: "Daylight" });
+    expect(sun).toHaveTextContent("Sunrise 06:58");
+    expect(sun).toHaveTextContent("Sunset 18:52");
+    expect(sun).toHaveTextContent("8 h 10 m of daylight left");
+  });
+
+  it("shows only lunar readings beside Activity", () => {
+    render(<SkyCard sky={SKY} hasLocation onEdit={vi.fn()} moonOnly />);
+    expect(screen.queryByRole("figure", { name: "Daylight" })).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: "Waxing gibbous" }),
+    ).toBeVisible();
+    expect(screen.getByText("82%")).toBeVisible();
+    expect(screen.getByText("26 Oct")).toBeVisible();
+    expect(screen.getByText("9 Nov")).toBeVisible();
   });
 
   it("opens moon details from the disc", async () => {
@@ -68,7 +72,7 @@ describe("SkyCard", () => {
     expect(onOpenMoon).toHaveBeenCalledOnce();
   });
 
-  it("keeps the moon reachable above the Set location overlay", async () => {
+  it("keeps the moon reachable without inventing local sun times", async () => {
     const onOpenMoon = vi.fn();
     const user = userEvent.setup();
     render(
@@ -80,24 +84,18 @@ describe("SkyCard", () => {
       />,
     );
     const moon = screen.getByRole("button", { name: "Moon details" });
-    // The moon needs no location: it is neither dimmed nor inert, and it
-    // stacks above the overlay that covers the sun facts.
-    expect(moon.closest(".pointer-events-none")).toBeNull();
-    expect(moon.closest(".opacity-40")).toBeNull();
-    expect(moon.closest(".z-10")).not.toBeNull();
+    expect(screen.queryByText("06:58")).toBeNull();
+    expect(screen.queryByText("18:52")).toBeNull();
     await user.click(moon);
     expect(onOpenMoon).toHaveBeenCalledOnce();
-    expect(
-      screen.getByText("Sunrise").closest(".pointer-events-none"),
-    ).not.toBeNull();
   });
 
-  it("edits the location from a round icon button", async () => {
+  it("edits the location from the place name", async () => {
     const onEdit = vi.fn();
     const user = userEvent.setup();
     render(<SkyCard sky={SKY} hasLocation onEdit={onEdit} />);
     const edit = screen.getByRole("button", { name: "Edit location" });
-    expect(edit).toHaveClass("rounded-full");
+    expect(edit).toHaveTextContent("Harbour");
     await user.click(edit);
     expect(onEdit).toHaveBeenCalledOnce();
   });
@@ -106,9 +104,7 @@ describe("SkyCard", () => {
     const onEdit = vi.fn();
     const user = userEvent.setup();
     render(<SkyCard sky={SKY} hasLocation={false} onEdit={onEdit} />);
-    // The prompt sits on its own backdrop so it never overlaps the dimmed facts.
-    const prompt = screen.getByText(/Set your location/);
-    expect(prompt.parentElement).toHaveClass("bg-ground/85");
+    expect(screen.getByText(/Set your location/)).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Set location" }));
     expect(onEdit).toHaveBeenCalledOnce();
   });

@@ -117,7 +117,6 @@ export function NoteProtectionDialog({
     <CodexModalShell
       ariaLabel={protecting ? "Protect note" : "Remove note encryption"}
       maxWidthClassName="max-w-[580px]"
-      panelClassName="rounded-[18px]"
       onDismiss={onDismiss}
     >
       <div className="flex flex-col gap-6 px-6 py-7 md:px-9 md:py-8">
@@ -131,7 +130,7 @@ export function NoteProtectionDialog({
             ? "Only the Markdown body will be encrypted. The following information remains visible:"
             : "This destructive transition writes the decrypted Markdown body back to disk as plaintext."}
         </p>
-        <div className="flex flex-col gap-1.5 rounded-[14px] bg-sink px-[22px] py-5 text-[13.5px] leading-[1.5] text-ink-2">
+        <div className="flex flex-col gap-1.5 bg-sink px-[22px] py-5 text-[13.5px] leading-[1.5] text-ink-2">
           <p className="break-all">Title · {page.title || "(untitled)"}</p>
           <p>Tags · {page.tags.length > 0 ? page.tags.join(", ") : "(none)"}</p>
           <p className="break-all">Path · {page.path}</p>
@@ -193,7 +192,7 @@ export function DialogHeading({
   return (
     <div className="flex items-start gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <h2 className="font-serif text-[34px] font-normal leading-[1.05] text-ink">
+        <h2 className="font-black tracking-[-0.04em] text-[34px] leading-[1.05] text-ink">
           {title}
         </h2>
         {subtitle ? (

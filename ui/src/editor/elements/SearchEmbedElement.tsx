@@ -33,7 +33,7 @@ import { cn } from "#/lib/cn";
 import { FOCUS_RING_NATIVE } from "#/lib/focusRing";
 
 const inputClass = cn(
-  "mt-1.5 w-full rounded-xl bg-sink px-3 py-2 text-[14px] text-ink",
+  "mt-1.5 w-full bg-sink px-3 py-2 text-[14px] text-ink",
   FOCUS_RING_NATIVE,
 );
 
@@ -239,7 +239,7 @@ function SearchResults({
               <button
                 type="button"
                 className={cn(
-                  "max-w-full cursor-pointer rounded text-left text-[14px] text-accent break-words hover:underline",
+                  "max-w-full cursor-pointer text-left text-[14px] text-accent break-words hover:underline",
                   FOCUS_RING_NATIVE,
                 )}
                 onClick={() =>
@@ -335,10 +335,7 @@ export function SearchEmbedElement({
   return (
     <div
       {...attributes}
-      className={cn(
-        "my-4 rounded-xl bg-raise p-4",
-        selected && "ring-2 ring-accent/40",
-      )}
+      className={cn("my-4 bg-raise p-4", selected && "ring-2 ring-accent/40")}
     >
       <fieldset
         ref={bodyRef}
@@ -364,7 +361,7 @@ export function SearchEmbedElement({
         <div inert={active && !readOnly}>
           <header className="mb-3 flex flex-wrap items-center gap-2">
             <div className="min-w-0 flex-1">
-              <span className="font-serif text-[20px] italic">
+              <span className="font-[800] tracking-[-0.025em] text-[20px]">
                 Saved search
               </span>
               {element.status === "configured" ? (
@@ -407,7 +404,7 @@ export function SearchEmbedElement({
               <p role="alert" className="text-hot">
                 Invalid search configuration: {element.parseError}
               </p>
-              <pre className="mt-2 max-h-64 overflow-auto rounded-xl bg-sink p-3 text-[13px]">
+              <pre className="mt-2 max-h-64 overflow-auto bg-sink p-3 text-[13px]">
                 {element.rawBlock}
               </pre>
             </>

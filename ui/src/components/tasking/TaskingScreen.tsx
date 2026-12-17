@@ -24,6 +24,7 @@ import {
   TYPE_NONE,
   taskStatusLabel,
 } from "./board-constants";
+import { BoardCalendar } from "./board-presentation";
 import {
   deriveProjectScopes,
   type ProjectScope,
@@ -309,59 +310,64 @@ export function TaskingScreen({
             sealHistoryApplicable={telemetryApplicable}
           />
 
-          <div className="relative min-h-0 flex-1 overflow-hidden">
-            {mode === "card" && (
-              <KanbanView
-                columns={columns}
-                tasks={visibleTasks}
-                boardTasks={tasks}
-                cycles={cycles}
-                showOp={opFilter === "ALL"}
-                activeProject={activeScope?.slug ?? undefined}
-                onOpenDossier={onOpenDossier}
-                onOpenPage={onOpenPage}
-                colLabel={colLabel}
-              />
-            )}
-            {mode === "backlog" && (
-              <BacklogView
-                tasks={visibleTasks}
-                activeCycle={findActiveCycle(cycles)}
-                colLabel={colLabel}
-              />
-            )}
-            {mode === "cycle" && (
-              <CycleView
-                cycle={resolveCycle(cycleSel, cycles)}
-                cycles={cycles}
-                tasks={visibleTasks}
-                activeProject={activeScope?.slug ?? undefined}
-                burndown={
-                  telemetryApplicable
-                    ? cycleBurndown.data?.points.map((point) => point.remaining)
-                    : undefined
-                }
-                burndownPending={cycleBurndown.isPending && telemetryEnabled}
-                burndownError={cycleBurndown.isError}
-                burndownApplicable={telemetryApplicable}
-                colLabel={colLabel}
-              />
-            )}
-            {mode === "timeline" && (
-              <TimelineView
-                tasks={visibleTasks}
-                projects={
-                  opFilter === "ALL" || opFilter === "UNFILED"
-                    ? projects
-                    : activeScope
-                      ? [activeScope]
-                      : []
-                }
-                cycles={cycles}
-                colLabel={colLabel}
-              />
-            )}
-          </div>
+          <BoardCalendar>
+            <div className="relative min-h-0 flex-1 overflow-hidden">
+              {mode === "card" && (
+                <KanbanView
+                  columns={columns}
+                  tasks={visibleTasks}
+                  boardTasks={tasks}
+                  cycles={cycles}
+                  showOp={opFilter === "ALL"}
+                  activeProject={activeScope?.slug ?? undefined}
+                  onOpenDossier={onOpenDossier}
+                  onOpenPage={onOpenPage}
+                  colLabel={colLabel}
+                />
+              )}
+              {mode === "backlog" && (
+                <BacklogView
+                  tasks={visibleTasks}
+                  activeCycle={findActiveCycle(cycles)}
+                  colLabel={colLabel}
+                />
+              )}
+              {mode === "cycle" && (
+                <CycleView
+                  cycle={resolveCycle(cycleSel, cycles)}
+                  cycles={cycles}
+                  tasks={visibleTasks}
+                  scopedTasks={scopedTasks}
+                  activeProject={activeScope?.slug ?? undefined}
+                  burndown={
+                    telemetryApplicable
+                      ? cycleBurndown.data?.points.map(
+                          (point) => point.remaining,
+                        )
+                      : undefined
+                  }
+                  burndownPending={cycleBurndown.isPending && telemetryEnabled}
+                  burndownError={cycleBurndown.isError}
+                  burndownApplicable={telemetryApplicable}
+                  colLabel={colLabel}
+                />
+              )}
+              {mode === "timeline" && (
+                <TimelineView
+                  tasks={visibleTasks}
+                  projects={
+                    opFilter === "ALL" || opFilter === "UNFILED"
+                      ? projects
+                      : activeScope
+                        ? [activeScope]
+                        : []
+                  }
+                  cycles={cycles}
+                  colLabel={colLabel}
+                />
+              )}
+            </div>
+          </BoardCalendar>
         </div>
         {/* Right-dock edit panel — keyed by task id so switching tasks
                 is a real remount: the unmount flush delivers any pending
@@ -369,7 +375,7 @@ export function TaskingScreen({
         {editTaskId && !selectedTask && (
           <div
             role={selectedBoard.isError ? "alert" : "status"}
-            className="max-w-sm p-4 text-sm text-mute"
+            className="absolute top-0 right-0 z-30 flex max-w-sm flex-wrap items-center gap-2 border border-keyline bg-raise p-4 text-sm text-ink-2"
           >
             {selectedBoard.isLoading
               ? "Loading selected task…"
