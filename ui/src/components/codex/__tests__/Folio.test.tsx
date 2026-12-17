@@ -1663,7 +1663,7 @@ describe("Folio project field", () => {
 });
 
 describe("Folio property placement", () => {
-  it("keeps projected properties editable in the Page tab only", () => {
+  it("places editable projected properties between the title and body", () => {
     mobileLayoutState.matches = false;
     usePageEditorMock.mockReturnValue(editableEditor());
     useWorkspaceStore.setState({
@@ -1675,11 +1675,18 @@ describe("Folio property placement", () => {
 
     render(<Folio tabId="t1" path="notes/alpha.md" />);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Page" }));
+    const title = screen.getByRole("textbox", { name: "Page title" });
     const properties = screen.getByTestId("folio-properties");
-    expect(screen.getByRole("tabpanel", { name: "Page" })).toContainElement(
-      properties,
-    );
+    const body = screen.getByRole("textbox", { name: "Page body" });
+    expect(
+      title.compareDocumentPosition(properties) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    expect(
+      properties.compareDocumentPosition(body) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    expect(properties.closest("aside")).toBeNull();
     expect(screen.getAllByTestId("folio-properties")).toHaveLength(1);
     expect(screen.getAllByRole("textbox", { name: "Page body" })).toHaveLength(
       1,
@@ -1712,7 +1719,7 @@ describe("Folio property placement", () => {
     expect(within(properties).queryByText("NOTE")).toBeNull();
   });
 
-  it("keeps read-only projected properties in the Page tab", () => {
+  it("places projected properties between the read-only header and body", () => {
     mobileLayoutState.matches = false;
     usePageEditorMock.mockReturnValue({
       ...editableEditor(),
@@ -1728,7 +1735,6 @@ describe("Folio property placement", () => {
 
     render(<Folio tabId="t1" path="notes/alpha.md" />);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Page" }));
     const header = screen.getByRole("region", { name: "Page metadata" });
     const properties = screen.getByTestId("folio-properties");
     const body = screen.getByRole("textbox", { name: "Page body" });
@@ -1738,9 +1744,15 @@ describe("Folio property placement", () => {
     expect(screen.getByRole("button", { name: "Raw Markdown" })).toBeVisible();
     expect(properties).toBeVisible();
     expect(body).toBeVisible();
-    expect(screen.getByRole("tabpanel", { name: "Page" })).toContainElement(
-      properties,
-    );
+    expect(
+      header.compareDocumentPosition(properties) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    expect(
+      properties.compareDocumentPosition(body) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    expect(properties.closest("aside")).toBeNull();
     expect(
       screen.getAllByRole("region", { name: "Page metadata" }),
     ).toHaveLength(1);
@@ -1768,7 +1780,6 @@ describe("Folio property placement", () => {
     });
 
     render(<Folio tabId="t1" path="notes/alpha.md" />);
-    fireEvent.click(screen.getByRole("tab", { name: "Page" }));
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Property projection unavailable",
     );

@@ -67,7 +67,7 @@ export function DesktopCodexFrame({
           onClick={() => go("atrium")}
           aria-label="Clepsydra — Atrium (home)"
           aria-current={home ? "page" : undefined}
-          className="flex shrink-0 cursor-pointer items-center gap-1.5 pl-1 text-[21px] font-black leading-none tracking-[-0.04em] text-ink lg:w-[calc(clamp(190px,15vw,224px)-12px)] max-lg:mr-6"
+          className="flex shrink-0 cursor-pointer items-center gap-1.5 pl-1 text-[21px] font-black leading-none tracking-[-0.04em] text-ink mr-6"
         >
           <span
             aria-hidden
@@ -78,7 +78,7 @@ export function DesktopCodexFrame({
 
         <nav
           aria-label="Primary navigation"
-          className="flex h-full shrink-0 items-center gap-4 lg:gap-6 lg:pl-3"
+          className="flex h-full shrink-0 items-center gap-4 lg:gap-6"
         >
           {CORE_NAV.map((key) => {
             const active = descriptor.navRoot === key;

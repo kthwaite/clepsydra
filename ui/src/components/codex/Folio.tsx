@@ -3,8 +3,8 @@ import {
   ArrowUpRight,
   BookOpen,
   ChevronDown,
-  Pencil,
   PanelRightOpen,
+  Pencil,
 } from "lucide-react";
 import {
   type CSSProperties,
@@ -87,6 +87,7 @@ import { Button } from "#/components/ui/button";
 import { TagInput } from "#/components/ui/tag-input";
 import { useOptionalEncryptionActions } from "#/crypto/EncryptionProvider";
 import { BaseRenderingProvider } from "#/editor/baseRendering";
+import { FolioToolbarHost } from "#/editor/CompactToolbar";
 import { diagnoseConversationMarkdown } from "#/editor/conversation/marker";
 import { ConversationPresentationProvider } from "#/editor/conversation/presentation";
 import { insertConversationTurn } from "#/editor/conversation/transforms";
@@ -125,7 +126,6 @@ import {
 import { useFooterContext } from "#/store/footerContext";
 import { quireColorVar } from "#/store/quires";
 import { runWorkspaceTransition, useWorkspaceStore } from "#/store/workspace";
-import { FolioToolbarHost } from "#/editor/CompactToolbar";
 import { FolioInspector } from "./FolioInspector";
 import { PageRail } from "./PageRail";
 import { Sheaf } from "./Sheaf";
@@ -615,7 +615,6 @@ export function Folio({ tabId, path }: FolioProps) {
         </div>
       )}
       {headerExtras}
-      {folioProperties}
     </>
   );
   const document = (
@@ -666,6 +665,7 @@ export function Folio({ tabId, path }: FolioProps) {
         </div>
       )}
       {mobile && pageExtras}
+      <div className="mt-4 empty:hidden">{folioProperties}</div>
       {isAiConversation ? (
         <>
           {rawMarkdownSession ? null : (
