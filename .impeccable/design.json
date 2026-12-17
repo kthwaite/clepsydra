@@ -1,0 +1,311 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-17T17:14:30.619Z",
+  "title": "Design System: Clepsydra",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "primary",
+        "tonalRamp": [
+          "#101010",
+          "#242424",
+          "#383838",
+          "#606060",
+          "#747474",
+          "#adadad",
+          "#dadada",
+          "#f3f3f3"
+        ]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "canvas",
+        "tonalRamp": [
+          "#101010",
+          "#242424",
+          "#383838",
+          "#606060",
+          "#747474",
+          "#adadad",
+          "#dadada",
+          "#f3f3f3"
+        ]
+      },
+      "prose": {
+        "role": "neutral",
+        "displayName": "prose",
+        "tonalRamp": [
+          "#101010",
+          "#242424",
+          "#383838",
+          "#606060",
+          "#747474",
+          "#adadad",
+          "#dadada",
+          "#f3f3f3"
+        ]
+      },
+      "secondary": {
+        "role": "neutral",
+        "displayName": "secondary",
+        "tonalRamp": [
+          "#101010",
+          "#242424",
+          "#383838",
+          "#606060",
+          "#747474",
+          "#adadad",
+          "#dadada",
+          "#f3f3f3"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "rule",
+        "tonalRamp": [
+          "#101010",
+          "#242424",
+          "#383838",
+          "#606060",
+          "#747474",
+          "#adadad",
+          "#dadada",
+          "#f3f3f3"
+        ]
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "hover",
+        "tonalRamp": [
+          "#101010",
+          "#242424",
+          "#383838",
+          "#606060",
+          "#747474",
+          "#adadad",
+          "#dadada",
+          "#f3f3f3"
+        ]
+      },
+      "dark-canvas": {
+        "role": "neutral",
+        "displayName": "dark canvas",
+        "tonalRamp": [
+          "#101010",
+          "#242424",
+          "#383838",
+          "#606060",
+          "#747474",
+          "#adadad",
+          "#dadada",
+          "#f3f3f3"
+        ]
+      },
+      "dark-primary": {
+        "role": "primary",
+        "displayName": "dark primary",
+        "tonalRamp": [
+          "#101010",
+          "#242424",
+          "#383838",
+          "#606060",
+          "#747474",
+          "#adadad",
+          "#dadada",
+          "#f3f3f3"
+        ]
+      },
+      "dark-prose": {
+        "role": "neutral",
+        "displayName": "dark prose",
+        "tonalRamp": [
+          "#101010",
+          "#242424",
+          "#383838",
+          "#606060",
+          "#747474",
+          "#adadad",
+          "#dadada",
+          "#f3f3f3"
+        ]
+      },
+      "dark-secondary": {
+        "role": "neutral",
+        "displayName": "dark secondary",
+        "tonalRamp": [
+          "#101010",
+          "#242424",
+          "#383838",
+          "#606060",
+          "#747474",
+          "#adadad",
+          "#dadada",
+          "#f3f3f3"
+        ]
+      },
+      "dark-keyline": {
+        "role": "neutral",
+        "displayName": "dark keyline",
+        "tonalRamp": [
+          "#101010",
+          "#242424",
+          "#383838",
+          "#606060",
+          "#747474",
+          "#adadad",
+          "#dadada",
+          "#f3f3f3"
+        ]
+      },
+      "dark-rule": {
+        "role": "neutral",
+        "displayName": "dark rule",
+        "tonalRamp": [
+          "#101010",
+          "#242424",
+          "#383838",
+          "#606060",
+          "#747474",
+          "#adadad",
+          "#dadada",
+          "#f3f3f3"
+        ]
+      },
+      "dark-grid": {
+        "role": "neutral",
+        "displayName": "dark grid",
+        "tonalRamp": [
+          "#101010",
+          "#242424",
+          "#383838",
+          "#606060",
+          "#747474",
+          "#adadad",
+          "#dadada",
+          "#f3f3f3"
+        ]
+      },
+      "dark-hover": {
+        "role": "neutral",
+        "displayName": "dark hover",
+        "tonalRamp": [
+          "#101010",
+          "#242424",
+          "#383838",
+          "#606060",
+          "#747474",
+          "#adadad",
+          "#dadada",
+          "#f3f3f3"
+        ]
+      },
+      "dark-raised": {
+        "role": "neutral",
+        "displayName": "dark raised",
+        "tonalRamp": [
+          "#101010",
+          "#242424",
+          "#383838",
+          "#606060",
+          "#747474",
+          "#adadad",
+          "#dadada",
+          "#f3f3f3"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Note title",
+        "purpose": "Compact Folio heading"
+      },
+      "body": {
+        "displayName": "Reading text",
+        "purpose": "Continuous note prose"
+      },
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "Clepsydra next to Vessel"
+      }
+    },
+    "shadows": [],
+    "motion": [],
+    "breakpoints": [
+      {
+        "name": "narrow-desktop",
+        "value": "1220px"
+      },
+      {
+        "name": "compact-atrium",
+        "value": "1180px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary action",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The main action in a workspace.",
+      "html": "<button class=\"ds-primary\">New task</button>",
+      "css": ".ds-primary{background:#101010;color:white;border:0;border-radius:0;padding:9px 15px;font:700 13.5px/1.4 Satoshi,sans-serif}.ds-primary:hover{background:#343434}.ds-primary:active{background:black}.ds-primary:focus-visible{outline:2px solid #101010;outline-offset:2px}"
+    },
+    {
+      "name": "Secondary action",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "An outlined alternative beside the primary action.",
+      "html": "<button class=\"ds-secondary\">Capture</button>",
+      "css": ".ds-secondary{background:white;color:#101010;border:1px solid;border-radius:0;padding:0 14px;height:38px;font:700 14px Satoshi,sans-serif}.ds-secondary:hover{background:#f2f2f2}.ds-secondary:active{background:#ddd}.ds-secondary:focus-visible{outline:2px solid;outline-offset:2px}"
+    },
+    {
+      "name": "Current view",
+      "kind": "nav",
+      "refersTo": "navigation",
+      "description": "The current view carries the underline.",
+      "html": "<nav class=\"ds-nav\"><button aria-current=\"page\">Folio</button><button>Tasking</button></nav>",
+      "css": ".ds-nav{display:flex;gap:24px;background:white;height:46px;border-bottom:1px solid #101010}.ds-nav button{color:#505050;background:none;border:0;padding:0;font:650 14px Satoshi,sans-serif}.ds-nav button:is(:hover,[aria-current]){box-shadow:inset 0 -3px #101010;color:#101010}.ds-nav [aria-current]{font-weight:800}.ds-nav button:focus-visible{outline:2px solid;outline-offset:2px}"
+    },
+    {
+      "name": "Selected project",
+      "kind": "nav",
+      "refersTo": "rail-item-selected",
+      "description": "One inverted row in the project rail.",
+      "html": "<button class=\"ds-project\" aria-current=\"true\">Common ground <span>9</span></button>",
+      "css": ".ds-project{width:100%;min-height:30px;display:flex;align-items:center;justify-content:space-between;background:#101010;color:white;border:0;padding:5px 9px;font:610 13.5px Satoshi,sans-serif}.ds-project span{font-size:12px}.ds-project:hover{background:#343434}.ds-project:focus-visible{outline:2px solid #101010;outline-offset:2px}"
+    },
+    {
+      "name": "Task search",
+      "kind": "input",
+      "refersTo": "search",
+      "description": "Underlined search in the view toolbar.",
+      "html": "<input class=\"ds-search\" type=\"search\" placeholder=\"Find a task\" aria-label=\"Find a task\">",
+      "css": ".ds-search{background:white;color:#101010;font:630 13.5px Satoshi,sans-serif;max-width:190px;height:28px;border:0;border-bottom:1px solid #d4d4d4;border-radius:0}.ds-search::placeholder{color:#555}.ds-search:hover{border-color:#101010}.ds-search:focus-visible{outline:2px solid;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The water clock",
+    "overview": "The approved desktop design uses the proportions of a measuring instrument: a steady frame, aligned readings and a few high-contrast marks. The writer can scan the edges without losing the line they are reading.",
+    "keyCharacteristics": [
+      "One Satoshi family in both themes.",
+      "Flat, ruled columns with square controls.",
+      "Solid selections and labelled geometric status symbols."
+    ],
+    "rules": [
+      {
+        "name": "The source colour rule",
+        "body": "Keep the interface monochrome without recolouring the user's material. The Moon reveals its full colour on inspection.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do preserve keyboard access, page protection, save and sync feedback, and the user's place when changing views.",
+      "Do use the same layout and content when switching themes."
+    ],
+    "donts": [
+      "Don't reintroduce warm paper, serif headings, coloured status pills or floating task cards.",
+      "Don't treat sample text, dates, counts, location or truncated previews as product requirements."
+    ]
+  }
+}
