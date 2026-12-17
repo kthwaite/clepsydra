@@ -16,6 +16,7 @@ import {
   Suspense,
   useEffect,
   useLayoutEffect,
+  useReducer,
   useRef,
   useState,
 } from "react";
@@ -74,6 +75,22 @@ function useSheetPresentation() {
   return sheet;
 }
 
+/** React Aria's inline z-index on every popover. */
+const POPOVER_Z = 100_000;
+
+/**
+ * True while the window's opener sits in an open popover, directly or through
+ * a parent preview that does. Such a window must cover the popover. Any other
+ * window stays below popovers, so menus can open over a pinned preview.
+ */
+function openedFromPopover(win: PW, windows: PW[]): boolean {
+  const parent = windows.find((item) => item.id === win.parentId);
+  if (parent) return openedFromPopover(parent, windows);
+  return (
+    !!win.opener?.isConnected && !!win.opener.closest(".react-aria-Popover")
+  );
+}
+
 function returnFocus(win: PW, windows: PW[]) {
   const opener = win.opener;
   if (opener?.isConnected && !opener.closest("[hidden], [inert]")) {
@@ -104,6 +121,24 @@ export function LinkPreviewLayer() {
     undefined,
   );
   const minimized = windows.filter((win) => win.minimized);
+  const [, refresh] = useReducer((count: number) => count + 1, 0);
+  const abovePopover = new Set(
+    sheet
+      ? []
+      : windows
+          .filter((win) => openedFromPopover(win, windows))
+          .map((win) => win.id),
+  );
+  const watchPopover = abovePopover.size > 0;
+
+  // A popover closes without touching the store, so watch for its removal and
+  // let the windows it raised drop back below menus.
+  useEffect(() => {
+    if (!watchPopover) return;
+    const observer = new MutationObserver(refresh);
+    observer.observe(document.body, { childList: true });
+    return () => observer.disconnect();
+  }, [watchPopover]);
 
   useEffect(
     () =>
@@ -247,7 +282,12 @@ export function LinkPreviewLayer() {
         </ModalOverlay>
       ) : (
         windows.map((win) => (
-          <PreviewWindow key={win.id} win={win} hidden={win.minimized} />
+          <PreviewWindow
+            key={win.id}
+            win={win}
+            hidden={win.minimized}
+            abovePopover={abovePopover.has(win.id)}
+          />
         ))
       )}
       {minimized.length > 0 ? <Tray windows={minimized} /> : null}
@@ -260,6 +300,7 @@ type WindowProps = {
   win: PW;
   sheet?: boolean;
   hidden: boolean;
+  abovePopover?: boolean;
   closeStack?: () => void;
 };
 
@@ -376,6 +417,7 @@ function PreviewWindowFrame({
   win,
   sheet = false,
   hidden,
+  abovePopover = false,
   closeStack,
   title,
   icon,
@@ -486,6 +528,8 @@ function PreviewWindowFrame({
           tabIndex={-1}
           hidden={hidden}
           inert={hidden}
+          // Exempts the window from a modal popover's inert and dismissal.
+          data-react-aria-top-layer={abovePopover || undefined}
           style={
             sheet
               ? { height: "100%" }
@@ -496,7 +540,7 @@ function PreviewWindowFrame({
                   height:
                     win.mode === "reader" || external ? win.height : undefined,
                   maxHeight: `calc(100dvh - ${win.y + 8}px)`,
-                  zIndex: win.z,
+                  zIndex: abovePopover ? POPOVER_Z + win.z : win.z,
                 }
           }
           onMouseEnter={() => state().enter(win.id)}

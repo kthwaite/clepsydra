@@ -11,6 +11,7 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { shortFolio } from "#/components/codex/folio-utils";
 import { LinkPreviewLayer } from "#/components/codex/LinkPreviewLayer";
+import { Popover } from "#/components/ui/popover";
 import { usePreviewStore } from "#/store/preview";
 
 const { pageState, projectionState, openTab, refetch } = vi.hoisted(() => ({
@@ -453,4 +454,52 @@ it("parks sheet readers when opening a page so the destination is accessible", (
     screen.getByRole("button", { name: shortFolio("notes/target.md") }),
   );
   expect(screen.getByRole("dialog")).toBeVisible();
+});
+
+it("keeps a preview opened from a popover above it and interactive", async () => {
+  const anchor = { current: document.body };
+  const view = (isOpen: boolean) => (
+    <>
+      <Popover triggerRef={anchor} isOpen={isOpen} aria-label="Day">
+        <button type="button">Day link</button>
+      </Popover>
+      <LinkPreviewLayer />
+    </>
+  );
+  const { rerender } = render(view(true));
+  const opener = screen.getByRole("button", { name: "Day link" });
+  const popover = opener.closest<HTMLElement>(".react-aria-Popover");
+  let id = "";
+  act(() => {
+    id = usePreviewStore
+      .getState()
+      .open({ path: "notes/target.md" }, rect, { opener });
+  });
+  const preview = await screen.findByRole("dialog", { name: "Preview Target" });
+  // Let React Aria's observer process the new node.
+  await act(async () => {});
+  // jsdom has no `inert`, so React Aria falls back to aria-hidden here.
+  expect(preview).not.toHaveAttribute("aria-hidden");
+  expect(Number(preview.style.zIndex)).toBeGreaterThan(
+    Number(popover?.style.zIndex),
+  );
+
+  // Links inside that preview open above it too.
+  act(() => {
+    usePreviewStore.getState().open({ path: "notes/child.md" }, rect, {
+      parentId: id,
+      opener: within(preview).getByRole("button", { name: "Open page" }),
+    });
+  });
+  const [, child] = screen.getAllByRole("dialog", { name: /^Preview/ });
+  expect(Number(child.style.zIndex)).toBeGreaterThan(
+    Number(preview.style.zIndex),
+  );
+
+  // Once the popover is gone, menus may cover the preview again.
+  rerender(view(false));
+  await waitFor(() =>
+    expect(Number(preview.style.zIndex)).toBeLessThan(100_000),
+  );
+  expect(Number(child.style.zIndex)).toBeLessThan(100_000);
 });
