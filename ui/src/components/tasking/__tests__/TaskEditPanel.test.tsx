@@ -220,6 +220,94 @@ it("attaches and detaches existing tasks through the task PATCH endpoint", async
   );
 });
 
+it("renders child tasks in a left-aligned table with status, detach actions, and dangling codes", () => {
+  const epic: BoardTask = {
+    ...FULL_TASK,
+    task_type: "EPIC",
+    cycle: null,
+    estimate: null,
+    parent_epic: null,
+    child_tasks: ["TSK-LONG", "TSK-DONE", "TSK-MISSING"],
+    child_progress: [1, 3],
+  };
+  const longChild: BoardTask = {
+    ...FULL_TASK,
+    id: "child-long",
+    code: "TSK-LONG",
+    title: "Add a server-assigned sequence property type to Bases",
+    status: "FIELD",
+    parent_epic: epic.code,
+    child_tasks: [],
+    child_progress: [0, 0],
+  };
+  const doneChild: BoardTask = {
+    ...FULL_TASK,
+    id: "child-done",
+    code: "TSK-DONE",
+    title: "Ship board views",
+    status: "SEALED",
+    parent_epic: epic.code,
+    child_tasks: [],
+    child_progress: [0, 0],
+  };
+
+  wrap({ task: epic, boardTasks: [epic, longChild, doneChild] });
+
+  const table = screen.getByRole("table", { name: "Child tasks" });
+  expect(table).toHaveClass("text-left");
+  expect(
+    within(table).getByRole("columnheader", { name: "Task" }),
+  ).toBeInTheDocument();
+  expect(
+    within(table).getByRole("columnheader", { name: "Status" }),
+  ).toBeInTheDocument();
+
+  const [, longRow, doneRow, missingRow] = within(table).getAllByRole("row");
+  assert(longRow && doneRow && missingRow);
+
+  const openLong = within(longRow).getByRole("button", {
+    name: longChild.title,
+  });
+  expect(openLong).toHaveClass("text-left");
+  expect(within(longRow).getByText("In Progress")).toBeInTheDocument();
+  expect(
+    within(longRow).getByRole("button", { name: `Detach ${longChild.title}` }),
+  ).toBeInTheDocument();
+
+  expect(
+    within(doneRow).getByRole("button", { name: doneChild.title }),
+  ).toBeInTheDocument();
+  expect(within(doneRow).getByText("Done")).toBeInTheDocument();
+  expect(
+    within(doneRow).getByRole("button", { name: `Detach ${doneChild.title}` }),
+  ).toBeInTheDocument();
+
+  expect(within(missingRow).getByText("TSK-MISSING")).toBeInTheDocument();
+  expect(within(missingRow).queryByRole("button")).not.toBeInTheDocument();
+
+  fireEvent.click(openLong);
+  expect(useBoardStore.getState().editTaskId).toBe("child-long");
+});
+
+it("omits the child tasks table when an Epic has no children", () => {
+  const epic: BoardTask = {
+    ...FULL_TASK,
+    task_type: "EPIC",
+    cycle: null,
+    estimate: null,
+    parent_epic: null,
+    child_tasks: [],
+    child_progress: [0, 0],
+  };
+
+  wrap({ task: epic, boardTasks: [epic] });
+
+  expect(screen.getByText("0 / 0 children done")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("table", { name: "Child tasks" }),
+  ).not.toBeInTheDocument();
+});
+
 // ── helpers ───────────────────────────────────────────────────────────────────
 
 interface WrapOpts {

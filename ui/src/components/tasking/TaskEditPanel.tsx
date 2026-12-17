@@ -38,7 +38,7 @@
  */
 
 import { ArrowRight, Check, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FocusScope } from "react-aria";
 import type { BoardCycle, BoardTask } from "#/api/board";
 import { useArchiveTask, usePatchTask } from "#/api/board";
@@ -55,8 +55,10 @@ import { BlockerField } from "./BlockerField";
 import {
   type ColLabelFn,
   cycleStateLabel,
+  isDone,
   isEpic,
   PRI_LABEL,
+  StatePip,
 } from "./board-constants";
 import { ChecklistBar } from "./board-presentation";
 import { type ProjectScope, scopeLabel } from "./board-projects";
@@ -520,41 +522,25 @@ function TaskEditor({
         </p>
       )}
       {isEpic(task.task_type) ? (
-        <EdField label="Child tasks">
-          <p className="text-sm text-mute">
-            {task.child_progress[0]} / {task.child_progress[1]} children done
-          </p>
+        <EdField
+          label="Child tasks"
+          hint={`${task.child_progress[0]} / ${task.child_progress[1]} children done`}
+        >
           {task.child_progress[0] < task.child_progress[1] && (
-            <p className="text-sm text-mute">
+            <p className="text-[12.5px] leading-snug text-mute">
               Children remain open. Completing this Epic does not complete them.
             </p>
           )}
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {task.child_tasks.map((code) => {
-              const child = tasks.find((candidate) => candidate.code === code);
-              return (
-                <li key={code} className="flex items-center gap-2">
-                  {child ? (
-                    <Button size="sm" onPress={() => openTask(child)}>
-                      {child.title}
-                    </Button>
-                  ) : (
-                    <span>{code}</span>
-                  )}
-                  {child && (
-                    <Button
-                      size="sm"
-                      isDisabled={readOnly || archiving}
-                      aria-label={`Detach ${child.title}`}
-                      onPress={() => saveParent(child, null)}
-                    >
-                      Detach
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          {task.child_tasks.length > 0 && (
+            <ChildTasksTable
+              codes={task.child_tasks}
+              tasks={tasks}
+              colLabel={colLabel}
+              isDisabled={readOnly || archiving}
+              onOpen={openTask}
+              onDetach={(child) => saveParent(child, null)}
+            />
+          )}
           <Select
             aria-label="Attach existing task"
             value=""
@@ -984,5 +970,103 @@ function TaskEditor({
         </div>
       </FocusScope>
     </>
+  );
+}
+
+function ChildTasksTable({
+  codes,
+  tasks,
+  colLabel,
+  isDisabled,
+  onOpen,
+  onDetach,
+}: {
+  codes: readonly string[];
+  tasks: readonly BoardTask[];
+  colLabel: ColLabelFn;
+  isDisabled: boolean;
+  onOpen: (task: BoardTask) => void;
+  onDetach: (task: BoardTask) => void;
+}) {
+  const byCode = useMemo(() => {
+    const index = new Map<string, BoardTask>();
+    for (const task of tasks) index.set(task.code, task);
+    return index;
+  }, [tasks]);
+
+  return (
+    <table
+      aria-label="Child tasks"
+      className="w-full border-collapse text-left text-[13px] leading-snug"
+    >
+      <thead className="border-y border-keyline text-mute">
+        <tr>
+          <th scope="col" className="py-1.5 pr-3 font-bold">
+            Task
+          </th>
+          <th scope="col" className="w-px py-1.5 pr-2 font-bold">
+            Status
+          </th>
+          <th scope="col" className="w-px">
+            <span className="sr-only">Actions</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-rule border-b border-rule">
+        {codes.map((code) => {
+          const child = byCode.get(code);
+          return (
+            <tr key={code} className={child ? "hover:bg-hover" : undefined}>
+              <td className="pr-3">
+                {child ? (
+                  <button
+                    type="button"
+                    className={cn(
+                      "block min-h-9 w-full cursor-pointer py-2 text-left text-[14px] font-bold wrap-anywhere underline-offset-3 hover:underline focus-visible:underline pointer-coarse:min-h-11",
+                      isDone(child.status) ? "text-mute" : "text-ink",
+                      FOCUS_RING_NATIVE,
+                    )}
+                    onClick={() => onOpen(child)}
+                  >
+                    {child.title}
+                  </button>
+                ) : (
+                  <span
+                    className="block py-2 text-mute tabular-nums line-through wrap-anywhere"
+                    title="No task on the board has this code"
+                  >
+                    {code}
+                  </span>
+                )}
+              </td>
+              <td className="pr-2 font-medium whitespace-nowrap text-mute">
+                {child ? (
+                  <span className="flex items-center gap-1.5">
+                    <StatePip col={child.status} />
+                    {colLabel(child.status)}
+                  </span>
+                ) : (
+                  "—"
+                )}
+              </td>
+              <td className="text-right">
+                {child && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    isDisabled={isDisabled}
+                    aria-label={`Detach ${child.title}`}
+                    className="px-1.5 text-mute underline-offset-3 hover:text-ink hover:underline pointer-coarse:h-11"
+                    onPress={() => onDetach(child)}
+                  >
+                    Detach
+                  </Button>
+                )}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
